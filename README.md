@@ -16,18 +16,20 @@ Decisions: `coordination/DECISIONS.md` · Board: `coordination/BOARD.md`.
 | 0.2.0 | Planned (T-016 to T-027) | Calendar view, project import (JSON), project reorder / hide-show / edit / delete, trash with 30-day auto-erase, Show moved / Show deleted, reminders, time-log CSV export, undo/redo |
 | Later | Planned | Windows app (T-011), phone↔PC sync via Google Drive (T-003, T-012), Android widget (T-014) |
 
-## Build (after T-019 recreates the Gradle project)
+## Build
 
-Prerequisites on Windows: Git for Windows, JDK 21, Android Studio (for the Android SDK and `adb`).
-Create `local.properties` with `sdk.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk`.
+Prerequisites: JDK 21 and the Android SDK (platform `android-37.0`, build-tools 36.0.0).
+Create `local.properties` (git-ignored) with the SDK path, e.g. `sdk.dir=/opt/android-sdk` in the cloud
+workspace or `sdk.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk` on Windows.
+The Gradle wrapper (9.7.0) downloads Gradle and checks its SHA-256.
 
 ```
 bash scripts/gate.sh                         # build, unit tests, ktlint, detekt
 ./gradlew :androidApp:assembleDebug          # APK in androidApp/build/outputs/apk/debug/
 ./gradlew :desktopApp:run                    # desktop app
-./gradlew :desktopApp:packageUberJarForCurrentOS   # runnable jar (java -jar, JRE 17+)
+./gradlew :desktopApp:packageUberJarForCurrentOS   # runnable jar (java -jar, JRE 17+) in desktopApp/build/compose/jars/
 ```
-T-019 confirms these task names and updates this section if they differ.
+The uber jar bundles the Windows runtime as well, so a jar built on Linux also runs on Windows.
 
 ## Installing updates on the phone
 
@@ -40,7 +42,11 @@ T-019 confirms these task names and updates this section if they differ.
 ## Signing key
 
 - File: `keystore/planner.jks`, alias `planner`; passwords in `keystore/signing.properties`.
-- SHA-256 certificate fingerprint: _filled in by T-019_.
+- Created 2026-12-20 (T-019): RSA 2048, `CN=Planner`, valid until 2054-05-07 (10,000 days).
+- SHA-256 certificate fingerprint:
+  `20:29:DB:DE:DC:C7:EF:12:E9:76:7E:09:BE:58:A3:1B:74:86:79:C5:CC:FF:19:49:62:53:11:17:52:AC:AE:74`
+- SHA-1 (for Google OAuth Android client, T-003): `DA:2E:ED:54:4C:E9:0B:D2:6C:BB:E1:1E:BA:06:00:A0:BF:A0:1E:46`
+- Check an APK with `apksigner verify --print-certs <apk>`; the SHA-256 must match the line above.
 - It is committed on purpose so it can't be lost again. **Keep this repository private.** It is a
   personal sideloading key, not a Play Store upload key.
 
