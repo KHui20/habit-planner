@@ -1,0 +1,10 @@
+package com.kyle.planner.domain
+
+data class Project(
+    val id: String,
+    val name: String,
+    val color: Long = 0L,
+    val archived: Boolean = false,
+    val sortKey: String = "",
+    val deleted: Boolean = false,
+)

@@ -12,7 +12,14 @@ object V1Schema {
             .rawSchemaStatements()
             .filterNot { it.startsWith("ALTER") }
             .sortedBy { !it.startsWith("CREATE TABLE") } // tables before their indexes
-            .map { statement -> statement.lines().filterNot { it.trimStart().startsWith("-- JSON list") || it.trimStart().startsWith("pushed ") }.joinToString("\n") }
+            .map { statement ->
+                statement
+                    .lines()
+                    .filterNot {
+                        it.trimStart().startsWith("-- JSON list") ||
+                            it.trimStart().startsWith("pushed ")
+                    }.joinToString("\n")
+            }
 
     fun create(driver: SqlDriver) {
         statements().forEach { driver.execute(null, it, 0) }

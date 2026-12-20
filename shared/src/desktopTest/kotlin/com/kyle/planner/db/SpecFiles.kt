@@ -6,7 +6,12 @@ import java.io.File
 object SpecFiles {
     private val dir = File(requireNotNull(System.getProperty("planner.specDir")) { "planner.specDir not set" })
 
-    fun normalise(sql: String): String = sql.trim().removeSuffix(";").replace(Regex("\\s+"), " ").trim()
+    fun normalise(sql: String): String =
+        sql
+            .trim()
+            .removeSuffix(";")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     /** Normalised statements of the schema file (see [rawSchemaStatements]). */
     fun schemaStatements(): List<String> = rawSchemaStatements().map(::normalise)

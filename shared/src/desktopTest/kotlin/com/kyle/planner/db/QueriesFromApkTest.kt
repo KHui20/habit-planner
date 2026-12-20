@@ -59,6 +59,12 @@ class QueriesFromApkTest {
         PlannerDatabase.Schema.create(driver)
         driver.statements.clear()
         val db = PlannerDatabase(driver)
+        runSyncQueries(db)
+        runEntityQueries(db)
+        return driver.statements.map(SpecFiles::normalise).toSet()
+    }
+
+    private fun runSyncQueries(db: PlannerDatabase) {
         with(db.changeLogQueries) {
             insert("c", "d", "h", "item", "i", "title", "\"t\"", true)
             markApplied("c", "h", "item", "i", "title", "\"t\"")
@@ -77,18 +83,21 @@ class QueriesFromApkTest {
             selectAll().executeAsList()
             selectForEntity("item", "i").executeAsList()
         }
-        with(db.itemQueries) {
-            selectById("i").executeAsList()
-            selectLive().executeAsList()
-            selectChildIds("i").executeAsList()
-            selectChildIds(null).executeAsList()
-        }
         with(db.metaQueries) {
             insertIfAbsent("d")
             updateLastHlc("h")
             upsertCursor("d", 1)
             select().executeAsList()
             selectCursor("d").executeAsList()
+        }
+    }
+
+    private fun runEntityQueries(db: PlannerDatabase) {
+        with(db.itemQueries) {
+            selectById("i").executeAsList()
+            selectLive().executeAsList()
+            selectChildIds("i").executeAsList()
+            selectChildIds(null).executeAsList()
         }
         with(db.occurrenceQueries) {
             selectById("i:2026-01-01").executeAsList()
@@ -117,6 +126,5 @@ class QueriesFromApkTest {
             selectRunning().executeAsList()
             selectRunningRaw().executeAsList()
         }
-        return driver.statements.map(SpecFiles::normalise).toSet()
     }
 }

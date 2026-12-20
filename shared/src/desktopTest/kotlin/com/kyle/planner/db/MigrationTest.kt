@@ -26,7 +26,13 @@ class MigrationTest {
             Occurrence("a:2026-12-01", "a", "2026-12-01", "DONE", null, "09:00", 30, 0, "m", null, "[]", false),
             occurrence,
         )
-        assertEquals("Write report", db.itemQueries.selectById("a").executeAsOne().title)
+        assertEquals(
+            "Write report",
+            db.itemQueries
+                .selectById("a")
+                .executeAsOne()
+                .title,
+        )
         assertEquals(columns(freshV2()), columns(driver))
     }
 
@@ -41,9 +47,18 @@ class MigrationTest {
                     .executeQuery(null, "PRAGMA table_info($table)", { cursor ->
                         val rows = mutableListOf<List<String?>>()
                         while (cursor.next().value) {
-                            rows += listOf(table, cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getString(4), cursor.getString(5))
+                            rows +=
+                                listOf(
+                                    table,
+                                    cursor.getString(1),
+                                    cursor.getString(2),
+                                    cursor.getString(3),
+                                    cursor.getString(4),
+                                    cursor.getString(5),
+                                )
                         }
-                        app.cash.sqldelight.db.QueryResult.Value(rows)
+                        app.cash.sqldelight.db.QueryResult
+                            .Value(rows)
                     }, 0)
                     .value
             }.toSet()

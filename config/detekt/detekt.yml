@@ -16,3 +16,8 @@ style:
     excludes: ['**/test/**', '**/*Test/**']
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
+  MaxLineLength:
+    # Same limit as ktlint (.editorconfig max_line_length).
+    maxLineLength: 140
+  ReturnCount:
+    max: 3
