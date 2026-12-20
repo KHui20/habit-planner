@@ -1,0 +1,43 @@
+import kotlin.Boolean;
+
+-- Timer runs and manual logs. occurrence_id is "itemId:yyyy-MM-dd" (the item id is everything
+-- before the last 11 characters ":yyyy-MM-dd"). Minutes are always summed from here, never stored.
+CREATE TABLE time_entry (
+    id TEXT NOT NULL PRIMARY KEY,
+    occurrence_id TEXT,
+    started_at INTEGER,
+    ended_at INTEGER,
+    manual INTEGER AS Boolean NOT NULL DEFAULT 0,
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+CREATE INDEX time_entry_occurrence ON time_entry(occurrence_id);
+
+selectById:
+SELECT * FROM time_entry WHERE id = ?;
+
+selectLiveById:
+SELECT te.* FROM time_entry te
+LEFT JOIN item i ON i.id = substr(te.occurrence_id, 1, length(te.occurrence_id) - 11)
+WHERE te.id = ? AND te.deleted = 0 AND coalesce(i.deleted, 0) = 0;
+
+selectLive:
+SELECT te.* FROM time_entry te
+LEFT JOIN item i ON i.id = substr(te.occurrence_id, 1, length(te.occurrence_id) - 11)
+WHERE te.deleted = 0 AND coalesce(i.deleted, 0) = 0
+ORDER BY te.started_at, te.id;
+
+selectForOccurrence:
+SELECT te.* FROM time_entry te
+LEFT JOIN item i ON i.id = substr(te.occurrence_id, 1, length(te.occurrence_id) - 11)
+WHERE te.occurrence_id = ? AND te.deleted = 0 AND coalesce(i.deleted, 0) = 0
+ORDER BY te.started_at, te.id;
+
+selectRunning:
+SELECT te.* FROM time_entry te
+LEFT JOIN item i ON i.id = substr(te.occurrence_id, 1, length(te.occurrence_id) - 11)
+WHERE te.ended_at IS NULL AND te.started_at IS NOT NULL AND te.deleted = 0 AND coalesce(i.deleted, 0) = 0
+ORDER BY te.started_at, te.id;
+
+selectRunningRaw:
+SELECT * FROM time_entry WHERE ended_at IS NULL AND started_at IS NOT NULL AND deleted = 0 ORDER BY started_at, id;

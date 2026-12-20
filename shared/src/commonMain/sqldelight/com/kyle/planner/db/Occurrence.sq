@@ -1,0 +1,41 @@
+import kotlin.Boolean;
+
+-- One line on a day; id = "itemId:yyyy-MM-dd" (D9).
+CREATE TABLE occurrence (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    moved_to TEXT,
+    planned_start TEXT,
+    planned_minutes INTEGER,
+    start_day_offset INTEGER NOT NULL DEFAULT 0,
+    sort_key TEXT NOT NULL DEFAULT '',
+    completed_at INTEGER,
+    -- JSON list of the lines a move's placement pushed (PushedJson), kept on the MOVED line for "Undo move".
+    pushed TEXT NOT NULL DEFAULT '[]',
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+CREATE INDEX occurrence_date ON occurrence(date);
+
+CREATE INDEX occurrence_item_date ON occurrence(item_id, date);
+
+selectById:
+SELECT * FROM occurrence WHERE id = ?;
+
+selectBetween:
+SELECT o.* FROM occurrence o JOIN item i ON i.id = o.item_id
+WHERE o.date >= :fromDate AND o.date <= :toDate AND o.deleted = 0 AND i.deleted = 0
+ORDER BY o.date, o.sort_key, o.id;
+
+selectForItem:
+SELECT * FROM occurrence WHERE item_id = ? AND deleted = 0 ORDER BY date;
+
+selectOpen:
+SELECT o.* FROM occurrence o JOIN item i ON i.id = o.item_id
+WHERE o.status = 'OPEN' AND o.deleted = 0 AND i.deleted = 0
+ORDER BY o.date, o.sort_key, o.id;
+
+selectDoneItemIds:
+SELECT DISTINCT item_id FROM occurrence WHERE status = 'DONE' AND deleted = 0;

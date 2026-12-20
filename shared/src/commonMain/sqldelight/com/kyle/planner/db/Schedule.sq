@@ -1,0 +1,23 @@
+import kotlin.Boolean;
+
+-- Recurrence rule of an item; rule is RecurrenceJson.
+CREATE TABLE schedule (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT,
+    rule TEXT NOT NULL DEFAULT '{"type":"daily"}',
+    start_date TEXT,
+    end_date TEXT,
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+CREATE INDEX schedule_item ON schedule(item_id);
+
+selectById:
+SELECT * FROM schedule WHERE id = ?;
+
+selectLive:
+SELECT s.* FROM schedule s JOIN item i ON i.id = s.item_id
+WHERE s.deleted = 0 AND i.deleted = 0 ORDER BY s.item_id, s.start_date;
+
+selectForItem:
+SELECT * FROM schedule WHERE item_id = ? AND deleted = 0 ORDER BY start_date;

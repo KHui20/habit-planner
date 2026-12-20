@@ -1,0 +1,27 @@
+-- Single row (id = 1): this device's id and the last hybrid logical clock value.
+CREATE TABLE meta (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    device_id TEXT NOT NULL,
+    last_hlc TEXT
+);
+
+-- Sync cursor per peer device.
+CREATE TABLE peer_cursor (
+    device_id TEXT NOT NULL PRIMARY KEY,
+    seq INTEGER NOT NULL
+);
+
+select:
+SELECT * FROM meta WHERE id = 1;
+
+selectCursor:
+SELECT seq FROM peer_cursor WHERE device_id = ?;
+
+insertIfAbsent:
+INSERT OR IGNORE INTO meta(id, device_id) VALUES (1, ?);
+
+updateLastHlc:
+UPDATE meta SET last_hlc = ? WHERE id = 1;
+
+upsertCursor:
+INSERT OR REPLACE INTO peer_cursor(device_id, seq) VALUES (?, ?);

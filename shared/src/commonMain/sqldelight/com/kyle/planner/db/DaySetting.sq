@@ -1,0 +1,10 @@
+import kotlin.Boolean;
+
+-- Per-day settings; id is the ISO date (yyyy-MM-dd).
+CREATE TABLE day_setting (
+    id TEXT NOT NULL PRIMARY KEY,
+    cascade_times INTEGER AS Boolean NOT NULL DEFAULT 1
+);
+
+selectBetween:
+SELECT * FROM day_setting WHERE id >= :fromDate AND id <= :toDate ORDER BY id;

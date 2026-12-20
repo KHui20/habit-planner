@@ -1,0 +1,48 @@
+import kotlin.Boolean;
+
+-- Field-level change log (one row per changed field); see data/Writer and data/DbApplier.
+CREATE TABLE change_log (
+    id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    hlc TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    field TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    applied INTEGER AS Boolean NOT NULL,
+    UNIQUE (id, hlc, entity, entity_id, field, value_json)
+);
+
+CREATE INDEX change_log_device_hlc ON change_log(device_id, hlc);
+
+CREATE INDEX change_log_entity ON change_log(entity, entity_id);
+
+selectApplied:
+SELECT applied FROM change_log
+WHERE id = ? AND hlc = ? AND entity = ? AND entity_id = ? AND field = ? AND value_json = ?;
+
+containsId:
+SELECT EXISTS(SELECT 1 FROM change_log WHERE id = ?);
+
+count:
+SELECT count(*) FROM change_log;
+
+selectAll:
+SELECT * FROM change_log ORDER BY hlc, id;
+
+selectForEntity:
+SELECT * FROM change_log WHERE entity = ? AND entity_id = ? ORDER BY hlc, id;
+
+selectByDeviceAfter:
+SELECT * FROM change_log WHERE device_id = ? AND hlc > ? ORDER BY hlc;
+
+selectQuarantined:
+SELECT * FROM change_log WHERE applied = 0 ORDER BY hlc, id;
+
+insert:
+INSERT INTO change_log(id, device_id, hlc, entity, entity_id, field, value_json, applied)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+markApplied:
+UPDATE change_log SET applied = 1
+WHERE id = ? AND hlc = ? AND entity = ? AND entity_id = ? AND field = ? AND value_json = ?;

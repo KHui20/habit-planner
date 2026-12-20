@@ -1,0 +1,31 @@
+import kotlin.Boolean;
+
+CREATE TABLE item (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'TASK',
+    title TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    project_id TEXT,
+    parent_id TEXT,
+    priority INTEGER NOT NULL DEFAULT 0,
+    due_date TEXT,
+    default_start_time TEXT,
+    default_minutes INTEGER,
+    target_minutes INTEGER,
+    sort_key TEXT NOT NULL DEFAULT '',
+    archived INTEGER AS Boolean NOT NULL DEFAULT 0,
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+CREATE INDEX item_parent ON item(parent_id);
+
+CREATE INDEX item_project ON item(project_id);
+
+selectById:
+SELECT * FROM item WHERE id = ?;
+
+selectLive:
+SELECT * FROM item WHERE deleted = 0 ORDER BY sort_key, id;
+
+selectChildIds:
+SELECT id, deleted FROM item WHERE parent_id = ?;

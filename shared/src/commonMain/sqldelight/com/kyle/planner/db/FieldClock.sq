@@ -1,0 +1,23 @@
+-- Last-writer-wins clock per (entity, entity_id, field).
+CREATE TABLE field_clock (
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    field TEXT NOT NULL,
+    hlc TEXT NOT NULL,
+    change_id TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    PRIMARY KEY (entity, entity_id, field)
+);
+
+select:
+SELECT * FROM field_clock WHERE entity = ? AND entity_id = ? AND field = ?;
+
+selectAll:
+SELECT * FROM field_clock ORDER BY entity, entity_id, field;
+
+selectForEntity:
+SELECT * FROM field_clock WHERE entity = ? AND entity_id = ?;
+
+upsert:
+INSERT OR REPLACE INTO field_clock(entity, entity_id, field, hlc, change_id, value_json)
+VALUES (?, ?, ?, ?, ?, ?);

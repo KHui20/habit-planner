@@ -46,6 +46,11 @@ kotlin {
                 implementation(libs.sqldelight.sqlite.driver)
             }
         }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.sqldelight.sqlite.driver)
+            }
+        }
     }
 }
 
@@ -55,4 +60,11 @@ sqldelight {
             packageName.set("com.kyle.planner.db")
         }
     }
+}
+
+// Tests that compare against docs/spec (schema and SQL extracted from the 0.1.0 APK) find it through this property.
+tasks.withType<Test>().configureEach {
+    val specDir = rootProject.layout.projectDirectory.dir("docs/spec")
+    inputs.dir(specDir).withPropertyName("specDir")
+    systemProperty("planner.specDir", specDir.asFile.absolutePath)
 }

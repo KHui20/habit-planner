@@ -1,0 +1,11 @@
+import kotlin.Boolean;
+
+CREATE TABLE settings (
+    id TEXT NOT NULL PRIMARY KEY,
+    day_start TEXT NOT NULL DEFAULT '00:00',
+    cascade_default INTEGER AS Boolean NOT NULL DEFAULT 1,
+    time_zone TEXT
+);
+
+selectById:
+SELECT * FROM settings WHERE id = ?;

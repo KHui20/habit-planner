@@ -1,0 +1,2 @@
+-- v1 -> v2: lines pushed by a move, kept on the MOVED line for "Undo move".
+ALTER TABLE occurrence ADD COLUMN pushed TEXT NOT NULL DEFAULT '[]';
