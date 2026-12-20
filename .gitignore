@@ -1,0 +1,12 @@
+.gradle/
+build/
+.idea/
+local.properties
+client_secret*.json
+.env
+# Recovery inputs and outputs (large; regenerate from the APK if needed)
+recovery/*.apk
+recovery/decompiled/
+# Built APKs/jars handed to Kyle
+releases/
+# The signing key IS committed on purpose (private repo only, D30): keystore/planner.jks

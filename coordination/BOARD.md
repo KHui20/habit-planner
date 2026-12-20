@@ -1,0 +1,111 @@
+# Task Board
+
+States: `backlog` → `research` → `awaiting-decision` → `ready` → `in-dev` → `in-test` → `done` · `blocked`
+Owner: `orch` | `researcher` | `developer` | `tester` | `kyle`. Loops = Developer↔Tester round-trips (max 3).
+
+Kyle checkpoints (in order): ~~CP1 Android prototype~~ (passed) → **CP1-R recovered build** → **CP-v0.2 next update** → **CP2 Windows app (+ sync)** → **CP3 widget**.
+
+Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/history/agent-reports/`.
+
+| ID | Milestone | Title | State | Owner | Depends on | Tags | Loops | Links |
+|---|---|---|---|---|---|---|---|---|
+| T-019 | R | Recover source from the 0.1.0 APK into this repo; same schema v2; new permanent signing key | ready | developer | — | | 0 | recovery/README.md |
+| T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | backlog | tester | T-019 | | 0 | docs/spec/behaviour-rules.md |
+| T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | backlog | kyle | T-020 | needs-kyle | 0 | |
+| T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | backlog | developer | T-021 | | 0 | |
+| T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-018 | | 0 | |
+| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | backlog | developer | T-022 | | 0 | |
+| T-016 | v0.2 | Calendar view: month, week, day | backlog | developer | T-017 | | 0 | |
+| T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | backlog | developer | T-016 | | 0 | |
+| T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
+| T-025 | v0.2 | Undo and redo (mobile, session) | backlog | developer | T-024 | | 0 | |
+| T-026 | v0.2 | README and docs refresh; release 0.2.0 | backlog | orch | T-025 | | 0 | README.md |
+| T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | backlog | kyle | T-026 | needs-kyle | 0 | |
+| T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
+| T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
+| T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
+| T-013 | CP2 | **Kyle tests Windows app + phone↔PC sync** | backlog | kyle | T-012 | needs-kyle | 0 | |
+| T-014 | M4 | Android home-screen widget | backlog | developer | T-013 | | 0 | |
+| T-015 | CP3 | **Kyle tests the widget** | backlog | kyle | T-014 | needs-kyle | 0 | |
+
+## Acceptance criteria
+
+### T-019
+- Follows `recovery/README.md`. Gradle 9.7.0 wrapper with `distributionSha256Sum` matching gradle.org's published checksum; toolchain per D8; modules `shared`, `androidApp`, `desktopApp`; package and applicationId `com.kyle.planner`.
+- Every `com.kyle.planner` class in the APK is re-created as idiomatic Kotlin, or listed in `recovery/class-map.md` as compiler-generated (lambdas, `$WhenMappings`, Compose singletons). Dependency classes are not copied.
+- SQLDelight generates exactly the statements in `docs/spec/schema-v2-from-apk.sql` (normalised whitespace diff is empty); schema version 2 with the 1→2 migration.
+- New keystore `keystore/planner.jks` (RSA 2048, validity ≥ 25 years) wired into debug and release signing; its SHA-256 certificate fingerprint recorded in README.
+- `versionName` 0.1.1, `versionCode` greater than 0.1.0's. `bash scripts/gate.sh` green; APK and desktop jar build.
+- Any place where the decompiled code and `docs/spec/behaviour-rules.md` disagree is listed in the handoff, not silently resolved.
+- Committed and pushed to `origin`.
+
+### T-020
+- Tester-owned suites re-created: HLC/merge property tests (commutative, associative, idempotent, convergent), DB convergence soak (≥ 5,000 seeded scenarios), planning engine (recurrence vs. brute-force reference, cascade oracle, placement/Undo-settle, copy rules), stats, and UI tests automating Script A/Part B steps that don't need a real phone.
+- Every rule in `docs/spec/behaviour-rules.md` is covered by at least one named test (traceability table in the report).
+- The three D17 tests and the D18 test exist and are `@Ignore("Deferred to T-012 (D17/D18)")`.
+- Golden-database fixtures: a populated schema-v2 database (projects, nested tasks, habits with streaks, timed lines with +1 day, MOVED lines with pushed JSON, running and finished timers, settings with day start 02:00) checked in under `shared/src/commonTest/resources/golden/v2/`, with a reusable test that future migrations extend.
+- Gate green.
+
+### T-021
+- Kyle uninstalls 0.1.0 (the only time, D30), installs 0.1.1, and passes a 10-step smoke script drawn from Script A/B (install, add task/habit, timer, cascade resize, move + Undo, Plan project + subtask, Stats, restart persistence).
+
+### T-018
+- Plan tab: drag projects to reorder (order persists and is a synced change on `project.sort_key`); each project has an arrow that hides/shows its tasks (down = shown, left = hidden), state kept per device and not in the change log.
+- Edit project: rename, change colour. Delete project: confirmation shows the number of tasks; project and all its tasks/subtasks go to the trash together (D29); logged time stays in stats.
+- No schema change. Golden-db test green.
+
+### T-022
+- Delete of task/subtask/project is a soft delete of the whole subtree; Plan, Today and Calendar hide deleted rows unless "Show deleted" is on; shown rows are greyed with Restore, which restores exactly the same subtree.
+- "Moved to …" rows hidden by default; "Show moved" reveals them with Undo move. Both toggles default off (D25).
+- On app start, rows deleted ≥ 30 days ago (deletion time from `field_clock`) are erased with their time entries' links handled so stats and export keep logged minutes; their change-log rows are dropped when every known peer has synced past the delete (single device: immediately).
+- No schema change. Golden-db test green.
+
+### T-017
+- Settings → Import projects; JSON format per white paper "Project import" (`format: planner-import`, `version: 1`). Whole file validated first; any error imports nothing and lists the first errors with JSON paths.
+- Preview shows counts of projects/tasks to add and update; nothing is written until confirmed. One atomic write.
+- Re-import matches on `externalId`: updates title, notes, due date, done; adds new rows; never deletes; never touches times, schedules, timers or occurrences.
+- Schema v3 part 1: additive storage for `externalId` on project and item (unique per type). Migration backs up the DB file first; golden-db v2→v3 test green.
+- Test with the converted file from Kyle's Asana export (`docs/import/asana-open-tasks.json`, produced by `tools/asana_csv_to_planner.py`).
+
+### T-016
+- As in white paper "Calendar view (next update)" acceptance 1–6. List | Calendar switch on Today. Hidden/deleted rules from T-022 apply. No schema change.
+
+### T-023
+- Per timed item: reminder off by default; "At start" or N minutes before (nullable `item.reminder_minutes_before`, schema v3 part 2, same migration rules).
+- Android: notification at the right instant (exact alarm if permitted, otherwise inexact with a note in Settings); re-scheduled after reboot, time change, time-zone change, day-start change and any edit/cascade/move that changes the start; cancelled for done, skipped, moved or deleted lines. Android 13+ requests POST_NOTIFICATIONS on first use.
+- Acceptance 3 of the white paper's T-023 line passes.
+
+### T-024
+- Settings → Export time log; date range (default current Monday–Sunday). One row per time entry: logical date, item, kind, project, parent task, start, end, minutes, manual. UTF-8, RFC 4180 quoting. Android share sheet; desktop save dialog.
+- Round-trip test: parse the CSV and compare with the time log row for row, including commas, quotes, line breaks and +1-day entries.
+
+### T-025
+- Mobile top bar undo/redo for every user change (add, edit, tick, move, reorder, delete, restore, import, project edits). Session-only history, cleared on close, capped at 50. A new change clears redo. Each undo/redo is one atomic write that goes through the normal change log.
+- Tests: every listed change undoes and redoes to the identical state (DB snapshot compare), including a cascade move and an import.
+
+### T-026
+- README matches the real build and release steps; white paper export in `docs/` refreshed; `versionName` 0.2.0; release check in CLAUDE.md passes.
+
+### T-027
+- Kyle installs 0.2.0 **over** 0.1.1 without uninstalling; all earlier data present; runs the v0.2 checkpoint script.
+
+### T-003
+- Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
+
+### T-011
+- Desktop app has feature parity with the Android app using the same shared code; keyboard shortcuts (incl. Esc to close dialogs); runnable on Windows 10/11 (jar + instructions, installer later). Reminders via desktop notifications.
+
+### T-012
+- `allowBackup` must not restore the device id onto a new phone (F6-11).
+- Drive transport per white paper; sync triggers; property + integration tests with fake transport; no lost/duplicated items.
+- Must fix (D17): R3-1 and R3-2; re-enable the ignored D17 tests. D18 rule implemented and its test re-enabled.
+- Trash purge waits until every peer has synced past the delete.
+
+### T-013
+- Kyle completes the Windows + sync checkpoint script.
+
+### T-014
+- Android home-screen widget for today's checklist.
+
+### T-015
+- Kyle completes the widget checkpoint script.

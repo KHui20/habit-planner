@@ -1,0 +1,46 @@
+# Decision Log
+
+Only Kyle makes decisions. The Orchestrator records them here the same turn they are given.
+Format: `D# | date | decision | consequences`.
+
+## Pending
+| ID | Question | Proposed default | Status |
+|---|---|---|---|
+| D2 | Is a Google account on both devices acceptable as the only login? | Yes | assumed, unconfirmed |
+| D4 | Allow more than one running timer? | No (one at a time) | assumed; Kyle confirmed CP1 default 3 |
+| D6 | Distribution: sideload APK + Windows installer, or store listings later? | Sideload for v1 | assumed, unconfirmed |
+| D19-detail | Calendar: allow creating/dropping items on past dates (backfill)? Month view on phones: dots or chips? | Allow with confirm; dots + count | pending |
+| D20-detail | Import: does the file's done state overwrite a local tick? | Yes | pending |
+
+## Decided
+| ID | Date | Decision | Consequences |
+|---|---|---|---|
+| D1 | 2026-10-17 | Sync via Google Drive `appDataFolder` | Polling sync (~1–2 min); OAuth `drive.appdata` scope; ADR-001 records it |
+| D3 | 2026-10-17 | Unfinished task stays on its date as missed; Today offers "move to today" | No auto-rollover job; stats count missed |
+| D5 | 2026-10-17 | Week starts Monday | Copy-week and weekly stats use ISO weeks |
+| D7 | 2026-10-17 | Build in Claude's cloud workspace; deliver APK to Kyle; Windows ships as runnable build first | **Superseded by D30** for where code lives and is built |
+| D8 | 2026-10-17 | Toolchain Set B: Gradle 9.7.0 wrapper, Kotlin 2.4.21, Compose MP 1.12.2, AGP 9.3.1, compileSdk 37, targetSdk 36, minSdk 26, SQLDelight 2.4.1, Material3 1.12.0-alpha03, coroutines 1.11.0, datetime 0.8.0, serialization 1.11.0, kotest-property 6.2.6, ktlint-gradle 14.2.0, detekt 1.23.8, JDK 21 (bytecode 17) | Recovery (T-019) keeps these exact versions |
+| D9 | 2026-10-17 | Occurrence id is deterministic from (itemId, date) | Two offline devices can't duplicate a day's habit |
+| D10 | 2026-10-17 | Test-only libs approved: kotest-property, kotlinx-coroutines-test | — |
+| D11 | 2026-10-17 | Snooze: one-tap "Tomorrow" button + a "Move to date…" option (date picker) | Occurrence gets a `movedTo` date; original day shows "moved", not missed |
+| D12 | 2026-10-17 | Sub-items are ticked manually; parent never auto-completes | Parent shows progress k/n |
+| D13 | 2026-10-17 | Stats rules PD-1..PD-16 accepted | The rule text was in the lost docs/test-plan.md; recover from code (behaviour-rules §8) |
+| D14 | 2026-10-17 | Setting: configurable day start (e.g. 02:00); everything "today" uses the logical day | All date logic goes through one `LogicalDay` function |
+| D15 | 2026-10-17 | Every item can have a time frame; items in a day can be reordered; per-day "Cascade times" toggle shifts downstream timed items | Occurrence has plannedStart/plannedMinutes; cascade is a pure function in shared/ |
+| D16 | 2026-10-17 | Master priority list (backlog) plus Projects → tasks → nested subtasks; any task or subtask can be added to a day; tapping a scheduled subtask opens its detail with breadcrumb; project tasks can recur | Project entity, Item.parentId/projectId/priority/dueDate |
+| — | 2026-10-17 | Deferred by Kyle: publishing the OAuth app "In production" — revisit when sync works (T-012) | — |
+| D17 | 2026-10-18 | T-006 accepted for single-device use; R3-1 and R3-2 are must-fix blockers for T-012 | Their Tester tests are @Ignore'd and re-enabled in T-012 |
+| D18 | 2026-10-18 | A subtask created on one device while another deletes its parent survives as a top-level task after sync | Rule for T-012 |
+| — | 2026-10-18 → 10-26 | Orchestrator defaults (all in `docs/spec/behaviour-rules.md`): cascade ON for new days; synced time-zone override; >24 h-ahead changes quarantined and re-checked; DST-gap day start shifts by the gap (PD-12); HLC clock warning; delete/move stops a running timer at that instant; delete cascades to subtasks with a count confirm; "+1 day" never wraps; MOVED lines read-only except Undo move; Undo settles pushed lines; move-back = Undo while untouched else refused; copies skip MOVED-away items; Back returns to the originating day; Stats Today card "k of n done" | Kyle confirmed at CP1 (2026-12-17), with D25's change |
+| D19 | 2026-12-17 | NEW SCOPE (v0.2): calendar view — List / Calendar switch on Today; month, week, day; add, move and resize tasks and habits on any date (F10) | No schema change; details pending (D19-detail) |
+| D20 | 2026-12-17 | NEW SCOPE (v0.2): project import from one fixed-format file (F11), for Kyle's personal use | Re-import never deletes; done-state rule pending (D20-detail) |
+| D21 | 2026-12-17 | No live Asana integration for now. Claude converts Asana CSV exports (or reads Asana via its connector) into the import file. Only **open** tasks are imported; Asana sections become projects; Asana task ID becomes `externalId` | `tools/asana_csv_to_planner.py`; default kept: a completed parent with open subtasks is included as done so its subtasks stay grouped |
+| D22 | 2026-12-17 | Import format is JSON (`planner-import` v1), not CSV | CSV links subtasks by name only and mangles multi-line notes |
+| D23 | 2026-12-17 | Projects can be reordered; each project's task list hides/shows from an arrow (down = shown, left = hidden); projects can be renamed, recoloured and deleted (F12, F13) | Order syncs (`project.sort_key`); hidden/shown is device-only |
+| D24 | 2026-12-17 | Every update must leave existing tasks, habits and calendar data untouched | Additive migrations only, DB backup before migrating, golden-database test, permanent signing key, versionCode always increases |
+| D25 | 2026-12-17 | Deleted and moved rows hidden by default with "Show deleted" / "Show moved"; deleted rows viewable and restorable for 30 days, then erased automatically. Optimise for small app size and storage | Soft delete of the subtree; purge also drops change-log history once peers have synced |
+| D26 | 2026-12-17 | Reminders: timed items notify at start time or N minutes before; per-item, off by default (F7) | Nullable `item.reminder_minutes_before` (schema v3) |
+| D27 | 2026-12-17 | Time-log CSV export in v0.2 (F8) | One row per time entry over a date range |
+| D28 | 2026-12-17 | Undo/redo on mobile for all edits; session-only history, cleared on close (F14) | In memory, capped at 50 steps |
+| D29 | 2026-12-17 | Deleting a project trashes the project with its tasks and subtasks; logged time stays in stats and export | Restored together |
+| D30 | 2026-12-17 | Source lost with the cloud workspace: recover it from the 0.1.0 APK; code and signing key live in a private GitHub repo; work continues in Claude Code on Kyle's PC. A fresh install of the recovered build is accepted **this once**; every later update installs over the previous build without touching on-phone data | T-019, T-020, T-021; CLAUDE.md non-negotiables |

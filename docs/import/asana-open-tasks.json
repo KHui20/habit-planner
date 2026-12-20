@@ -1,0 +1,847 @@
+{
+  "format": "planner-import",
+  "version": 1,
+  "projects": [
+    {
+      "externalId": "asana-section:Med",
+      "name": "Med",
+      "tasks": [
+        {
+          "externalId": "asana:1218200312192844",
+          "title": "Daily Canto Anki",
+          "notes": "15 new cards a day",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218169763004935",
+          "title": "Daily 10 pages of Step",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Dr. Saw",
+      "name": "Dr. Saw",
+      "tasks": [
+        {
+          "externalId": "asana:1221644225778249",
+          "title": "Meet with Tejana",
+          "dueDate": "2026-12-18",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Aerospace Med",
+      "name": "Aerospace Med",
+      "tasks": [
+        {
+          "externalId": "asana:1221644225778251",
+          "title": "PMP presentation",
+          "dueDate": "2026-12-18",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Medlingo",
+      "name": "Medlingo",
+      "tasks": [
+        {
+          "externalId": "asana:1221644225778254",
+          "title": "Review Cantonese cards",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1221644225778256",
+          "title": "Figure out timeline",
+          "dueDate": "2026-12-20",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Anki Club",
+      "name": "Anki Club",
+      "tasks": [
+        {
+          "externalId": "asana:1221292169034626",
+          "title": "Sem 2 Anking -> Claude",
+          "done": false,
+          "subtasks": [
+            {
+              "externalId": "asana:1221644225778258",
+              "title": "Map previous lecture slides to current year",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1221644225778259",
+              "title": "Compile pdfs into one",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1221644225778260",
+              "title": "Upload pdf to claude haiku, zip of step deck, and start screening and tagging",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1221644225778261",
+              "title": "Compare tags with arvin's",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1221644225778262",
+              "title": "finalize",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        },
+        {
+          "externalId": "asana:1221292169034628",
+          "title": "Bootcamp videos to match too?",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Dr. Hawkins",
+      "name": "Dr. Hawkins",
+      "tasks": [
+        {
+          "externalId": "asana:1218207880530798",
+          "title": "OHCA ICD",
+          "done": false,
+          "subtasks": [
+            {
+              "externalId": "asana:1218207880530800",
+              "title": "Verify Data Extraction Accuracy",
+              "done": false,
+              "subtasks": [
+                {
+                  "externalId": "asana:1221644239671496",
+                  "title": "human review",
+                  "done": false,
+                  "subtasks": []
+                }
+              ]
+            },
+            {
+              "externalId": "asana:1218207880530801",
+              "title": "Results",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1218207880530802",
+              "title": "Discussion",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1218207880530803",
+              "title": "Conclusion",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        },
+        {
+          "externalId": "asana:1221644239671491",
+          "title": "Check with Amitai",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218885260584048",
+          "title": "Check FU for SAND-HF",
+          "notes": "Wait til clarify funding with andrea",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218038953364532",
+          "title": "Update 10 baseline etiologies",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:BCEHS & EMR",
+      "name": "BCEHS & EMR",
+      "tasks": [
+        {
+          "externalId": "asana:1217808388900473",
+          "title": "Finish Post-NEO curriculum",
+          "notes": "Must complete last course of curriculum during kilo ",
+          "dueDate": "2026-12-14",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218120593741488",
+          "title": "Shambhalla medic application",
+          "notes": "https://www.shambalafestival.org/application/medical-first-aid-staff/\n\nIs it even possible with clerkship",
+          "dueDate": "2027-02-15",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218428210471334",
+          "title": "Continuing competence",
+          "dueDate": "2027-03-07",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218428210471336",
+          "title": "Patient contacts - 6 more",
+          "dueDate": "2027-03-07",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Neurology in Internal Medicine",
+      "name": "Neurology in Internal Medicine",
+      "tasks": [
+        {
+          "externalId": "asana:1218428210471338",
+          "title": "First post - what NIM is about",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1219604676467320",
+          "title": "Order remaining LP supplies",
+          "notes": "Make 2 weeks prior",
+          "dueDate": "2026-12-21",
+          "done": false,
+          "subtasks": [
+            {
+              "externalId": "asana:1220040129654049",
+              "title": "Ballistic gel",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1220040129654050",
+              "title": "Needles",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1220040129654051",
+              "title": "Tubing",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1220324466484347",
+              "title": "Deep heat proof dish",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Senior Scholars",
+      "name": "Senior Scholars",
+      "tasks": [
+        {
+          "externalId": "asana:1219604725192550",
+          "title": "Input forms into sheet",
+          "dueDate": "2026-12-22",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1220405217047229",
+          "title": "Scan last forms",
+          "notes": "need kimia removed first",
+          "dueDate": "2026-12-21",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:OIG Tasks",
+      "name": "OIG Tasks",
+      "tasks": [
+        {
+          "externalId": "asana:1215987772582983",
+          "title": "Coordinate pick up of crochet caps",
+          "notes": "Waiting to hear back \nLydia has one - need to coordinate pick up\nAbhi has one that's 95% done - FU mid sept for it?",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218418871892546",
+          "title": "Schedule send emails to orgs",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:General Life Stuff",
+      "name": "General Life Stuff",
+      "tasks": [
+        {
+          "externalId": "asana:1215493448498464",
+          "title": "Swap aventura to dividend after last dragonpass used",
+          "notes": "Maybe hold off until after Ultra",
+          "dueDate": "2027-04-05",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1221292169034636",
+          "title": "Halloween costume totals",
+          "dueDate": "2026-12-18",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1220040129654058",
+          "title": "Try fixing xm5",
+          "dueDate": "2026-12-18",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1220112012606182",
+          "title": "Schedule haircut",
+          "dueDate": "2026-12-23",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Monthly Tasks",
+      "name": "Monthly Tasks",
+      "tasks": [
+        {
+          "externalId": "asana:1207862569115635",
+          "title": "Update card tracker",
+          "dueDate": "2027-01-01",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206089531049122",
+          "title": "Phone Payment",
+          "dueDate": "2027-01-01",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206089531049124",
+          "title": "Net Worth Tracker",
+          "dueDate": "2027-01-01",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1218169763004931",
+          "title": "Submit BCEHS Schedule",
+          "dueDate": "2027-01-01",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Scholarship Agent",
+      "name": "Scholarship Agent",
+      "tasks": [
+        {
+          "externalId": "asana:1214467451708738",
+          "title": "Change white paper for now to just create a data scraping tool with links to start?",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:QBank Project",
+      "name": "QBank Project",
+      "tasks": [
+        {
+          "externalId": "asana:1221292169034630",
+          "title": "Make week 54 questions",
+          "dueDate": "2026-12-17",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1221644225778265",
+          "title": "update white paper to incorporate human feedback to modify question use frequency",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1221644225778267",
+          "title": "Update images used to be from public/marked for reuse",
+          "dueDate": "2026-12-26",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1221292169034632",
+          "title": "Update UI to incorporate examplify ui better",
+          "dueDate": "2026-12-19",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Daily Habits",
+      "name": "Daily Habits",
+      "tasks": [
+        {
+          "externalId": "asana:1206053553862363",
+          "title": "Drink 3L of liquid",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206053553862365",
+          "title": "Up by 6:30am",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206053553862367",
+          "title": "Sleep by 11:30pm",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206053553862371",
+          "title": "Duolingo",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206053553862373",
+          "title": "Floss",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1206053553862375",
+          "title": "Cold Shower",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1214467451708740",
+          "title": "Hanly Cards",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:AI Applications in Medicine",
+      "name": "AI Applications in Medicine",
+      "tasks": [
+        {
+          "externalId": "asana:1210331643995431",
+          "title": "White paper for prompt engineering",
+          "notes": "https://www.gptaiflow.tech/assets/files/2025-01-18-pdf-1-TechAI-Goolge-whitepaper_Prompt%20Engineering_v4-af36dcc7a49bb7269a58b1c9b89a8ae1.pdf",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1208949058961571",
+          "title": "RAG",
+          "notes": "https://ai-sdk.dev/docs/guides/rag-chatbot",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1210782521513239",
+          "title": "Brush up on python",
+          "notes": "https://www.youtube.com/watch?v=rfscVS0vtbw",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1210782521513243",
+          "title": "Learn Pandas and Numpy",
+          "notes": "Find tutorials online\n\nEssentially using python for data analysis\n\n",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1210782521513245",
+          "title": "AI in medical specialties course",
+          "notes": "https://www.coursera.org/specializations/ai-for-medicine?action=enroll#outcomes\n\nFree trial only for 7 days so grind ts\n\n",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1210782521513247",
+          "title": "Train simple ai model with scikit-learn",
+          "notes": "https://scikit-learn.org/stable/",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Voice Cards and Education Tool",
+      "name": "Voice Cards and Education Tool",
+      "tasks": [
+        {
+          "externalId": "asana:1213145776863979",
+          "title": "Work on functional prototype with claude instead",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Boards and Beyond",
+      "name": "Boards and Beyond",
+      "tasks": [
+        {
+          "externalId": "asana:1208932690502163",
+          "title": "Order of modules",
+          "notes": "Cell Bio, Genetics, Reproductive, Immunology, Pulmonary, Renal, Cardiology, Endocrinology, Gastro, \n\nBiochem, Basic Pharm, Biostats/Epi, Hematology, Infectious Disease, Neurology, Psych, Behavioural, MSK, Derm, Pathology, Anesthesia, Ophthalmology",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1210840577902231",
+          "title": "Molecular Biology",
+          "done": false,
+          "subtasks": [
+            {
+              "externalId": "asana:1210840577902233",
+              "title": "1",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210840577902234",
+              "title": "2",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210840577902235",
+              "title": "3",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210840577902236",
+              "title": "4",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210840577902237",
+              "title": "5",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Dr. Moghaddam",
+      "name": "Dr. Moghaddam",
+      "tasks": [
+        {
+          "externalId": "asana:1212781847053856",
+          "title": "Wait until SMS-HF has prelim data",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Flying Stuff",
+      "name": "Flying Stuff",
+      "tasks": [
+        {
+          "externalId": "asana:1212781847053858",
+          "title": "Sadge look for another plane to buy I guess",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Miscellaneous",
+      "name": "Miscellaneous",
+      "tasks": [
+        {
+          "externalId": "asana:1206053553862440",
+          "title": "Email profs to catch up",
+          "notes": "Going to need to references to states and maybe australia\n    Darren Irwin\n    Agnes Lacombe\n",
+          "dueDate": "2024-05-23",
+          "done": true,
+          "subtasks": [
+            {
+              "externalId": "asana:1207396466976940",
+              "title": "Email to Dr. Irwin",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1207396466976941",
+              "title": "Email to Dr. Lacombe",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        },
+        {
+          "externalId": "asana:1206053758874549",
+          "title": "Check I got paid for both the oral exam and missing class",
+          "dueDate": "2024-03-01",
+          "priority": "low",
+          "done": true,
+          "subtasks": [
+            {
+              "externalId": "asana:1205099347193033",
+              "title": "Oral exam",
+              "notes": "Oh well, just $20",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        },
+        {
+          "externalId": "asana:1206053553862444",
+          "title": "Talk to Dr. Hawkins or email Dr. Cook for research?",
+          "notes": "https://cci-cic.org/our-researchers/richard-cook/\n\nMitchel to send email",
+          "dueDate": "2024-09-23",
+          "done": true,
+          "subtasks": [
+            {
+              "externalId": "asana:1206053553862473",
+              "title": "Read paper 1",
+              "dueDate": "2024-05-24",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1206053553862474",
+              "title": "Read paper 2",
+              "dueDate": "2024-05-24",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        },
+        {
+          "externalId": "asana:1210911568365524",
+          "title": "Check in with people?",
+          "done": true,
+          "subtasks": [
+            {
+              "externalId": "asana:1210911568365526",
+              "title": "Jeff",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210911568365527",
+              "title": "Jackie",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210911568365528",
+              "title": "Dr. Irwin",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210911568365529",
+              "title": "Dr. Lacombe",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210911568365531",
+              "title": "Andrew",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Med School Prep",
+      "name": "Med School Prep",
+      "tasks": [
+        {
+          "externalId": "asana:1210278984330678",
+          "title": "Order Medical and Personal Protective Equipment",
+          "notes": "Look into them after Alex provides recommendations?\n\nGet in second year maybe? but likely don't need until 3rd year clinicals",
+          "dueDate": "2025-07-13",
+          "done": true,
+          "subtasks": [
+            {
+              "externalId": "asana:1210782521513232",
+              "title": "Face shield",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210782521513233",
+              "title": "Goggles",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210782521513234",
+              "title": "Safety glasses",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210782521513235",
+              "title": "2 sets of scrubs",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210782521513236",
+              "title": "Penlight",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1210782521513237",
+              "title": "Reflex hammer",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Weekly Tasks",
+      "name": "Weekly Tasks",
+      "tasks": [
+        {
+          "externalId": "asana:1206053553862437",
+          "title": "Reset Weekly Tasks",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:Interview Prep BeMo",
+      "name": "Interview Prep BeMo",
+      "tasks": [
+        {
+          "externalId": "asana:1209039411054488",
+          "title": "Go through videos and edit responses",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1209039411054490",
+          "title": "300 Question Tally",
+          "notes": "https://bemoacademicconsulting.com/blog/sample-mmi-practice-questions\nhttps://pickerwheel.com/\nhttps://bemoacademicconsulting.com/blog/sample-mmi-practice-questions-100\nQuestions used up so far\nScenario - 19\nPolicy - 70\nPersonal - 125\nQuirky - 189\n\n",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1209057838513958",
+          "title": "Practice exercises",
+          "notes": "Practices with less time to come up with response\nPractices for when to bring in interviewer name in response\nPractice with stopwatch lapping for each switch to next section\nPractice with set intro (and statement of most pressing concern if applicable)\nPractice scenarios and policy questions with focus on showing sincerity and changing pace/tones",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1209057838513962",
+          "title": "Review different policies in med field",
+          "notes": "Don't need to go super in depth, but light review so things come to you in actual interview still without memorizing all the pros and cons",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1209102848232116",
+          "title": "More questions",
+          "notes": "https://bemoacademicconsulting.com/blog/common-med-school-interview-questions",
+          "done": false,
+          "subtasks": []
+        },
+        {
+          "externalId": "asana:1209102848232120",
+          "title": "Resource for policy pros and cons",
+          "notes": "https://healthydebate.ca/",
+          "done": false,
+          "subtasks": []
+        }
+      ]
+    },
+    {
+      "externalId": "asana-section:UBC Med Interview 2023",
+      "name": "UBC Med Interview 2023",
+      "tasks": [
+        {
+          "externalId": "asana:1206235623166403",
+          "title": "Send out Reference Requests",
+          "dueDate": "2024-01-03",
+          "priority": "high",
+          "done": true,
+          "subtasks": [
+            {
+              "externalId": "asana:1206307459964419",
+              "title": "Send link to Jeff",
+              "dueDate": "2024-01-09",
+              "done": false,
+              "subtasks": []
+            },
+            {
+              "externalId": "asana:1206307459964420",
+              "title": "Send link to Todd",
+              "dueDate": "2024-01-09",
+              "done": false,
+              "subtasks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
