@@ -18,7 +18,6 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 // Bundle the Windows runtime so the uber jar built on Linux also runs on Windows.
                 implementation(libs.compose.desktop.windows.x64)
-                implementation(libs.kotlinx.coroutines.swing)
             }
         }
     }

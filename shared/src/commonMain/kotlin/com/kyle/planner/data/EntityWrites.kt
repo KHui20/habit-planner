@@ -1,14 +1,13 @@
 package com.kyle.planner.data
 
 import com.kyle.planner.sync.DELETED_FIELD
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 open class EntityWrites<T : Any>(
     private val scope: Writer.WriteScope,
     private val spec: EntitySpec,
     private val idOf: (T) -> String,
-    private val fieldsOf: (T) -> Map<Column, JsonElement>,
+    private val fieldsOf: (T) -> Fields,
     private val invalid: (T) -> String?,
     private val load: (String) -> T?,
 ) {

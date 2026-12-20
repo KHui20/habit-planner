@@ -9,9 +9,10 @@ import com.kyle.planner.domain.TimeEntry
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
-// Domain object -> synced fields (column -> JSON value), in column order.
+/** Synced fields of one entity: column -> JSON value, in column order. */
+typealias Fields = Map<Column, JsonElement>
 
-fun Project.toFields(): Map<Column, JsonElement> =
+fun Project.toFields(): Fields =
     linkedMapOf(
         ProjectSpec.name to JsonPrimitive(name),
         ProjectSpec.color to JsonPrimitive(color),
@@ -20,7 +21,7 @@ fun Project.toFields(): Map<Column, JsonElement> =
         ProjectSpec.deleted to JsonPrimitive(deleted),
     )
 
-fun Item.toFields(): Map<Column, JsonElement> =
+fun Item.toFields(): Fields =
     linkedMapOf(
         ItemSpec.kind to JsonPrimitive(kind.name),
         ItemSpec.title to JsonPrimitive(title),
@@ -37,7 +38,7 @@ fun Item.toFields(): Map<Column, JsonElement> =
         ItemSpec.deleted to JsonPrimitive(deleted),
     )
 
-fun Schedule.toFields(): Map<Column, JsonElement> =
+fun Schedule.toFields(): Fields =
     linkedMapOf(
         ScheduleSpec.itemId to JsonPrimitive(itemId),
         ScheduleSpec.rule to RecurrenceJson.encode(rule),
@@ -46,7 +47,7 @@ fun Schedule.toFields(): Map<Column, JsonElement> =
         ScheduleSpec.deleted to JsonPrimitive(deleted),
     )
 
-fun Occurrence.toFields(): Map<Column, JsonElement> =
+fun Occurrence.toFields(): Fields =
     linkedMapOf(
         OccurrenceSpec.status to JsonPrimitive(status.name),
         OccurrenceSpec.movedTo to JsonPrimitive(movedTo?.toString()),
@@ -59,7 +60,7 @@ fun Occurrence.toFields(): Map<Column, JsonElement> =
         OccurrenceSpec.deleted to JsonPrimitive(deleted),
     )
 
-fun TimeEntry.toFields(): Map<Column, JsonElement> =
+fun TimeEntry.toFields(): Fields =
     linkedMapOf(
         TimeEntrySpec.occurrenceId to JsonPrimitive(occurrenceId),
         TimeEntrySpec.startedAt to JsonPrimitive(startedAt.toEpochMilliseconds()),
@@ -68,7 +69,7 @@ fun TimeEntry.toFields(): Map<Column, JsonElement> =
         TimeEntrySpec.deleted to JsonPrimitive(deleted),
     )
 
-fun Settings.toFields(): Map<Column, JsonElement> =
+fun Settings.toFields(): Fields =
     linkedMapOf(
         SettingsSpec.dayStart to JsonPrimitive(dayStart.toString()),
         SettingsSpec.cascadeDefault to JsonPrimitive(cascadeDefault),

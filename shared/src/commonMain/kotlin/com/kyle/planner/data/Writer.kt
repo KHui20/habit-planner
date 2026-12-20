@@ -25,7 +25,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
@@ -156,7 +155,7 @@ class Writer(
         internal fun put(
             spec: EntitySpec,
             entityId: String,
-            fields: Map<Column, JsonElement>,
+            fields: Fields,
         ) {
             for ((column, value) in fields) {
                 require(spec.column(column.field) === column) { "${column.field} is not a field of ${spec.entity}" }
@@ -177,8 +176,8 @@ class Writer(
         internal fun putChanged(
             spec: EntitySpec,
             entityId: String,
-            shown: Map<Column, JsonElement>,
-            next: Map<Column, JsonElement>,
+            shown: Fields,
+            next: Fields,
         ) {
             val stored = applier.storedValues(spec.entity, entityId)
             put(spec, entityId, next.filter { (column, value) -> (stored[column.field] ?: shown[column]) != value })

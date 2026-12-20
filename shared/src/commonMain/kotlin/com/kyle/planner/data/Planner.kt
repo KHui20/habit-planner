@@ -31,9 +31,9 @@ class Planner(
     timeZones: TimeZoneProvider,
     val ids: IdGenerator = UuidV7Generator(clock),
     deviceIds: DeviceIdProvider? = null,
-    val context: CoroutineContext = Dispatchers.IO,
+    internal val context: CoroutineContext = Dispatchers.IO,
 ) {
-    val db: PlannerDatabase = PlannerDatabase(driver)
+    internal val db: PlannerDatabase = PlannerDatabase(driver)
     val dayClock = DayClock(clock, timeZones)
     val writer = Writer(db, driver, ids, deviceIds ?: PersistedDeviceId(db, ids), { clock.now().toEpochMilliseconds() }, context)
     val projects = ProjectRepo(db, writer, context)

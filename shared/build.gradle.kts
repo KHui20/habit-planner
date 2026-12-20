@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.kyle.planner.shared"
+        namespace = "com.kyle.planner"
         compileSdk =
             libs.versions.android.compileSdk
                 .get()
