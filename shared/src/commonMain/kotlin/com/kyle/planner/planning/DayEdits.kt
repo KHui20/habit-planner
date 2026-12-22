@@ -1,0 +1,138 @@
+package com.kyle.planner.planning
+
+import com.kyle.planner.domain.Item
+import com.kyle.planner.domain.Occurrence
+import com.kyle.planner.domain.OccurrenceStatus
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+import kotlin.time.Instant
+
+/** Pure edit rules for one day's lines: status, add, remove, move (snooze) and Undo move, copy day / week. */
+object DayEdits {
+    /** A MOVED line refuses every write except Undo move (service-layer enforcement, behaviour-rules section 5). */
+    fun checkNotMoved(
+        data: PlanningData,
+        itemId: String,
+        date: LocalDate,
+    ) {
+        val occurrence = Entries.of(data, itemId, date)?.occurrence ?: return
+        check(occurrence.status != OccurrenceStatus.MOVED) { "This was moved to ${occurrence.movedTo}; undo the move first" }
+    }
+
+    /** The occurrence after setting [status]; a tick (DONE) sets `completed_at` to [now] in the same row. */
+    fun status(
+        data: PlanningData,
+        item: Item,
+        date: LocalDate,
+        status: OccurrenceStatus,
+        now: Instant,
+    ): Occurrence {
+        require(status != OccurrenceStatus.MOVED) { "use moveToDate to move an occurrence" }
+        checkNotMoved(data, item.id, date)
+        val base = Entries.of(data, item.id, date)?.occurrence ?: Entries.virtual(item, date)
+        return base.copy(
+            status = status,
+            movedTo = null,
+            completedAt = if (status == OccurrenceStatus.DONE) now else null,
+        )
+    }
+
+    /** Snooze / move to date: the original line becomes MOVED with `moved_to`, and a copy goes to [to]. */
+    fun move(
+        data: PlanningData,
+        itemId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): MoveResult {
+        val source = Entries.of(data, itemId, from)?.takeIf { it.isPlanned && from != to }
+        val onTarget = Entries.of(data, itemId, to)
+        if (source == null) return MoveResult.NotOnSourceDay
+        if (onTarget != null && !onTarget.isPlanned) {
+            val undo = onTarget.occurrence.takeIf { it.movedTo == from }?.let { undoMove(data, itemId, to) }
+            return if (undo != null) MoveResult.Undone(undo) else MoveResult.MovedAwayFromTarget
+        }
+        if (onTarget != null) return MoveResult.AlreadyOnTarget
+        return MoveResult.Moved(
+            source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to, completedAt = null),
+            Lines.copyTo(source.occurrence, to),
+        )
+    }
+
+    /**
+     * Undo move of the MOVED line of [itemId] on [date]. Refused (null) unless the moved-to line is still untouched
+     * (not ticked or skipped). The line is reopened through the placement function and pushed lines settle back.
+     */
+    fun undoMove(
+        data: PlanningData,
+        itemId: String,
+        date: LocalDate,
+    ): UndoMove? {
+        val source = Entries.of(data, itemId, date)?.takeIf { it.occurrence.status == OccurrenceStatus.MOVED }
+        val target = source?.occurrence?.movedTo?.let { Entries.of(data, itemId, it) }
+        val targetUntouched = target == null || target.occurrence.status == OccurrenceStatus.OPEN
+        if (source == null || !targetUntouched) return null
+        val reopened = source.occurrence.copy(status = OccurrenceStatus.OPEN, movedTo = null, pushed = emptyList())
+        val back = Timeline.placeLines(data, date, listOf(reopened))
+        val restores = target?.let { Timeline.restore(data, it.date, itemId, source.occurrence.pushed) } ?: emptyList()
+        return UndoMove(back.created.single(), target?.let { removal(data, itemId, it.date) }, back.shifted + restores)
+    }
+
+    /** The new occurrence for adding [item] to [date] (null if it is already planned there), at the end of the checklist. */
+    fun addition(
+        data: PlanningData,
+        item: Item,
+        date: LocalDate,
+        frame: TimeFrame? = null,
+    ): Occurrence? {
+        checkNotMoved(data, item.id, date)
+        if (Entries.of(data, item.id, date)?.isPlanned == true) return null
+        val lastKey =
+            Entries
+                .on(data, date)
+                .filter { it.isPlanned && it.occurrence.plannedStart == null }
+                .maxOfOrNull { it.sortKey }
+        val sortKey = SortKeys.between(lastKey, null) ?: item.sortKey
+        return Lines.create(item.id, date, frame ?: TimeFrame(item.defaultStartTime, item.defaultMinutes), sortKey)
+    }
+
+    /** Removing a scheduled line skips it for that day; removing an ad-hoc line tombstones it. */
+    fun removal(
+        data: PlanningData,
+        itemId: String,
+        date: LocalDate,
+    ): Removal? {
+        val entry = Entries.of(data, itemId, date)?.takeIf { it.isPlanned } ?: return null
+        return if (entry.schedule != null) {
+            Removal.Skip(entry.occurrence.copy(status = OccurrenceStatus.SKIPPED, completedAt = null))
+        } else {
+            Removal.Tombstone(entry.occurrence)
+        }
+    }
+
+    /** Fresh unticked copies of [from]'s planned lines for [to] (time frame kept, no logged time); a habit lands once per day (D9). */
+    fun copies(
+        data: PlanningData,
+        from: LocalDate,
+        to: LocalDate,
+        only: String? = null,
+    ): List<Occurrence> {
+        val onTarget = Entries.on(data, to).filter { it.isPlanned }.mapTo(LinkedHashSet()) { it.item.id }
+        return Entries
+            .on(data, from)
+            .filter { it.isPlanned && !it.item.archived && it.item.id !in onTarget && (only == null || it.item.id == only) }
+            .sortedWith(compareBy({ it.sortKey }, { it.item.id }))
+            .map { Lines.copyTo(it.occurrence, to) }
+    }
+
+    /** Copy week: each weekday of [fromWeek] onto the same weekday of [toWeek] (Monday-Sunday weeks, D5). */
+    fun weekCopies(
+        data: PlanningData,
+        fromWeek: LocalDate,
+        toWeek: LocalDate,
+    ): List<Occurrence> {
+        val from = fromWeek.isoWeekStart()
+        val to = toWeek.isoWeekStart()
+        return (0 until Recurrences.DAYS_PER_WEEK).flatMap { copies(data, from.plus(it, DateTimeUnit.DAY), to.plus(it, DateTimeUnit.DAY)) }
+    }
+}
