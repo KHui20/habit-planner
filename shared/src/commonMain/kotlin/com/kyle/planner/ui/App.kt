@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.AppInfo
+import com.kyle.planner.data.MigrationFailedException
 import com.kyle.planner.ui.model.AppEnv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,9 +53,31 @@ fun App(
     PlannerTheme(darkTheme) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             var env by remember { mutableStateOf<AppEnv?>(null) }
-            LaunchedEffect(Unit) { env = withContext(Dispatchers.Default) { createEnv() } }
+            var failure by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                try {
+                    env = withContext(Dispatchers.Default) { createEnv() }
+                } catch (e: MigrationFailedException) {
+                    failure = e.message
+                }
+            }
             val ready = env
-            if (ready == null) Splash() else Shell(ready)
+            when {
+                ready != null -> Shell(ready)
+                failure != null -> OpenFailed(failure.orEmpty())
+                else -> Splash()
+            }
+        }
+    }
+}
+
+/** Shown instead of the app when a database upgrade failed and the old data was put back (D24). */
+@Composable
+private fun OpenFailed(message: String) {
+    Box(Modifier.fillMaxSize().padding(24.dp).testTag(UiTags.OPEN_FAILED), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${AppInfo.NAME} could not open its data", style = MaterialTheme.typography.titleLarge)
+            Text(message, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

@@ -3,6 +3,7 @@ package com.kyle.planner.ui
 /** Test tags of the screens (the values are the 0.1.0 constants; the UI automation of T-020 finds nodes by them). */
 object UiTags {
     const val SPLASH = "splash"
+    const val OPEN_FAILED = "open_failed"
     const val NAV_TODAY = "nav_today"
     const val NAV_PLAN = "nav_plan"
     const val NAV_STATS = "nav_stats"

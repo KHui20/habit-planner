@@ -34,7 +34,7 @@ The uber jar bundles the Windows runtime as well, so a jar built on Linux also r
 The desktop app keeps its database in `%APPDATA%\Planner\planner.db` (Windows),
 `~/Library/Application Support/Planner/` (macOS) or `$XDG_DATA_HOME/planner/` (Linux); set
 `PLANNER_DATA_DIR` to use another folder. An older database file is copied to `planner.db.bak-v<old>`
-before it is migrated.
+before it is migrated, and put back from that copy if the migration fails.
 
 Libraries approved beyond the Android set (D33): SQLDelight `sqlite-driver` 2.4.1 with
 org.xerial `sqlite-jdbc` 3.53.4.0 (desktop database), `kotlinx-coroutines-swing` 1.11.0 (desktop UI
@@ -45,8 +45,10 @@ thread) and the Compose Desktop Windows x64 runtime. None of them is in the APK.
 - Every build is signed with `keystore/planner.jks`. Because the key never changes, a new APK
   installs **over** the old one and keeps all tasks, habits, times and calendar data.
 - 0.1.1 is the single exception: the 0.1.0 key was lost, so uninstall 0.1.0 once before installing 0.1.1.
-- Before a database change, the app copies its database to a backup file and restores it if the
-  upgrade fails. Database changes only ever add columns or tables.
+- Before a database change, the app copies its database file to `planner.db.bak-v<old>` (in the app's
+  private `databases` folder) and, if the upgrade fails, puts that copy back and shows an error screen
+  instead of opening the app. A database that is new or already current gets no backup and is not
+  touched. Database changes only ever add columns or tables.
 
 ## Signing key
 
