@@ -10,10 +10,10 @@ import com.kyle.planner.domain.Recurrence
 import com.kyle.planner.domain.Schedule
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.domain.TimeEntry
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
-import kotlinx.datetime.DateTimeUnit
 
 /** Monday 2026-12-21. */
 internal val MON = LocalDate(2026, 12, 21)

@@ -57,7 +57,10 @@ fun planRows(
         depth: Int,
     ) {
         val open = node.item.id in expanded
-        val parent = node.item.parentId?.takeIf { depth == 0 }?.let(titleOf)
+        val parent =
+            node.item.parentId
+                ?.takeIf { depth == 0 }
+                ?.let(titleOf)
         rows.add(PlanRow.Node(node, depth, open, parent))
         if (open) node.children.forEach { visit(it, depth + 1) }
     }

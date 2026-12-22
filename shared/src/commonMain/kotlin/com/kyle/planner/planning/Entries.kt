@@ -19,7 +19,11 @@ object Entries {
         val fromSchedules =
             scheduled.map { (item, schedule) ->
                 val occurrence = stored[item.id]
-                if (occurrence != null) PlanEntry(item, occurrence, true, schedule) else PlanEntry(item, virtual(item, date), false, schedule)
+                if (occurrence != null) {
+                    PlanEntry(item, occurrence, true, schedule)
+                } else {
+                    PlanEntry(item, virtual(item, date), false, schedule)
+                }
             }
         val scheduledIds = scheduled.mapTo(LinkedHashSet()) { it.first.id }
         val unscheduled =

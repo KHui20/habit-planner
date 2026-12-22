@@ -106,9 +106,12 @@ class StatsTest {
         val start = kotlin.time.Instant.fromEpochMilliseconds(1_798_106_400_000L)
         val entries =
             listOf(
-                com.kyle.planner.domain.TimeEntry("e1", "a:$MON", start, start + kotlin.time.Duration.parse("30m")),
-                com.kyle.planner.domain.TimeEntry("e2", "a:${day(1)}", start, start + kotlin.time.Duration.parse("15m")),
-                com.kyle.planner.domain.TimeEntry("e3", "b:$MON", start, start + kotlin.time.Duration.parse("5m")),
+                com.kyle.planner.domain
+                    .TimeEntry("e1", "a:$MON", start, start + kotlin.time.Duration.parse("30m")),
+                com.kyle.planner.domain
+                    .TimeEntry("e2", "a:${day(1)}", start, start + kotlin.time.Duration.parse("15m")),
+                com.kyle.planner.domain
+                    .TimeEntry("e3", "b:$MON", start, start + kotlin.time.Duration.parse("5m")),
             )
         val data = planningData(listOf(task("a"), task("b")), emptyList(), entries = entries)
         assertEquals(mapOf(MON to 35L, day(1) to 15L), TimeStats.minutesByDay(data, MON, day(1), start))

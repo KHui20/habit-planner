@@ -109,7 +109,7 @@ two ways. None were resolved; the code does what the APK did.
 
 # T-019 — Dev handoff, work package 2 of 3 (`planning`, `ui/model`)
 
-Branch: `t-019-recover-source` · Gate: see the Gate line in the final report (run `bash scripts/gate.sh`).
+Branch: `t-019-recover-source` · Gate: green (`bash scripts/gate.sh`, GATE GREEN).
 
 Scope: every decompiled class under `planning/` and `ui/model/` is now Kotlin in `shared/src/commonMain`
 (`recovery/class-map.md`: ported 135, compiler-generated 116, pending WP3 33; WP2 rows are all `ported`

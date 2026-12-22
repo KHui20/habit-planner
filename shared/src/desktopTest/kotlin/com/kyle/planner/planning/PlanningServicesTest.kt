@@ -42,7 +42,13 @@ class PlanningServicesTest {
             val line = plan.lines.single { it.item.id == task.id }
             assertEquals(LocalTime(9, 0), line.start)
             assertEquals(30, line.minutes)
-            assertNull(env.planner.items.observeAll().first().single { it.id == task.id }.defaultStartTime)
+            assertNull(
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .single { it.id == task.id }
+                    .defaultStartTime,
+            )
 
             val habit =
                 Commands.quickAdd(
@@ -50,8 +56,19 @@ class PlanningServicesTest {
                     QuickAddDraft(title = "Run", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY), start = "07:00"),
                     mon,
                 )
-            assertEquals(1, env.planner.schedules.observeForItem(habit.id).first().size)
-            assertTrue(env.planning.days.day(tue).lines.any { it.item.id == habit.id })
+            assertEquals(
+                1,
+                env.planner.schedules
+                    .observeForItem(habit.id)
+                    .first()
+                    .size,
+            )
+            assertTrue(
+                env.planning.days
+                    .day(tue)
+                    .lines
+                    .any { it.item.id == habit.id },
+            )
         }
 
     @Test
@@ -62,8 +79,16 @@ class PlanningServicesTest {
             env.planning.days.setStatus(task.id, mon, OccurrenceStatus.DONE)
             val plan = env.planning.days.day(mon)
             assertEquals(OccurrenceStatus.DONE, plan.lines.single().status)
-            assertNotNull(plan.lines.single().occurrence.completedAt)
-            assertEquals(1 to 1, com.kyle.planner.ui.model.doneCount(plan))
+            assertNotNull(
+                plan.lines
+                    .single()
+                    .occurrence.completedAt,
+            )
+            assertEquals(
+                1 to 1,
+                com.kyle.planner.ui.model
+                    .doneCount(plan),
+            )
         }
 
     @Test
@@ -73,12 +98,38 @@ class PlanningServicesTest {
             val task = Commands.quickAdd(env, QuickAddDraft(title = "A", start = "09:00", minutes = "30"), mon)
             val moved = env.planning.days.moveToDate(task.id, mon, tue)
             assertIs<MoveResult.Moved>(moved)
-            assertEquals(OccurrenceStatus.MOVED, env.planning.days.day(mon).lines.single().status)
-            assertEquals(OccurrenceStatus.OPEN, env.planning.days.day(tue).lines.single().status)
+            assertEquals(
+                OccurrenceStatus.MOVED,
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .status,
+            )
+            assertEquals(
+                OccurrenceStatus.OPEN,
+                env.planning.days
+                    .day(tue)
+                    .lines
+                    .single()
+                    .status,
+            )
 
             assertTrue(env.planning.days.undoMove(task.id, mon))
-            assertEquals(OccurrenceStatus.OPEN, env.planning.days.day(mon).lines.single().status)
-            assertTrue(env.planning.days.day(tue).lines.isEmpty())
+            assertEquals(
+                OccurrenceStatus.OPEN,
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .status,
+            )
+            assertTrue(
+                env.planning.days
+                    .day(tue)
+                    .lines
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -88,10 +139,21 @@ class PlanningServicesTest {
             val a = Commands.quickAdd(env, QuickAddDraft(title = "A", start = "09:00", minutes = "30"), mon)
             val x = Commands.quickAdd(env, QuickAddDraft(title = "X", start = "09:15", minutes = "30"), tue)
             env.planning.days.moveToDate(a.id, mon, tue)
-            val pushed = env.planning.days.day(tue).timed.first { it.item.id == x.id }
+            val pushed =
+                env.planning.days
+                    .day(tue)
+                    .timed
+                    .first { it.item.id == x.id }
             assertEquals(LocalTime(9, 30), pushed.start)
             env.planning.days.undoMove(a.id, mon)
-            assertEquals(LocalTime(9, 15), env.planning.days.day(tue).timed.single { it.item.id == x.id }.start)
+            assertEquals(
+                LocalTime(9, 15),
+                env.planning.days
+                    .day(tue)
+                    .timed
+                    .single { it.item.id == x.id }
+                    .start,
+            )
         }
 
     @Test
@@ -102,7 +164,12 @@ class PlanningServicesTest {
             env.planning.days.startTimer(task.id, mon)
             t.clock.nowMs += 10 * 60_000
             env.planning.days.moveToDate(task.id, mon, tue)
-            val closed = env.planning.days.day(mon).lines.single().timer
+            val closed =
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .timer
             assertFalse(closed.running)
             assertEquals(10.minutes, closed.total)
         }
@@ -111,19 +178,27 @@ class PlanningServicesTest {
     fun copyDayKeepsHabitsOnceAndCopiesAreUnticked() =
         runTest {
             val (env, _) = env()
-            val habit = Commands.quickAdd(env, QuickAddDraft(title = "Stretch", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY)), mon)
+            val daily = RepeatDraft(RepeatKind.DAILY)
+            val habit = Commands.quickAdd(env, QuickAddDraft(title = "Stretch", kind = ItemKind.HABIT, repeat = daily), mon)
             val task = Commands.quickAdd(env, QuickAddDraft(title = "A"), mon)
             env.planning.days.setStatus(task.id, mon, OccurrenceStatus.DONE)
             env.planning.days.setStatus(habit.id, mon, OccurrenceStatus.DONE)
 
             val target = mon.plus(2, DateTimeUnit.DAY)
             env.planning.copy.copyDay(mon, target)
-            val lines = env.planning.days.day(target).lines
+            val lines =
+                env.planning.days
+                    .day(target)
+                    .lines
             assertEquals(1, lines.count { it.item.id == habit.id })
             assertEquals(1, lines.count { it.item.id == task.id })
             assertTrue(lines.all { it.status == OccurrenceStatus.OPEN && it.occurrence.completedAt == null })
             // Copying again changes nothing.
-            assertTrue(env.planning.copy.copyDay(mon, target).isEmpty())
+            assertTrue(
+                env.planning.copy
+                    .copyDay(mon, target)
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -134,9 +209,20 @@ class PlanningServicesTest {
             val b = Commands.quickAdd(env, QuickAddDraft(title = "B"), mon)
             val nextWeekMon = mon.plus(7, DateTimeUnit.DAY)
             env.planning.copy.copyWeek(mon, nextWeekMon)
-            assertEquals(listOf(b.id), env.planning.days.day(nextWeekMon).lines.map { it.item.id })
+            assertEquals(
+                listOf(b.id),
+                env.planning.days
+                    .day(nextWeekMon)
+                    .lines
+                    .map { it.item.id },
+            )
             // The Sunday item belongs to the week before, so it was not copied.
-            assertTrue(env.planning.days.day(sun.plus(7, DateTimeUnit.DAY)).lines.none { it.item.id == a.id })
+            assertTrue(
+                env.planning.days
+                    .day(sun.plus(7, DateTimeUnit.DAY))
+                    .lines
+                    .none { it.item.id == a.id },
+            )
         }
 
     @Test
@@ -144,9 +230,18 @@ class PlanningServicesTest {
         runTest {
             val (env, _) = env()
             val task = Commands.quickAdd(env, QuickAddDraft(title = "A"), mon)
-            val line = env.planning.days.day(mon).lines.single()
+            val line =
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
             assertTrue(Commands.copyTo(env, line, tue))
-            val copy = env.planning.days.day(tue).lines.single().item
+            val copy =
+                env.planning.days
+                    .day(tue)
+                    .lines
+                    .single()
+                    .item
             assertTrue(copy.id != task.id)
             assertEquals("A", copy.title)
         }
@@ -155,9 +250,14 @@ class PlanningServicesTest {
     fun setRepeatEndsEarlierSchedulesTheDayBeforeAndReplacesLaterOnes() =
         runTest {
             val (env, _) = env()
-            val habit = Commands.quickAdd(env, QuickAddDraft(title = "H", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY)), sun)
+            val daily = RepeatDraft(RepeatKind.DAILY)
+            val habit = Commands.quickAdd(env, QuickAddDraft(title = "H", kind = ItemKind.HABIT, repeat = daily), sun)
             Commands.setRepeat(env, habit.id, RepeatDraft(RepeatKind.TIMES_PER_WEEK, n = "3"), tue)
-            val schedules = env.planner.schedules.observeForItem(habit.id).first().sortedBy { it.startDate }
+            val schedules =
+                env.planner.schedules
+                    .observeForItem(habit.id)
+                    .first()
+                    .sortedBy { it.startDate }
             assertEquals(2, schedules.size)
             assertEquals(mon, schedules[0].endDate)
             assertEquals(Recurrence.TimesPerWeek(3), schedules[1].rule)
@@ -172,7 +272,14 @@ class PlanningServicesTest {
             assertFailsWith<IllegalArgumentException> { Commands.logTime(env, task.id, mon, 0) }
             assertFailsWith<IllegalArgumentException> { Commands.logTime(env, task.id, mon, 1441) }
             Commands.logTime(env, task.id, mon, 25)
-            assertEquals(25.minutes, env.planning.days.day(mon).lines.single().timer.total)
+            assertEquals(
+                25.minutes,
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .timer.total,
+            )
         }
 
     @Test
@@ -183,9 +290,19 @@ class PlanningServicesTest {
             t.planner.settings.update { it.copy(dayStart = LocalTime(2, 0)) }
             // 2026-12-21T01:30Z is still logical Sunday; 02:00Z is Monday.
             t.clock.nowMs = 1_797_816_600_000L
-            assertEquals(sun, env.planning.days.observeTodayDate().first())
+            assertEquals(
+                sun,
+                env.planning.days
+                    .observeTodayDate()
+                    .first(),
+            )
             t.clock.nowMs += 30 * 60_000
-            assertEquals(mon, env.planning.days.observeTodayDate().first())
+            assertEquals(
+                mon,
+                env.planning.days
+                    .observeTodayDate()
+                    .first(),
+            )
         }
 
     @Test

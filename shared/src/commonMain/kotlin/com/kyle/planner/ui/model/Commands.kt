@@ -77,7 +77,11 @@ object Commands {
     ): Project {
         require(name.isNotBlank()) { "Enter a project name" }
         val p = env.planner
-        val last = p.projects.observeAll().first().maxOfOrNull { it.sortKey }
+        val last =
+            p.projects
+                .observeAll()
+                .first()
+                .maxOfOrNull { it.sortKey }
         val project = Project(p.ids.newId(), name.trim(), sortKey = SortKeys.between(last, null) ?: "")
         p.projects.create(project)
         return project
@@ -95,7 +99,11 @@ object Commands {
     ) {
         repeat.problem()?.let { throw IllegalArgumentException(it) }
         val p = env.planner
-        val current = p.schedules.observeForItem(itemId).first().filter { it.endDate == null || it.endDate >= from }
+        val current =
+            p.schedules
+                .observeForItem(itemId)
+                .first()
+                .filter { it.endDate == null || it.endDate >= from }
         val rule = repeat.rule(from)
         p.writer.write { write ->
             for (s in current) {
@@ -110,5 +118,12 @@ object Commands {
     }
 
     /** A sort key after every existing item's, so a new item lands at the end of its lists. */
-    suspend fun nextSortKey(p: Planner): String = SortKeys.between(p.items.observeAll().first().maxOfOrNull { it.sortKey }, null) ?: ""
+    suspend fun nextSortKey(p: Planner): String =
+        SortKeys.between(
+            p.items
+                .observeAll()
+                .first()
+                .maxOfOrNull { it.sortKey },
+            null,
+        ) ?: ""
 }

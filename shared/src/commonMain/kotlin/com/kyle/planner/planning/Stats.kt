@@ -83,7 +83,11 @@ object Stats {
         val current = today.isoWeekStart()
         var count = 0
         for (week in generateSequence(current) { it.minus(DAYS_PER_WEEK, DateTimeUnit.DAY) }.takeWhile { it >= earliest }) {
-            if (doneInWeek(data, item.id, week) >= n) count++ else if (week < current) break
+            if (doneInWeek(data, item.id, week) >= n) {
+                count++
+            } else if (week < current) {
+                break
+            }
         }
         return count
     }

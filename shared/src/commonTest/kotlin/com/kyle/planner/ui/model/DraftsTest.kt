@@ -6,16 +6,16 @@ import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.Recurrence
 import com.kyle.planner.planning.BacklogNode
 import com.kyle.planner.planning.DayLine
-import com.kyle.planner.planning.ProjectTree
 import com.kyle.planner.planning.DayPlan
+import com.kyle.planner.planning.ProjectTree
 import com.kyle.planner.planning.TimerState
-import kotlin.time.Duration
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration
 
 class DraftsTest {
     private val anchor = LocalDate(2026, 12, 22)
@@ -80,8 +80,11 @@ class DraftsTest {
         status: OccurrenceStatus = OccurrenceStatus.OPEN,
     ): DayLine {
         val item =
-            com.kyle.planner.domain.Item(id, ItemKind.TASK, id, parentId = parent, sortKey = id)
-        val occ = com.kyle.planner.domain.Occurrence(id, anchor, status)
+            com.kyle.planner.domain
+                .Item(id, ItemKind.TASK, id, parentId = parent, sortKey = id)
+        val occ =
+            com.kyle.planner.domain
+                .Occurrence(id, anchor, status)
         return DayLine(item, occ, false, false, emptyList(), null, TimerState(null, null, Duration.ZERO), null)
     }
 
@@ -114,7 +117,13 @@ class DraftsTest {
         id: String,
         parent: String? = null,
         children: List<BacklogNode> = emptyList(),
-    ) = BacklogNode(com.kyle.planner.domain.Item(id, ItemKind.TASK, id, parentId = parent, sortKey = id), false, null, children)
+    ) = BacklogNode(
+        com.kyle.planner.domain
+            .Item(id, ItemKind.TASK, id, parentId = parent, sortKey = id),
+        false,
+        null,
+        children,
+    )
 
     @Test
     fun planRowsShowChildrenOnlyUnderExpandedNodesAndHabitsLast() {
@@ -123,8 +132,10 @@ class DraftsTest {
         val inbox = ProjectTree(null, emptyList())
         val habits =
             listOf(
-                com.kyle.planner.domain.Item("h2", ItemKind.HABIT, "H2", sortKey = "b"),
-                com.kyle.planner.domain.Item("h1", ItemKind.HABIT, "H1", sortKey = "a"),
+                com.kyle.planner.domain
+                    .Item("h2", ItemKind.HABIT, "H2", sortKey = "b"),
+                com.kyle.planner.domain
+                    .Item("h1", ItemKind.HABIT, "H1", sortKey = "a"),
             )
 
         val collapsed = planRows(listOf(tree, inbox), habits, emptySet())

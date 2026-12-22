@@ -25,12 +25,36 @@ class PlanningStore(
         to: LocalDate,
     ): PlanningData {
         val items = planner.items.loadDisplayTree()
-        val projects = db.projectQueries.selectLive().executeAsList().map { it.toDomain() }
-        val schedules = db.scheduleQueries.selectLive().executeAsList().mapNotNull { it.toDomainOrNull() }
-        val occurrences = db.occurrenceQueries.selectBetween(from.toString(), to.toString()).executeAsList().map { it.toDomain() }
-        val open = db.occurrenceQueries.selectOpen().executeAsList().map { it.toDomain() }
-        val done = db.occurrenceQueries.selectDoneItemIds().executeAsList().toSet()
-        val entries = db.timeEntryQueries.selectLive().executeAsList().mapNotNull { it.toDomainOrNull() }
+        val projects =
+            db.projectQueries
+                .selectLive()
+                .executeAsList()
+                .map { it.toDomain() }
+        val schedules =
+            db.scheduleQueries
+                .selectLive()
+                .executeAsList()
+                .mapNotNull { it.toDomainOrNull() }
+        val occurrences =
+            db.occurrenceQueries
+                .selectBetween(from.toString(), to.toString())
+                .executeAsList()
+                .map { it.toDomain() }
+        val open =
+            db.occurrenceQueries
+                .selectOpen()
+                .executeAsList()
+                .map { it.toDomain() }
+        val done =
+            db.occurrenceQueries
+                .selectDoneItemIds()
+                .executeAsList()
+                .toSet()
+        val entries =
+            db.timeEntryQueries
+                .selectLive()
+                .executeAsList()
+                .mapNotNull { it.toDomainOrNull() }
         val settings =
             db.settingsQueries
                 .selectById(SettingsSpec.SINGLETON_ID)

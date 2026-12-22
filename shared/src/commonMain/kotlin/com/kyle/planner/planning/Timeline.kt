@@ -183,7 +183,8 @@ object Timeline {
 
         fun minute(time: LocalTime): Int = TimeMath.logicalMinute(time, dayStart)
 
-        fun timed(): List<PlanEntry> = entries.filter { it.start != null }.sortedWith(compareBy({ startOf(it) }, { it.sortKey }, { it.item.id }))
+        fun timed(): List<PlanEntry> =
+            entries.filter { it.start != null }.sortedWith(compareBy({ startOf(it) }, { it.sortKey }, { it.item.id }))
 
         fun untimed(): List<PlanEntry> = entries.filter { it.start == null }.sortedWith(compareBy({ it.sortKey }, { it.item.id }))
 

@@ -10,7 +10,6 @@ data class TimeFrame(
     val startDayOffset: Int = 0,
 ) {
     companion object {
-        fun of(occurrence: Occurrence): TimeFrame =
-            TimeFrame(occurrence.plannedStart, occurrence.plannedMinutes, occurrence.startDayOffset)
+        fun of(occurrence: Occurrence): TimeFrame = TimeFrame(occurrence.plannedStart, occurrence.plannedMinutes, occurrence.startDayOffset)
     }
 }

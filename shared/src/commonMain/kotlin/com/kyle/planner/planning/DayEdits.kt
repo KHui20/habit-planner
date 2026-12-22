@@ -47,16 +47,19 @@ object DayEdits {
     ): MoveResult {
         val source = Entries.of(data, itemId, from)?.takeIf { it.isPlanned && from != to }
         val onTarget = Entries.of(data, itemId, to)
-        if (source == null) return MoveResult.NotOnSourceDay
-        if (onTarget != null && !onTarget.isPlanned) {
-            val undo = onTarget.occurrence.takeIf { it.movedTo == from }?.let { undoMove(data, itemId, to) }
-            return if (undo != null) MoveResult.Undone(undo) else MoveResult.MovedAwayFromTarget
+        return when {
+            source == null -> MoveResult.NotOnSourceDay
+            onTarget != null && !onTarget.isPlanned -> {
+                val undo = onTarget.occurrence.takeIf { it.movedTo == from }?.let { undoMove(data, itemId, to) }
+                if (undo != null) MoveResult.Undone(undo) else MoveResult.MovedAwayFromTarget
+            }
+            onTarget != null -> MoveResult.AlreadyOnTarget
+            else ->
+                MoveResult.Moved(
+                    source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to, completedAt = null),
+                    Lines.copyTo(source.occurrence, to),
+                )
         }
-        if (onTarget != null) return MoveResult.AlreadyOnTarget
-        return MoveResult.Moved(
-            source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to, completedAt = null),
-            Lines.copyTo(source.occurrence, to),
-        )
     }
 
     /**
