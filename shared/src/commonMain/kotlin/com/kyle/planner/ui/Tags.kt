@@ -60,4 +60,7 @@ object RowTags {
     fun time(itemId: String): String = "time_$itemId"
 
     fun handle(itemId: String): String = "handle_$itemId"
+
+    /** "Move to today" on a Missed row; 0.1.0 built it as `UiTags.option("missed_" + itemId)`. */
+    fun missedMove(itemId: String): String = UiTags.option("missed_$itemId")
 }

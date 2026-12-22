@@ -217,7 +217,7 @@ private fun Streaks(env: AppEnv) {
     SectionHeader("Streaks", inset = false)
     if (streaks.isEmpty()) {
         Text(
-            "— Repeating items show their streaks here.",
+            Messages.NO_STREAKS,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )

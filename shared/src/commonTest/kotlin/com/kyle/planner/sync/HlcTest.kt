@@ -24,6 +24,13 @@ class HlcTest {
         }
 
     @Test
+    fun toStringIsTheEncodedFormAsIn010() {
+        val hlc = Hlc(1_700_000_000L, 42, "dev-1")
+        assertEquals("000001700000000-00042-dev-1", hlc.toString())
+        assertEquals(hlc.encode(), "$hlc")
+    }
+
+    @Test
     fun encodeHasFixedWidthParts() {
         assertEquals("000001700000000-00042-dev-1", Hlc(1_700_000_000L, 42, "dev-1").encode())
     }

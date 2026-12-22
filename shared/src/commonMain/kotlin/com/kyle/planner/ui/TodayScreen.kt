@@ -301,7 +301,7 @@ private fun MissedRow(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        TextButton(onClick = onMove) { Text("Move to today") }
+        TextButton(onClick = onMove, modifier = Modifier.testTag(RowTags.missedMove(line.item.id))) { Text("Move to today") }
     }
     HorizontalDivider()
 }

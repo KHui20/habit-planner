@@ -17,6 +17,9 @@ data class Hlc(
 
     override fun compareTo(other: Hlc): Int = compareValuesBy(this, other, Hlc::wallMs, Hlc::counter, Hlc::deviceId)
 
+    /** The encoded form, as in 0.1.0 (logs and messages show it instead of the data-class default). */
+    override fun toString(): String = encode()
+
     fun encode(): String =
         wallMs.toString().padStart(WALL_DIGITS, '0') + SEP + counter.toString().padStart(COUNTER_DIGITS, '0') + SEP + deviceId
 

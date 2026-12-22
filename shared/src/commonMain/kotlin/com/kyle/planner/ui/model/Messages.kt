@@ -5,6 +5,9 @@ import kotlinx.datetime.LocalDate
 
 /** Snackbar and label texts. */
 object Messages {
+    /** Stats streak section when nothing repeats yet. The two spaces after the dash are 0.1.0's. */
+    const val NO_STREAKS = "—  Repeating items show their streaks here."
+
     /** "k of n done" (Today card); a dash when there is nothing to count. */
     fun doneOf(count: Pair<Int, Int>?): String {
         if (count == null || count.second <= 0) return Format.DASH
