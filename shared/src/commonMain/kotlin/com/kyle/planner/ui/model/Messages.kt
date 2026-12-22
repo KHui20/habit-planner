@@ -1,0 +1,30 @@
+package com.kyle.planner.ui.model
+
+import com.kyle.planner.planning.MoveResult
+import kotlinx.datetime.LocalDate
+
+/** Snackbar and label texts. */
+object Messages {
+    /** "k of n done" (Today card); a dash when there is nothing to count. */
+    fun doneOf(count: Pair<Int, Int>?): String {
+        if (count == null || count.second <= 0) return Format.DASH
+        return "${count.first} of ${count.second} done"
+    }
+
+    fun moved(
+        result: MoveResult,
+        to: LocalDate,
+    ): String =
+        when (result) {
+            is MoveResult.Moved -> "Moved to ${Dates.shortDate(to)}"
+            is MoveResult.Undone -> "Moved back to ${Dates.shortDate(to)}; the move is undone"
+            MoveResult.AlreadyOnTarget -> "Already on ${Dates.shortDate(to)}"
+            MoveResult.MovedAwayFromTarget -> "It was moved away from ${Dates.shortDate(to)}; undo that move there"
+            MoveResult.NotOnSourceDay -> "Nothing to move"
+        }
+
+    fun added(
+        ok: Boolean,
+        date: LocalDate,
+    ): String = (if (ok) "Added to " else "Already on ") + Dates.shortDate(date)
+}
