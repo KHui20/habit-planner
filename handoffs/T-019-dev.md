@@ -173,3 +173,134 @@ Code and `docs/spec/behaviour-rules.md` were not reconciled; the code is as in 0
 
 ## OPEN QUESTIONS (WP2)
 - Spec disagreement 1: do copies keep the planned time frame (code, 0.1.0) or drop it (rule text "no time copied")? Recovery keeps 0.1.0 behaviour until decided.
+
+
+---
+
+# T-019 — Dev handoff, work package 3 of 3 (`ui`, Android shell, desktop shell)
+
+## Result
+The `ui` package, the Android entry point and the desktop window are rebuilt. `bash scripts/gate.sh` is green
+(ktlint, detekt, Android lint, 139 desktop-JVM tests and 99 Android host tests, 0 failures).
+`:androidApp:assembleDebug`, `:androidApp:assembleRelease` and `:desktopApp:packageUberJarForCurrentOS` all build.
+`apksigner verify --print-certs` on the debug and the release APK prints SHA-256
+`2029dbdedcc7ef12e9767e09be58a31b748679c5ccff19496253111752acae74`, the value in README. versionName 0.1.1 and
+versionCode 2 are unchanged.
+
+**The APK has not been run on a phone or an emulator.** What has run: the unit tests on the JVM, an off-screen
+render of the whole `App` (all four tabs), and the desktop uber jar under Xvfb (it created its database, showed the
+first-launch hint, and drew the bottom bar). Screenshots are in
+`/tmp/claude-0/s/834201870469/scratchpad/shots/` (not in the repo): `today.png`, `plan.png`, `stats.png`,
+`settings.png` (seeded in-memory database, from `ScreenshotsTest`) and `desktop-jar-first-launch.png` (the real jar,
+empty database, 2026-12-22). `ScreenshotsTest` writes its PNGs to `shared/build/screenshots/` (git-ignored).
+
+## What was built
+- `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (21 files): `App` (splash, shell, bottom bar, item-page back
+  stack with `DetailStackSaver`), `TodayScreen` + `DayRow` + `TodayDialogs`, `PlanScreen`, `ItemDetailScreen` +
+  `ItemDetailSections` + `DetailDialogs`, `StatsScreen`, `SettingsScreen`, `QuickAdd`, `Dialogs`, `Components`,
+  `Reorderable`, `Theme`, `PlannerIcons`, `Tags` (`UiTags`, `RowTags`), `Tab` (+ `DetailRef`), `ScreenModels`
+  (`DayHost`, `TodayDialog`, `PlanHost`, `PlanAction`, `PlanDialog`, `DetailDialog`, `ItemText`, `PromptSpec`,
+  `DraftSaver`), `Platform` (`expect SystemBackHandler`). Composables hold no business logic: they call
+  `Planning`, `planner.*` repositories and `ui.model` (`Commands`, `Format`, `Messages`, `planRows`, `Reorder`).
+- Android: `androidApp/.../MainActivity.kt` (edge-to-edge, `App(createEnv = { Env.get(context) })`) and `Env.kt`
+  (mutex-guarded single `AppEnv` over `AndroidDriverFactory`). `SystemBackHandler` actual uses
+  `androidx.activity.compose.BackHandler` (`activity-compose` added to `shared` androidMain; it was already in the
+  catalog).
+- Desktop: `desktopApp/.../Main.kt` (480x860 window running `App`), `shared/src/desktopMain/.../data/JvmDriverFactory.kt`
+  (SQLDelight `JdbcSqliteDriver` on a file; new file gets the schema, an older file is copied to `<name>.bak-v<old>`
+  before `Schema.migrate`, version kept in `PRAGMA user_version`), `DesktopPaths.kt` (`%APPDATA%\Planner`,
+  `~/Library/Application Support/Planner`, `$XDG_DATA_HOME/planner`, override `PLANNER_DATA_DIR`). The device id
+  is persisted in the database's meta row (`PersistedDeviceId`), so it lives in the same file. `SystemBackHandler`
+  on the desktop does nothing (the item page has its own back arrow).
+- `gradle/libs.versions.toml`: `kotlinx-coroutines-swing` 1.11.0 added, used by `desktopApp`. Other D33 items were
+  already wired in WP1 (`sqlite-driver` 2.4.1 with sqlite-jdbc 3.53.4.0 in `shared` desktopMain, Windows x64 runtime).
+  No dependency beyond D33 was added to anything that ships. One test-scope edge: `shared` `desktopTest` now also
+  uses `compose.desktop.currentOs` (the Skiko runtime `desktopApp` already ships) so `ImageComposeScene` can render.
+- Manifest and resources: `androidApp/src/main/AndroidManifest.xml` already matched 0.1.0 and is kept as it is. Same
+  application label/icon/roundIcon/theme (`Theme.Planner`, `planner_background`), same single exported
+  `.MainActivity` (`com.kyle.planner.android.MainActivity`) with MAIN/LAUNCHER and `adjustResize`, `allowBackup=true`,
+  `supportsRtl=true`. The 0.1.0 manifest additionally has `debuggable`, `extractNativeLibs=false`, the
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` permission, the androidx startup provider, window `uses-library`
+  entries and the profile-installer receiver; those come from the AndroidX libraries and AGP and are merged in
+  again by the build. Icon drawables are the same three adaptive-icon vectors.
+
+## Tests (state level)
+The Compose UI-test library is **not** in the D8 set, so no test taps a real screen. What exists:
+- `shared/src/desktopTest/kotlin/com/kyle/planner/ui/UiFlowsTest.kt` (12 tests, make the same calls the
+  composables make): add task then tick/untick (`setDone`), subtask tick never ticks the parent and shows 1/2,
+  timer start/stop and the "Running" / "5/30 min" labels, cascade resize with the day switch on and off, move to
+  tomorrow + Undo move (and a second Undo refused), Plan project + task + subtask rows and habit rows, Stats
+  counts (done of n, minutes, completion, streaks), Settings day start moving the logical today, `UiActions`
+  showing a refused action's message in the snackbar, `DraftSaver` / `DetailStackSaver` / `LocalDateSaver`
+  round trips, prompt validation and the copy messages.
+- `ScreenshotsTest.kt`: renders the whole `App` over a seeded database in an `ImageComposeScene`, taps each bottom
+  tab, writes a PNG per screen and fails if a screen draws almost nothing. It proves every screen composes and
+  draws; it cannot check text or taps.
+- Not covered by any automated test: drag-reorder gestures, dropdown menus, dialogs on screen, the Android back
+  gesture, rotation, large font scale, dark mode, airplane mode (A22-A25). Those stay with T-020 (if a UI-test
+  library is approved) and T-021 on the phone.
+- Fixed a wrong comment in `TestPlanner.START_MS` (it is 2026-12-24T10:00Z, as noted in WP2).
+
+## Final criterion mapping for the whole of T-019 (BOARD.md)
+| Criterion | Where | Check |
+|---|---|---|
+| Follows `recovery/README.md`; Gradle 9.7.0 wrapper with gradle.org checksum | `gradle/wrapper/gradle-wrapper.properties:3-4` | `./gradlew --version` |
+| Toolchain per D8 | `gradle/libs.versions.toml:2-19`; JDK 21, bytecode 17 in the three `build.gradle.kts` | gate |
+| Modules `shared`, `androidApp`, `desktopApp`; package/applicationId `com.kyle.planner` | `settings.gradle.kts:19`; `androidApp/build.gradle.kts:23` (applicationId), namespace `com.kyle.planner.android` | `aapt2 dump badging` (WP1) |
+| Every APK class re-created or listed as compiler-generated | `recovery/class-map.md`: 284 files = 152 ported, 16 UI rewrite, 116 compiler-generated, 0 pending (totals line at the end) | WP1 API check; `$` classes in `ui` and `android` confirmed to be lambdas/singletons |
+| SQLDelight generates exactly the schema-v2 statements; version 2 with 1→2 migration | `shared/src/commonMain/sqldelight/com/kyle/planner/db/*.sq`, `1.sqm` | `db/SchemaFromApkTest`, `db/QueriesFromApkTest`, `db/MigrationTest` |
+| Keystore RSA 2048 ≥ 25 y wired into debug and release; fingerprint in README | `keystore/planner.jks`; `androidApp/build.gradle.kts:37-52`; `README.md` "Signing key" | `apksigner verify --print-certs` on both APKs built in WP3: SHA-256 `2029dbde…52acae74` |
+| versionName 0.1.1, versionCode 2 > 1; gate green; APK and desktop jar build | `androidApp/build.gradle.kts:33-34`; `AppInfo.kt` | gate green; `androidApp-debug.apk`, `androidApp-release.apk`, `desktopApp/build/compose/jars/Planner-linux-x64-0.1.1.jar` built; jar contains `skiko-windows-x64.dll`, `libskiko-linux-x64.so` and the sqlite-jdbc Windows/Linux/macOS natives, and starts under Xvfb |
+| Disagreements listed, not resolved | "Consolidated spec disagreements" below | — |
+| Committed and pushed | branch `t-019-recover-source`, pushed after every commit | `git log origin/t-019-recover-source` |
+
+## Consolidated spec disagreements (WP1 to WP3, none resolved)
+Code is as in 0.1.0 in every case.
+1. **§9 "Local and remote writes use the same validators."** Only the field-level check is shared; entity-level
+   validators (priority range, end before start, unknown time zone, parent cycle) run on local writes only.
+   Answered by D32: keep the 0.1.0 behaviour (apply, normalise on read). Details: WP1 item 1.
+2. **§9 deferred items (R3-1, R3-2, D18) are present as in 0.1.0**, not fixed: cascade delete follows the stored
+   tree; a remote tombstone stops a timer at the tombstone's HLC time, not capped at local now; a subtask whose
+   parent was deleted elsewhere keeps its `parentId`. For T-020/T-012.
+3. **§9 clock warning wording.** The warning shows while the stored HLC is more than 24 h ahead of the physical
+   clock (i.e. after the clock was set back), not while the clock is merely fast.
+4. **§6 "copies are unticked with no time copied" (A16, A18).** `Lines.copyTo` keeps the planned start, length and
+   day offset; it drops status, completion and logged time. If the rule means "no planned time", `Lines.copyTo`
+   must drop the frame. Open question below.
+5. **§6 "copies skip items MOVED away on the target day"** holds, but in `Timeline.place`, not `DayEdits.copies`.
+   Same outcome on every service path.
+6. **WP3, UI.** No place was found where the 0.1.0 screens contradict `behaviour-rules.md` or the CP1 script
+   (all 33 bold labels of the script that name a control were checked against the decompiled strings). Items
+   worth a look, listed rather than decided:
+   - The Settings "Version" row was a literal `"Planner 0.1.0"` in the APK; it now shows `AppInfo` ("Planner 0.1.1").
+   - Unticking a subtask on the item page (`ItemDetailSections.setDone`): jadx rendered the filter garbled; the
+     recovered rule is "reopen every DONE day of a task, only the shown day of a habit". Not in the spec.
+   - The → button is the only "snooze" control on a row (D11 says → and Move to date…); it matches.
+   - Drag-reorder exists only as long-press drag plus "Move up"/"Move down" accessibility actions; the script
+     (B3) says "drag", which holds.
+
+## Known limits / follow-ups
+- Layout values the decompile does not show (some paddings, the Plan header spacing, the drag-handle size beyond
+  28x48 dp, elevations) were set to match the screenshots' proportions and the CP1 script, and may differ from
+  0.1.0 by a few dp. Colours, strings, tags, icon paths, text styles and structure come from the APK.
+- The release APK is not minified (same as the 0.1.0 build chain; `isMinifyEnabled` is not set). Size 9.5 MB.
+- Desktop: no keyboard shortcuts, no Esc-to-go-back, no window-size persistence. Under Xvfb Skiko falls back from
+  OpenGL to software rendering and logs a warning; the window still draws.
+- `Reorderable.kt` implements drag with `detectDragGesturesAfterLongPress` and `Reorder.target/shift`; it has not
+  been tried by hand on either platform.
+
+## How to run
+```
+bash scripts/gate.sh
+./gradlew :androidApp:assembleDebug :androidApp:assembleRelease :desktopApp:packageUberJarForCurrentOS
+PLANNER_DATA_DIR=/tmp/planner-data java -jar desktopApp/build/compose/jars/Planner-linux-x64-0.1.1.jar
+./gradlew :shared:desktopTest --tests '*UiFlowsTest*' --tests '*ScreenshotsTest*'
+```
+
+## OPEN QUESTIONS (WP3)
+- Spec disagreement 4 (carried from WP2): should copies keep the planned time frame (0.1.0 behaviour, current
+  code) or drop it ("no time copied")?
+- Is a Compose UI-test library (e.g. `ui-test-junit4` / `ui-test` for desktop) acceptable for T-020? Without it,
+  UI tests of Script A (taps, drag, dialogs) cannot be automated; only state-level tests are possible.
+- Should the release build be minified (R8)? 0.1.0 was not; it saves about 4 MB but needs keep rules for
+  SQLDelight and kotlinx-serialization and a device run to be safe.
