@@ -270,7 +270,9 @@ Code is as in 0.1.0 in every case.
 5. **§6 "copies skip items MOVED away on the target day"** holds, but in `Timeline.place`, not `DayEdits.copies`.
    Same outcome on every service path.
 6. **WP3, UI.** No place was found where the 0.1.0 screens contradict `behaviour-rules.md` or the CP1 script
-   (all 33 bold labels of the script that name a control were checked against the decompiled strings). Items
+   (the control names in the CP1 script that I looked for, such as Add, Save, Cascade times, Missed, Move to today,
+   Undo move, Show subtasks, New project, New task, Add subtask…, Add to date…, Copy/Edit time/Log time/Move to
+   date/Skip in the ⋮ menu, are present in the decompiled strings; this was a spot check, not an exhaustive diff). Items
    worth a look, listed rather than decided:
    - The Settings "Version" row was a literal `"Planner 0.1.0"` in the APK; it now shows `AppInfo` ("Planner 0.1.1").
    - Unticking a subtask on the item page (`ItemDetailSections.setDone`): jadx rendered the filter garbled; the
@@ -283,7 +285,8 @@ Code is as in 0.1.0 in every case.
 - Layout values the decompile does not show (some paddings, the Plan header spacing, the drag-handle size beyond
   28x48 dp, elevations) were set to match the screenshots' proportions and the CP1 script, and may differ from
   0.1.0 by a few dp. Colours, strings, tags, icon paths, text styles and structure come from the APK.
-- The release APK is not minified (same as the 0.1.0 build chain; `isMinifyEnabled` is not set). Size 9.5 MB.
+- The release APK is not minified (`isMinifyEnabled` is not set, as far as I could tell the same as 0.1.0). Size 9.5 MB
+  (debug 13.4 MB).
 - Desktop: no keyboard shortcuts, no Esc-to-go-back, no window-size persistence. Under Xvfb Skiko falls back from
   OpenGL to software rendering and logs a warning; the window still draws.
 - `Reorderable.kt` implements drag with `detectDragGesturesAfterLongPress` and `Reorder.target/shift`; it has not
@@ -302,5 +305,5 @@ PLANNER_DATA_DIR=/tmp/planner-data java -jar desktopApp/build/compose/jars/Plann
   code) or drop it ("no time copied")?
 - Is a Compose UI-test library (e.g. `ui-test-junit4` / `ui-test` for desktop) acceptable for T-020? Without it,
   UI tests of Script A (taps, drag, dialogs) cannot be automated; only state-level tests are possible.
-- Should the release build be minified (R8)? 0.1.0 was not; it saves about 4 MB but needs keep rules for
-  SQLDelight and kotlinx-serialization and a device run to be safe.
+- Should the release build be minified (R8)? 0.1.0 was not (its class names are all readable); turning it on needs
+  keep rules for SQLDelight and kotlinx-serialization and a device run to be safe, so it is left off.
