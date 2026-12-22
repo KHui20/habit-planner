@@ -9,8 +9,9 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 
 | ID | Milestone | Title | State | Owner | Depends on | Tags | Loops | Links |
 |---|---|---|---|---|---|---|---|---|
-| T-019 | R | Recover source from the 0.1.0 APK into this repo; same schema v2; new permanent signing key | in-dev | developer | — | | 0 | recovery/README.md |
-| T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | backlog | tester | T-019 | | 0 | docs/spec/behaviour-rules.md |
+| T-019 | R | Recover source from the 0.1.0 APK into this repo; same schema v2; new permanent signing key | done | orch | — | | 0 | recovery/README.md, handoffs/T-019-dev.md, handoffs/T-019-test.md |
+| T-028 | R | 0.1.1 hardening: R8 minify (D36), restore tester findings F-1/F-3/F-4, Android pre-migration DB backup + restore on failure | ready | developer | T-019 | | 0 | handoffs/T-019-test.md |
+| T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | backlog | tester | T-028 | | 0 | docs/spec/behaviour-rules.md |
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | backlog | kyle | T-020 | needs-kyle | 0 | |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | backlog | developer | T-021 | | 0 | |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-018 | | 0 | |
@@ -38,6 +39,13 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - `versionName` 0.1.1, `versionCode` greater than 0.1.0's. `bash scripts/gate.sh` green; APK and desktop jar build.
 - Any place where the decompiled code and `docs/spec/behaviour-rules.md` disagree is listed in the handoff, not silently resolved.
 - Committed and pushed to `origin`.
+
+### T-028
+- **R8 (D36):** the release build is minified (code shrinking on; resource shrinking on only if it does not change any resource the manifest or code references). Keep rules cover every entry point: manifest components, SQLDelight schema/driver classes, kotlinx-serialization serializers, Compose and AndroidX startup. `missing_rules.txt` is empty or every entry is explained in the handoff. Without a device, show by `dexdump`/`apkanalyzer` that every class the manifest names, the SQLDelight schema and `PlannerDatabase` implementation, and every `@Serializable` serializer survive; report APK size before and after.
+- Debug (unminified) and release APKs both build, both signed with `planner.jks` (fingerprint in README), `versionName` 0.1.1, `versionCode` 2. The R8 mapping file is committed under `release-mappings/0.1.1-mapping.txt`; README says how to decode a crash with it.
+- Restore tester findings: **F-1** `Hlc.toString()` returns `encode()` as in 0.1.0; **F-3** the Missed row's "Move to today" button has the `option_missed_<itemId>` test tag; **F-4** the Stats empty-state text matches the 0.1.0 string exactly. Each has a unit test. (The `@Ignore`d F-1 tester test is re-enabled by the Tester, not the Developer.)
+- **D24 backup:** on Android and desktop, before a migration runs, the database file is copied to `<name>.bak-v<old>`; if the migration throws, the backup is restored and the app reports the failure. Tests with an injected failure on both drivers prove the restore, and a v2 database that needs no migration makes no backup and changes no row. The README sentence about backup/restore is then true.
+- `bash scripts/gate.sh` green.
 
 ### T-020
 - Tester-owned suites re-created: HLC/merge property tests (commutative, associative, idempotent, convergent), DB convergence soak (≥ 5,000 seeded scenarios), planning engine (recurrence vs. brute-force reference, cascade oracle, placement/Undo-settle, copy rules), stats, and UI tests automating Script A/Part B steps that don't need a real phone.
