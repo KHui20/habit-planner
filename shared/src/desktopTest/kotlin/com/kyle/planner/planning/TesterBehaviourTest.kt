@@ -28,7 +28,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlinx.serialization.json.JsonPrimitive
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -926,10 +925,9 @@ class TesterBehaviourTest {
             assertNotNull(a)
         }
 
-    @Ignore("Tester finding F-1: Hlc.toString() is not encode() as in 0.1.0 (cosmetic). Remove @Ignore when fixed.")
     @Test
     fun hlcToStringIsTheEncodedForm() {
-        // 0.1.0's Hlc overrides toString() = encode(); the recovered data class does not (cosmetic, see report)
+        // F-1 (T-019), fixed in T-028: as in 0.1.0, toString() is the encoded form
         val h = Hlc(1_798_106_400_000, 7, "dev")
         assertEquals(h.encode(), h.toString())
     }
