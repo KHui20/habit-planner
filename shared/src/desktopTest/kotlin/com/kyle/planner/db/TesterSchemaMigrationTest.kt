@@ -1,3 +1,5 @@
+@file:Suppress("MaxLineLength", "NestedBlockDepth", "LargeClass", "LongMethod", "FunctionNaming")
+
 package com.kyle.planner.db
 
 import app.cash.sqldelight.db.QueryResult
@@ -32,10 +34,19 @@ class TesterSchemaMigrationTest {
 
     private fun stripComments(sql: String) = sql.lines().joinToString("\n") { it.substringBefore("--") }
 
-    private fun norm(sql: String) = stripComments(sql).replace(Regex("\\s+"), " ").trim().removeSuffix(";").trim()
+    private fun norm(sql: String) =
+        stripComments(sql)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .removeSuffix(";")
+            .trim()
 
     // the spec lists indexes before tables (alphabetical); tables must be created first
-    private val createStatements get() = specStatements().filter { it.startsWith("CREATE") }.sortedBy { if (it.startsWith("CREATE TABLE")) 0 else 1 }
+    private val createStatements get() =
+        specStatements()
+            .filter {
+                it.startsWith("CREATE")
+            }.sortedBy { if (it.startsWith("CREATE TABLE")) 0 else 1 }
     private val migrationStatements get() = specStatements().filter { it.startsWith("ALTER") }
 
     private fun execAll(
@@ -46,31 +57,20 @@ class TesterSchemaMigrationTest {
     private fun query(
         driver: SqlDriver,
         sql: String,
+        cols: Int = 1,
     ): List<List<String?>> =
         driver
             .executeQuery(null, sql, { c ->
                 val rows = mutableListOf<List<String?>>()
-                // column count is not exposed by the cursor; probe up to 20 columns
-                while (c.next().value) {
-                    val row = mutableListOf<String?>()
-                    var i = 0
-                    while (i < 20) {
-                        val v =
-                            try {
-                                c.getString(i)
-                            } catch (e: Exception) {
-                                break
-                            }
-                        row += v
-                        i++
-                    }
-                    rows += row
-                }
+                while (c.next().value) rows += (0 until cols).map { c.getString(it) }
                 QueryResult.Value(rows)
             }, 0)
             .value
 
-    private fun tableNames(d: SqlDriver) = query(d, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map { it[0]!! }
+    private fun tableNames(d: SqlDriver) =
+        query(d, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map {
+            it[0]!!
+        }
 
     private fun columns(
         d: SqlDriver,
@@ -114,8 +114,8 @@ class TesterSchemaMigrationTest {
         assertEquals(11, tableNames(generated).size)
         for (t in tableNames(generated)) assertEquals(columns(reference, t), columns(generated, t), "columns of $t")
         assertEquals(
-            query(reference, "SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%' ORDER BY name"),
-            query(generated, "SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%' ORDER BY name"),
+            query(reference, "SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%' ORDER BY name", 2),
+            query(generated, "SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%' ORDER BY name", 2),
         )
     }
 
@@ -186,7 +186,19 @@ class TesterSchemaMigrationTest {
                 "INSERT INTO peer_cursor(device_id, seq) VALUES ('dev-2', 41)",
             )
         val cols = "id, item_id, date, status, moved_to, planned_start, planned_minutes, start_day_offset, sort_key, completed_at, deleted"
-        val vals = { id: String, item: String, date: String, status: String, moved: String, start: String, min: String, off: Int, sk: String, done: String, del: Int ->
+        val vals = {
+            id: String,
+            item: String,
+            date: String,
+            status: String,
+            moved: String,
+            start: String,
+            min: String,
+            off: Int,
+            sk: String,
+            done: String,
+            del: Int,
+            ->
             "'$id', '$item', '$date', '$status', $moved, $start, $min, $off, '$sk', $done, $del"
         }
         val rows =
@@ -200,7 +212,14 @@ class TesterSchemaMigrationTest {
         rows.forEachIndexed { n, v ->
             sql +=
                 if (withPushed) {
-                    val pushed = if (n == 2) "'[{\"item\":\"i2\",\"from\":\"10:00\",\"fromDay\":0,\"to\":\"11:00\",\"toDay\":0,\"minutes\":30}]'" else "'[]'"
+                    val pushed =
+                        if (n ==
+                            2
+                        ) {
+                            "'[{\"item\":\"i2\",\"from\":\"10:00\",\"fromDay\":0,\"to\":\"11:00\",\"toDay\":0,\"minutes\":30}]'"
+                        } else {
+                            "'[]'"
+                        }
                     "INSERT INTO occurrence($cols, pushed) VALUES ($v, $pushed)"
                 } else {
                     "INSERT INTO occurrence($cols) VALUES ($v)"
@@ -212,8 +231,7 @@ class TesterSchemaMigrationTest {
     private fun dump(d: SqlDriver): Map<String, List<List<String?>>> =
         tableNames(d).associateWith { t ->
             val cols = columns(d, t).map { it.split('|')[1] }.sorted()
-            query(d, "SELECT ${cols.joinToString()} FROM $t ORDER BY ${cols.joinToString()}")
-                .map { it.take(cols.size) }
+            query(d, "SELECT ${cols.joinToString()} FROM $t ORDER BY ${cols.joinToString()}", cols.size)
         }
 
     private fun sha(f: Path) = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(f)).joinToString("") { "%02x".format(it) }
@@ -255,7 +273,8 @@ class TesterSchemaMigrationTest {
                 val cols = columns(driver, "occurrence").map { it.split('|')[1] }
                 assertTrue("pushed" in cols)
                 val v1cols = cols.filter { it != "pushed" }.sorted()
-                val occAfter = query(driver, "SELECT ${v1cols.joinToString()} FROM occurrence ORDER BY ${v1cols.joinToString()}").map { it.take(v1cols.size) }
+                val occAfter =
+                    query(driver, "SELECT ${v1cols.joinToString()} FROM occurrence ORDER BY ${v1cols.joinToString()}", v1cols.size)
                 assertEquals(before.getValue("occurrence"), occAfter)
                 assertEquals(List(5) { "[]" }, query(driver, "SELECT pushed FROM occurrence").map { it[0] })
                 assertEquals("2", query(driver, "PRAGMA user_version")[0][0])
@@ -277,7 +296,12 @@ class TesterSchemaMigrationTest {
             val file = fileDb(dir, createStatements, 2, withPushed = true)
             val before = JdbcSqliteDriver("jdbc:sqlite:$file").let { d -> dump(d).also { d.close() } }
             val shaBefore = sha(file)
-            assertTrue(before.getValue("occurrence").any { row -> row.any { it?.startsWith("[{\"item\":\"i2\"") == true } }, "fixture holds a non-empty pushed JSON")
+            assertTrue(
+                before.getValue("occurrence").any { row ->
+                    row.any { it?.startsWith("[{\"item\":\"i2\"") == true }
+                },
+                "fixture holds a non-empty pushed JSON",
+            )
 
             val driver = JvmDriverFactory(file).create()
             try {
@@ -305,7 +329,14 @@ class TesterSchemaMigrationTest {
             } finally {
                 d.close()
             }
-            assertEquals(listOf("planner.db"), dir.toFile().list()!!.filter { !it.endsWith("-journal") }.sorted())
+            assertEquals(
+                listOf("planner.db"),
+                dir
+                    .toFile()
+                    .list()!!
+                    .filter { !it.endsWith("-journal") }
+                    .sorted(),
+            )
         } finally {
             dir.toFile().deleteRecursively()
         }

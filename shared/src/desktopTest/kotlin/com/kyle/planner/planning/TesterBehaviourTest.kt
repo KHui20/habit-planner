@@ -1,3 +1,5 @@
+@file:Suppress("MaxLineLength", "LargeClass", "LongMethod", "FunctionNaming")
+
 package com.kyle.planner.planning
 
 import com.kyle.planner.data.ApplyOutcome
@@ -81,6 +83,7 @@ class TesterBehaviourTest {
         val l = line(title, date)
         val s = l.start ?: return "untimed"
         val end = s.toSecondOfDay() / 60 + (l.minutes ?: 1)
+
         fun f(m: Int) = "%02d:%02d".format((m / 60) % 24, m % 60)
         return "${f(s.toSecondOfDay() / 60)}-${f(end)}" + if (l.startDayOffset > 0) " +${l.startDayOffset}d" else ""
     }
@@ -148,11 +151,23 @@ class TesterBehaviourTest {
             val (_, env) = setup()
             assertEquals("abc:2026-12-24", OccurrenceId.of("abc", today))
             val h = env.add("Stretch", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY))
-            assertEquals(1, env.planning.days.day(today).lines.count { it.item.id == h.id })
+            assertEquals(
+                1,
+                env.planning.days
+                    .day(today)
+                    .lines
+                    .count { it.item.id == h.id },
+            )
             // copy day twice onto the same target: still one line, second copy adds nothing
             env.planning.copy.copyDay(today, tomorrow)
             env.planning.copy.copyDay(today, tomorrow)
-            assertEquals(1, env.planning.days.day(tomorrow).lines.count { it.item.id == h.id })
+            assertEquals(
+                1,
+                env.planning.days
+                    .day(tomorrow)
+                    .lines
+                    .count { it.item.id == h.id },
+            )
         }
 
     @Test
@@ -180,12 +195,24 @@ class TesterBehaviourTest {
             val plan = env.planning.days.day(today)
             assertTrue(plan.missed.any { it.item.id == b.id }, "yesterday's open task is Missed today")
             assertFalse(plan.lines.any { it.item.id == b.id }, "nothing rolls over by itself")
-            assertTrue(env.planning.days.day(yesterday).lines.any { it.item.id == b.id })
+            assertTrue(
+                env.planning.days
+                    .day(yesterday)
+                    .lines
+                    .any { it.item.id == b.id },
+            )
             env.planning.days.moveToDate(b.id, yesterday, today)
             val after = env.planning.days.day(today)
             assertTrue(after.lines.any { it.item.id == b.id })
             assertFalse(after.missed.any { it.item.id == b.id })
-            assertEquals(OccurrenceStatus.MOVED, env.planning.days.day(yesterday).lines.single { it.item.id == b.id }.status)
+            assertEquals(
+                OccurrenceStatus.MOVED,
+                env.planning.days
+                    .day(yesterday)
+                    .lines
+                    .single { it.item.id == b.id }
+                    .status,
+            )
         }
 
     @Test
@@ -201,7 +228,11 @@ class TesterBehaviourTest {
             assertEquals(OccurrenceStatus.OPEN, parent.status, "parent never auto-completes")
             assertEquals(Progress(1, 2), parent.progress)
             // tick both: parent still open (D12)
-            val p2 = env.planner.items.observeAll().first().single { it.title == "part 2" }
+            val p2 =
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .single { it.title == "part 2" }
             env.planning.backlog.addToDay(p2.id, today)
             env.planning.days.setStatus(p2.id, today, OccurrenceStatus.DONE)
             assertEquals(OccurrenceStatus.OPEN, env.line("Test B").status)
@@ -217,10 +248,25 @@ class TesterBehaviourTest {
                     kind = ItemKind.HABIT,
                     repeat = RepeatDraft(RepeatKind.WEEKDAYS, setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
                 )
-            val onDays = (0..6).map { today.plus(it, DateTimeUnit.DAY) }.filter { d -> env.planning.days.day(d).lines.any { it.item.id == gym.id } }
-            assertEquals(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), onDays.map { it.dayOfWeek }.sortedBy { it.ordinal })
+            val onDays =
+                (0..6).map { today.plus(it, DateTimeUnit.DAY) }.filter { d ->
+                    env.planning.days.day(d).lines.any {
+                        it.item.id ==
+                            gym.id
+                    }
+                }
+            assertEquals(
+                listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+                onDays.map { it.dayOfWeek }.sortedBy { it.ordinal },
+            )
             val every3 = env.add("Water", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.EVERY_N_DAYS, n = "3"))
-            val hits = (0..8).map { today.plus(it, DateTimeUnit.DAY) }.filter { d -> env.planning.days.day(d).lines.any { it.item.id == every3.id } }
+            val hits =
+                (0..8).map { today.plus(it, DateTimeUnit.DAY) }.filter { d ->
+                    env.planning.days.day(d).lines.any {
+                        it.item.id ==
+                            every3.id
+                    }
+                }
             assertEquals(listOf(0, 3, 6), hits.map { today.daysUntil(it) })
         }
 
@@ -237,7 +283,13 @@ class TesterBehaviourTest {
             env.planning.days.startTimer(a.id, today)
             assertFalse(env.line("Stretch").timer.running)
             assertTrue(env.line("Test A").timer.running)
-            assertEquals(1, env.planner.timeEntries.observeRunning().first().size)
+            assertEquals(
+                1,
+                env.planner.timeEntries
+                    .observeRunning()
+                    .first()
+                    .size,
+            )
         }
 
     @Test
@@ -336,11 +388,22 @@ class TesterBehaviourTest {
         runTest {
             val (_, env) = setup()
             env.lectureLunchReview()
-            assertEquals(listOf("Lecture", "Lunch", "Review"), env.planning.days.day(today).timed.map { it.item.title })
+            assertEquals(
+                listOf("Lecture", "Lunch", "Review"),
+                env.planning.days
+                    .day(today)
+                    .timed
+                    .map { it.item.title },
+            )
             assertEquals("09:00-10:00", env.span("Lecture"))
             assertEquals("10:00-10:30", env.span("Lunch"))
             assertEquals("10:30-11:15", env.span("Review"))
-            assertTrue(env.planning.days.day(today).cascadeTimes, "new days start with Cascade times on")
+            assertTrue(
+                env.planning.days
+                    .day(today)
+                    .cascadeTimes,
+                "new days start with Cascade times on",
+            )
         }
 
     @Test
@@ -356,13 +419,23 @@ class TesterBehaviourTest {
             assertEquals("11:00-11:45", env.span("Review"))
             // B3: drag Review above Lunch
             env.planning.timeline.moveTo(review, today, 1)
-            assertEquals(listOf("Lecture", "Review", "Lunch"), env.planning.days.day(today).timed.map { it.item.title })
+            assertEquals(
+                listOf("Lecture", "Review", "Lunch"),
+                env.planning.days
+                    .day(today)
+                    .timed
+                    .map { it.item.title },
+            )
             assertEquals("09:00-10:30", env.span("Lecture"))
             assertEquals("10:30-11:15", env.span("Review"))
             assertEquals("11:15-11:45", env.span("Lunch"))
             // B4: cascade off, shrink Lecture: only Lecture changes
             env.planning.timeline.setCascade(today, false)
-            assertFalse(env.planning.days.day(today).cascadeTimes)
+            assertFalse(
+                env.planning.days
+                    .day(today)
+                    .cascadeTimes,
+            )
             env.planning.timeline.resize(lecture, today, 60)
             assertEquals("09:00-10:00", env.span("Lecture"))
             assertEquals("10:30-11:15", env.span("Review"))
@@ -399,10 +472,22 @@ class TesterBehaviourTest {
             val later = env.line("Later")
             assertEquals(1, later.startDayOffset)
             assertEquals(LocalTime(0, 30), later.start)
-            assertEquals(listOf("Late", "Later"), env.planning.days.day(today).timed.map { it.item.title })
+            assertEquals(
+                listOf("Late", "Later"),
+                env.planning.days
+                    .day(today)
+                    .timed
+                    .map { it.item.title },
+            )
             // copying keeps +1 day and does not wrap to the morning
             env.planning.copy.copyDay(today, tomorrow)
-            assertEquals(listOf("Late", "Later"), env.planning.days.day(tomorrow).timed.map { it.item.title })
+            assertEquals(
+                listOf("Late", "Later"),
+                env.planning.days
+                    .day(tomorrow)
+                    .timed
+                    .map { it.item.title },
+            )
             assertEquals(1, env.line("Later", tomorrow).startDayOffset)
         }
 
@@ -430,7 +515,13 @@ class TesterBehaviourTest {
             // the only allowed write
             assertTrue(env.planning.days.undoMove(g.id, today))
             assertEquals(OccurrenceStatus.OPEN, env.line("Gym").status)
-            assertFalse(env.planning.days.day(tomorrow).lines.any { it.item.id == g.id }, "target line removed by Undo")
+            assertFalse(
+                env.planning.days
+                    .day(tomorrow)
+                    .lines
+                    .any { it.item.id == g.id },
+                "target line removed by Undo",
+            )
         }
 
     @Test
@@ -518,10 +609,24 @@ class TesterBehaviourTest {
             env.add("Sun thing", date = LocalDate(2026, 12, 27))
             val nextMon = mon.plus(7, DateTimeUnit.DAY)
             env.planning.copy.copyWeek(mon, nextMon)
-            for ((title, d) in listOf("Mon thing" to nextMon, "Thu thing" to today.plus(7, DateTimeUnit.DAY), "Sun thing" to LocalDate(2027, 1, 3))) {
-                assertTrue(env.planning.days.day(d).lines.any { it.item.title == title || it.item.id.isNotEmpty() && it.item.title == title }, "$title on $d")
+            for ((title, d) in listOf(
+                "Mon thing" to nextMon,
+                "Thu thing" to today.plus(7, DateTimeUnit.DAY),
+                "Sun thing" to LocalDate(2027, 1, 3),
+            )) {
+                assertTrue(
+                    env.planning.days.day(d).lines.any {
+                        it.item.title == title || it.item.id.isNotEmpty() && it.item.title == title
+                    },
+                    "$title on $d",
+                )
             }
-            assertFalse(env.planning.days.day(nextMon.plus(1, DateTimeUnit.DAY)).lines.any { it.item.title == "Mon thing" })
+            assertFalse(
+                env.planning.days
+                    .day(nextMon.plus(1, DateTimeUnit.DAY))
+                    .lines
+                    .any { it.item.title == "Mon thing" },
+            )
         }
 
     @Test
@@ -563,7 +668,10 @@ class TesterBehaviourTest {
             val skipped = env.add("Skipped old", date = d2)
             env.planning.days.setStatus(skipped.id, d2, OccurrenceStatus.SKIPPED)
             env.add("Open today", date = today)
-            val c = env.planning.stats.summary(d1, today).completion
+            val c =
+                env.planning.stats
+                    .summary(d1, today)
+                    .completion
             assertEquals(1, c.done)
             assertEquals(1, c.missed, "only the open line on a past day is missed")
             assertEquals(1, c.skipped)
@@ -572,7 +680,11 @@ class TesterBehaviourTest {
             // today is not judged: a fresh app with only an open task today has no percentage
             val (_, env2) = setup()
             env2.add("Only today")
-            assertNull(env2.planning.stats.summary(today, today).completion.percent)
+            assertNull(
+                env2.planning.stats
+                    .summary(today, today)
+                    .completion.percent,
+            )
         }
 
     @Test
@@ -584,13 +696,21 @@ class TesterBehaviourTest {
             env.planning.days.setStatus(h.id, today, OccurrenceStatus.DONE)
             env.planning.days.setStatus(h.id, yesterday, OccurrenceStatus.SKIPPED)
             env.planning.days.setStatus(h.id, yesterday.plus(-1, DateTimeUnit.DAY), OccurrenceStatus.DONE)
-            val s = env.planning.stats.streaks().getValue(h.id)
+            val s =
+                env.planning.stats
+                    .streaks()
+                    .getValue(h.id)
             assertEquals(Streak(2, StreakUnit.DAYS), s)
             // an open (missed) past day breaks it
             val (_, env2) = setup()
             val h2 = env2.add("Run", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY))
             env2.planning.days.setStatus(h2.id, today, OccurrenceStatus.DONE)
-            assertEquals(Streak(1, StreakUnit.DAYS), env2.planning.stats.streaks().getValue(h2.id))
+            assertEquals(
+                Streak(1, StreakUnit.DAYS),
+                env2.planning.stats
+                    .streaks()
+                    .getValue(h2.id),
+            )
         }
 
     @Test
@@ -600,11 +720,19 @@ class TesterBehaviourTest {
             val q = env.add("Lift", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.TIMES_PER_WEEK, n = "2"))
             env.planning.days.setStatus(q.id, today, OccurrenceStatus.DONE)
             env.planning.days.setStatus(q.id, yesterday, OccurrenceStatus.DONE)
-            val s = env.planning.stats.streaks().getValue(q.id)
+            val s =
+                env.planning.stats
+                    .streaks()
+                    .getValue(q.id)
             assertEquals(StreakUnit.WEEKS, s.unit)
             assertEquals(1, s.count)
             // quota habits are excluded from completion %
-            assertEquals(0, env.planning.stats.summary(yesterday.plus(-3, DateTimeUnit.DAY), today).completion.missed)
+            assertEquals(
+                0,
+                env.planning.stats
+                    .summary(yesterday.plus(-3, DateTimeUnit.DAY), today)
+                    .completion.missed,
+            )
         }
 
     // ---------------- §9 change log and merge ----------------
@@ -631,7 +759,12 @@ class TesterBehaviourTest {
             assertNull(env.planner.projects.get("p"))
             t.clock.nowMs += 2.hours.inWholeMilliseconds
             assertEquals(listOf(ApplyOutcome.WON), env.planner.writer.retryQuarantined())
-            assertEquals("Far", env.planner.projects.get("p")?.name)
+            assertEquals(
+                "Far",
+                env.planner.projects
+                    .get("p")
+                    ?.name,
+            )
         }
 
     @Test
@@ -647,12 +780,22 @@ class TesterBehaviourTest {
                         Change("r1", "x", now, FieldKey("item", a.id, "priority"), JsonPrimitive(7)),
                         Change("r2", "x", Hlc(now.wallMs, 1, "x"), FieldKey("item", a.id, "parentId"), JsonPrimitive(b.id)),
                         Change("r3", "x", Hlc(now.wallMs, 2, "x"), FieldKey("item", b.id, "parentId"), JsonPrimitive(a.id)),
-                        Change("r4", "x", Hlc(now.wallMs, 3, "x"), FieldKey("settings", "global", "timeZone"), JsonPrimitive("Nowhere/City")),
+                        Change(
+                            "r4",
+                            "x",
+                            Hlc(now.wallMs, 3, "x"),
+                            FieldKey("settings", "global", "timeZone"),
+                            JsonPrimitive("Nowhere/City"),
+                        ),
                     ),
                 )
             // applied, not rejected (D32: keep 0.1.0 behaviour)
             assertTrue(out.all { it == ApplyOutcome.WON }, "$out")
-            val items = env.planner.items.observeAll().first().associateBy { it.id }
+            val items =
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .associateBy { it.id }
             assertEquals(3, items.getValue(a.id).priority, "priority 7 is clamped on read")
             // cycle broken at read time: at least one of the two is top-level
             assertTrue(items.getValue(a.id).parentId == null || items.getValue(b.id).parentId == null)
@@ -673,7 +816,12 @@ class TesterBehaviourTest {
             // R3-1 (deferred, D17): c is still counted under a through deleted b
             assertEquals(1, env.planner.items.descendantCount("a"))
             // D18 (deferred): c keeps its parentId pointing at the deleted b
-            assertEquals("b", env.planner.items.get("c")?.parentId)
+            assertEquals(
+                "b",
+                env.planner.items
+                    .get("c")
+                    ?.parentId,
+            )
         }
 
     @Test
@@ -684,7 +832,13 @@ class TesterBehaviourTest {
             env.planner.timeEntries.start("t1", OccurrenceId.of("i", today), t.clock.now())
             val at = t.clock.nowMs + 10 * 60_000
             env.planner.writer.applyRemote(listOf(Change("d", "x", Hlc(at, 0, "x"), FieldKey("item", "i", "deleted"), JsonPrimitive(true))))
-            val e = assertNotNull(env.planner.db.timeEntryQueries.selectById("t1").executeAsOne().toDomainOrNull())
+            val e =
+                assertNotNull(
+                    env.planner.db.timeEntryQueries
+                        .selectById("t1")
+                        .executeAsOne()
+                        .toDomainOrNull(),
+                )
             // known defect (D17): ended 10 minutes after "now"
             assertEquals(Instant.fromEpochMilliseconds(at), e.endedAt)
             assertTrue(e.endedAt!! > t.clock.now())
@@ -696,11 +850,24 @@ class TesterBehaviourTest {
     fun deletedItemDisappearsFromDayAndStreaksAndEmptyDayIsEmpty() =
         runTest {
             val (_, env) = setup()
-            assertTrue(env.planning.days.day(today).isEmpty)
+            assertTrue(
+                env.planning.days
+                    .day(today)
+                    .isEmpty,
+            )
             val a = env.add("Gone")
             env.planner.items.delete(a.id)
-            assertTrue(env.planning.days.day(today).lines.none { it.item.id == a.id })
-            assertTrue(env.planning.days.day(today).isEmpty)
+            assertTrue(
+                env.planning.days
+                    .day(today)
+                    .lines
+                    .none { it.item.id == a.id },
+            )
+            assertTrue(
+                env.planning.days
+                    .day(today)
+                    .isEmpty,
+            )
         }
 
     @Test
@@ -715,7 +882,14 @@ class TesterBehaviourTest {
             assertEquals(1, env.planner.items.descendantCount(p.id))
             env.planner.items.delete(p.id)
             assertNull(env.planner.items.get(c.id))
-            assertEquals(t.clock.now(), env.planner.db.timeEntryQueries.selectById(e.id).executeAsOne().toDomainOrNull()?.endedAt)
+            assertEquals(
+                t.clock.now(),
+                env.planner.db.timeEntryQueries
+                    .selectById(e.id)
+                    .executeAsOne()
+                    .toDomainOrNull()
+                    ?.endedAt,
+            )
         }
 
     @Test
@@ -726,10 +900,29 @@ class TesterBehaviourTest {
             env.add("Test B")
             val c = env.add("Test C")
             env.planning.timeline.moveTo(c.id, today, 0)
-            assertEquals("Test C", env.planning.days.day(today).untimed.first().item.title)
+            assertEquals(
+                "Test C",
+                env.planning.days
+                    .day(today)
+                    .untimed
+                    .first()
+                    .item.title,
+            )
             // a restarted app reads the same order
-            val again = AppEnv(com.kyle.planner.data.Planner(t.driver, t.clock, { TimeZone.UTC }, deviceIds = { "d" }, context = kotlin.coroutines.EmptyCoroutineContext))
-            assertEquals("Test C", again.planning.days.day(today).untimed.first().item.title)
+            val again =
+                AppEnv(
+                    com.kyle.planner.data.Planner(t.driver, t.clock, {
+                        TimeZone.UTC
+                    }, deviceIds = { "d" }, context = kotlin.coroutines.EmptyCoroutineContext),
+                )
+            assertEquals(
+                "Test C",
+                again.planning.days
+                    .day(today)
+                    .untimed
+                    .first()
+                    .item.title,
+            )
             assertNotNull(a)
         }
 
