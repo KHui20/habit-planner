@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static check of a minified release APK (T-028 / D36): is every entry point still in the dex?
 
-Usage: python3 -I tools/check_release_dex.py <release.apk> <mapping.txt> [--sdk /opt/android-sdk]
+Usage: python3 -I tools/check_release_dex.py <release.apk> <mapping.txt> [--sdk /opt/android-sdk] [--require-class NAME]...
 
 Needs `dexdump` (build-tools) and `apkanalyzer` (cmdline-tools). Exit code 1 if a required class is missing.
 R8 may rename a class, or remove it after moving its members into another class (static-only `*Kt` file classes are
@@ -43,12 +43,13 @@ in_dex = set()
 with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(apk) as z:
     for name in z.namelist():
         if re.fullmatch(r"classes\d*\.dex", name):
-            out = subprocess.run([dexdump, "-f", z.extract(name, tmp)], capture_output=True, text=True, check=True).stdout
+            out = subprocess.run([dexdump, "-f", z.extract(name, tmp)], capture_output=True, text=True, check=True, errors="replace").stdout
             in_dex |= {m.group(1).replace("/", ".") for m in re.finditer(r"Class descriptor\s*:\s*'L(.*);'", out)}
     services = {n: z.read(n).decode().split() for n in z.namelist() if n.startswith("META-INF/services/")}
 manifest = subprocess.run([apkanalyzer, "manifest", "print", apk], capture_output=True, text=True, check=True).stdout
 
 failed = 0
+extra = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--require-class"]
 
 def report(ok, text):
     global failed
@@ -68,13 +69,17 @@ def by_call(name):
         where = sorted(h for h in hosts.get(name, ()) if h in in_dex)
         report(bool(where), f"{name}  (class merged; members in {', '.join(where[:3]) or 'NOWHERE'})")
 
-print("== manifest components (by name)")
-names = set(re.findall(r'android:(?:name|appComponentFactory)="([A-Za-z0-9_.$]+)"', manifest))
+print("== manifest components (by name; a class the manifest names that is not in the dex under that name FAILS)")
+component = re.compile(r'<(?:activity|activity-alias|service|receiver|provider)\s+android:name="([A-Za-z0-9_.$]+)"')
+initializer = re.compile(r'<meta-data\s+android:name="([A-Za-z0-9_.$]+)"\s+android:value="androidx.startup"')
+factory = re.compile(r'android:appComponentFactory="([A-Za-z0-9_.$]+)"')
+names = set(component.findall(manifest)) | set(initializer.findall(manifest)) | set(factory.findall(manifest))
+if not names:
+    report(False, "no component found in the manifest (parser broken?)")
 for n in sorted(names):
-    if renamed.get(n, "x") != "x" or n in in_dex:
-        by_name(n)
-        continue
-    print(f"  skip    {n} (not a class)")
+    by_name(n)
+for n in extra:
+    by_name(n)
 
 print("== ServiceLoader files in the APK (implementation must exist in the dex)")
 for f, impls in sorted(services.items()):
