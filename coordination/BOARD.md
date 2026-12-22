@@ -11,8 +11,8 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 |---|---|---|---|---|---|---|---|---|
 | T-019 | R | Recover source from the 0.1.0 APK into this repo; same schema v2; new permanent signing key | done | orch | — | | 0 | recovery/README.md, handoffs/T-019-dev.md, handoffs/T-019-test.md |
 | T-028 | R | 0.1.1 hardening: R8 minify (D36), restore tester findings F-1/F-3/F-4, Android pre-migration DB backup + restore on failure | done | orch | T-019 | | 1 | handoffs/T-028-dev.md, handoffs/T-028-test.md |
-| T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | in-dev | tester | T-028 | | 0 | docs/spec/behaviour-rules.md |
-| T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | backlog | kyle | T-020 | needs-kyle | 0 | |
+| T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | done | orch | T-028 | | 0 | handoffs/T-020-test.md |
+| T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | ready | kyle | T-020 | needs-kyle | 0 | docs/spec/t021-smoke-script.md |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | backlog | developer | T-021 | | 0 | |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-018 | | 0 | |
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | backlog | developer | T-022 | | 0 | |
@@ -92,6 +92,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Tests: every listed change undoes and redoes to the identical state (DB snapshot compare), including a cascade move and an import.
 
 ### T-026
+- Fix F-14 (`tools/check_release_dex.py` skips a manifest component whose `android:name` is not first); commit release mappings gzipped; reword behaviour-rules §6 per D34.
 - README matches the real build and release steps; white paper export in `docs/` refreshed; `versionName` 0.2.0; release check in CLAUDE.md passes.
 
 ### T-027
