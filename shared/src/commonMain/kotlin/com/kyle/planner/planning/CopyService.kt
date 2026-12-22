@@ -4,7 +4,7 @@ import com.kyle.planner.data.Planner
 import com.kyle.planner.domain.Occurrence
 import kotlinx.datetime.LocalDate
 
-/** Copy item / day / week: copies are unticked, untimed lines placed through [Timeline.place] (behaviour-rules section 6). */
+/** Copy item / day / week: unticked copies (the time frame is kept) placed through [Timeline.place] (behaviour-rules section 6). */
 class CopyService(
     private val planner: Planner,
     private val store: PlanningStore,
