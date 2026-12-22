@@ -55,7 +55,7 @@ class TestPlanner(
             .value
 
     companion object {
-        /** 2026-12-20T10:00:00Z */
+        /** 2026-12-24T10:00:00Z */
         const val START_MS = 1_798_106_400_000L
     }
 }

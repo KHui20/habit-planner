@@ -1,14 +1,33 @@
 package com.kyle.planner.desktop
 
-import androidx.compose.material3.Text
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import com.kyle.planner.AppInfo
+import com.kyle.planner.data.DesktopPaths
+import com.kyle.planner.data.JvmDriverFactory
+import com.kyle.planner.data.Planner
+import com.kyle.planner.domain.time.SystemTimeZoneProvider
+import com.kyle.planner.ui.App
+import com.kyle.planner.ui.model.AppEnv
+import kotlin.time.Clock
 
-// PLACEHOLDER (T-019 WP1): WP3 restores the real desktop entry point.
+private const val WINDOW_WIDTH = 480
+private const val WINDOW_HEIGHT = 860
+
+/** The desktop entry point: one window running the shared [App] over a database file in the user's app-data directory. */
 fun main() =
     application {
-        Window(onCloseRequest = ::exitApplication, title = AppInfo.NAME) {
-            Text("${AppInfo.NAME} ${AppInfo.VERSION}")
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = AppInfo.NAME,
+            state = rememberWindowState(size = DpSize(WINDOW_WIDTH.dp, WINDOW_HEIGHT.dp)),
+        ) {
+            App(createEnv = {
+                val driver = JvmDriverFactory(DesktopPaths.databaseFile()).create()
+                AppEnv(Planner(driver, Clock.System, SystemTimeZoneProvider))
+            })
         }
     }

@@ -16,6 +16,8 @@ kotlin {
             dependencies {
                 implementation(project(":shared"))
                 implementation(compose.desktop.currentOs)
+                // Dispatchers.Main for Compose on the desktop (D33).
+                implementation(libs.kotlinx.coroutines.swing)
                 // Bundle the Windows runtime so the uber jar built on Linux also runs on Windows.
                 implementation(libs.compose.desktop.windows.x64)
             }

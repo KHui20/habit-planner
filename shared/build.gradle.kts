@@ -56,6 +56,8 @@ kotlin {
         val desktopTest by getting {
             dependencies {
                 implementation(libs.sqldelight.sqlite.driver)
+                // Skiko runtime (already used by :desktopApp) so tests can render screens with ImageComposeScene.
+                implementation(compose.desktop.currentOs)
             }
         }
     }
