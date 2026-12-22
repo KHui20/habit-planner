@@ -1,0 +1,74 @@
+package com.kyle.planner.planning
+
+import app.cash.sqldelight.coroutines.asFlow
+import com.kyle.planner.data.Planner
+import com.kyle.planner.data.SettingsSpec
+import com.kyle.planner.data.toDomain
+import com.kyle.planner.data.toDomainOrNull
+import com.kyle.planner.domain.DaySetting
+import com.kyle.planner.domain.Settings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+
+/** Loads [PlanningData] snapshots from the database and re-emits one whenever a table the planner reads changes. */
+class PlanningStore(
+    private val planner: Planner,
+) {
+    private val db = planner.db
+
+    /** Everything the planning functions need for the days `from`..`to` (open and done lookups cover all dates). */
+    fun load(
+        from: LocalDate,
+        to: LocalDate,
+    ): PlanningData {
+        val items = planner.items.loadDisplayTree()
+        val projects = db.projectQueries.selectLive().executeAsList().map { it.toDomain() }
+        val schedules = db.scheduleQueries.selectLive().executeAsList().mapNotNull { it.toDomainOrNull() }
+        val occurrences = db.occurrenceQueries.selectBetween(from.toString(), to.toString()).executeAsList().map { it.toDomain() }
+        val open = db.occurrenceQueries.selectOpen().executeAsList().map { it.toDomain() }
+        val done = db.occurrenceQueries.selectDoneItemIds().executeAsList().toSet()
+        val entries = db.timeEntryQueries.selectLive().executeAsList().mapNotNull { it.toDomainOrNull() }
+        val settings =
+            db.settingsQueries
+                .selectById(SettingsSpec.SINGLETON_ID)
+                .executeAsOneOrNull()
+                ?.toDomain() ?: Settings()
+        val daySettings =
+            db.daySettingQueries
+                .selectBetween(from.toString(), to.toString())
+                .executeAsList()
+                .map { DaySetting(LocalDate.parse(it.id), it.cascade_times) }
+        return PlanningData(items, projects, schedules, occurrences, open, done, entries, settings, daySettings)
+    }
+
+    fun loadAll(): PlanningData = load(FIRST_DATE, LAST_DATE)
+
+    /** A fresh [PlanningData] for `from`..`to` after every change to any table the planner reads. */
+    fun observe(
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<PlanningData> =
+        combine(triggers()) { }
+            .map { withContext(planner.context) { load(from, to) } }
+
+    fun observeAll(): Flow<PlanningData> = observe(FIRST_DATE, LAST_DATE)
+
+    private fun triggers(): List<Flow<Any>> =
+        listOf(
+            db.itemQueries.selectLive().asFlow(),
+            db.projectQueries.selectLive().asFlow(),
+            db.scheduleQueries.selectLive().asFlow(),
+            db.occurrenceQueries.selectOpen().asFlow(),
+            db.timeEntryQueries.selectLive().asFlow(),
+            db.settingsQueries.selectById(SettingsSpec.SINGLETON_ID).asFlow(),
+            db.daySettingQueries.selectBetween(FIRST_DATE.toString(), LAST_DATE.toString()).asFlow(),
+        )
+
+    companion object {
+        val FIRST_DATE = LocalDate(1, 1, 1)
+        val LAST_DATE = LocalDate(9999, 12, 31)
+    }
+}
