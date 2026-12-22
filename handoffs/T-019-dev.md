@@ -104,3 +104,72 @@ two ways. None were resolved; the code does what the APK did.
 - Approve the desktop-only artifacts not in D8/D10 and not in the APK: SQLDelight `sqlite-driver` 2.4.1
   (with `org.xerial:sqlite-jdbc`), the Compose desktop Windows x64 runtime, and (for WP3)
   `kotlinx-coroutines-swing` 1.11.0.
+
+---
+
+# T-019 — Dev handoff, work package 2 of 3 (`planning`, `ui/model`)
+
+Branch: `t-019-recover-source` · Gate: see the Gate line in the final report (run `bash scripts/gate.sh`).
+
+Scope: every decompiled class under `planning/` and `ui/model/` is now Kotlin in `shared/src/commonMain`
+(`recovery/class-map.md`: ported 135, compiler-generated 116, pending WP3 33; WP2 rows are all `ported`
+or `compiler-generated`). Names, signatures and logic follow the decompiled code; lambdas, `$WhenMappings`
+and `$$inlined$map$1` flow classes are compiler output and are not ported. The 38 files that were already
+in the tree from the earlier WIP checkpoint were compared with the decompiled classes one by one and needed
+no change.
+
+## WP2 acceptance criteria → implementation
+Rules are from `docs/spec/behaviour-rules.md`. (File:line are in `shared/src/commonMain/kotlin/com/kyle/planner/`.)
+
+| Rule | Where | Unit test |
+|---|---|---|
+| One placement function for add, copy, snooze, move to date, add to day (§2) | `planning/Timeline.kt:72` (`place`), `planning/Planning.kt` (`createPlaced`) | `TimelineTest.placeAddsATimedLineWithoutOverlap`, `placeWithCascadeOffNeverShiftsAnotherLine`, `placeSkipsItemsMovedAwayFromTheDay` |
+| Cascade on: edits repack later lines; per-day toggle over `cascadeDefault` (§2) | `planning/Cascade.kt:8,31`; `planning/Timeline.kt:45,56` | `CascadeTest.*`, `TimelineTest.resizeWithCascadeOn…`, `…Off…`, `cascadeDefaultSettingAppliesWhenThereIsNoDayToggle` |
+| Lines pushed past midnight keep order and show "+1 day" (§2) | `planning/TimeMath.kt`, `ui/model/Format.kt` (`nextDay`) | `TimelineTest.linesPushedPastTheEndOfTheDay…`, `FormatAndInputTest.timeRangeShowsEndAndNextDaySuffix` |
+| Recurrence: daily, weekdays, every N days, N per week; Monday-Sunday weeks (§1, D5) | `planning/Recurrences.kt:16,24` and top-level week helpers | `RecurrencesTest.*` |
+| Move: source becomes MOVED (read-only), target gets an unticked copy; timer stops at the move instant (§3) | `planning/DayEdits.kt:42`; `planning/DayService.kt:77` | `DayEditsTest.moveMarksTheSourceMoved…`, `PlanningServicesTest.startingATimerAndMovingTheLineStopsItAtTheMoveInstant` |
+| Moving back is Undo while untouched, else refused (§3/§5) | `planning/DayEdits.kt:42,66` | `DayEditsTest.movingBackToTheOriginalDay…`, `undoMove…` |
+| UndoMove settle: untouched pushed lines return to the earliest free start, never later than now; edited or later-added lines stay (§5) | `planning/Timeline.kt:106`; `planning/Cascade.kt:51` | `CascadeTest.settleReturns…`, `DayEditsTest.undoMoveReopens…`, `undoMoveLeavesPushedLinesThatWereEdited…`, `PlanningServicesTest.movingASecondItemOverAnotherPushes…` |
+| Copy item / day / week: unticked, habit once per day, same weekday, skips items MOVED away on the target (§6) | `planning/DayEdits.kt:114,129`; `planning/CopyService.kt` | `DayEditsTest.copies…`, `copyWeekLandsOnTheSameWeekday`, `PlanningServicesTest.copyDay…`, `copyWeek…` |
+| Stats: completion judges past OPEN lines only, skipped excluded, today not judged; streaks in days, quota habits in weeks (§8) | `planning/Stats.kt:19,40,50` | `StatsTest.*` |
+| Manual time log 1 to 1440 min; per-line timer (§7) | `planning/TimeLogService.kt:15`; `planning/DayService.kt:121` | `PlanningServicesTest.manualTimeLogTakes1To1440Minutes` |
+| Day starts at the configured logical time (02:00 case) (§4) | `domain/time/LogicalDay.kt`; `planning/DayService.kt:43`; `planning/TimeMath.kt:11` | `PlanningServicesTest.dayStartOf0200…`, `TimelineTest.dayStartAt0200…` |
+| Sort keys: between/spread (§1) | `planning/SortKeys.kt:13,23` | `SortKeysTest.*` |
+| ui/model: input parsing, labels, drafts, rows, reorder, commands | `ui/model/*.kt`, `Commands.kt:19,41,90` | `FormatAndInputTest`, `DraftsTest`, `PlanningServicesTest` |
+
+## Files changed
+- `shared/src/commonMain/kotlin/com/kyle/planner/planning/` — `PlanningStore`, `Planning` (+ `PlanningKt` functions), `BacklogService`, `PlanViews`, `DayService`, `TimelineService`, `CopyService`, `TimeLogService`, `StatsService` added; the 38 WIP files kept. Top-level (`…Kt`) functions live in the file of the class they came from; see the class map notes.
+- `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/` — `AppEnv`, `Commands`, `Dates`, `Format`, `Input`, `Messages`, `PlanRow`, `QuickAddDraft`, `Reorder`, `RepeatDraft`, `RepeatKind`.
+- `shared/src/commonTest/kotlin/com/kyle/planner/planning/` — `PlanningFixtures`, `CascadeTest`, `TimelineTest`, `RecurrencesTest`, `DayEditsTest`, `StatsTest`, `SortKeysTest`.
+- `shared/src/commonTest/kotlin/com/kyle/planner/ui/model/` — `FormatAndInputTest`, `DraftsTest`.
+- `shared/src/desktopTest/kotlin/com/kyle/planner/planning/PlanningServicesTest.kt` — service-level tests over the in-memory database (`TestPlanner`).
+- `recovery/class-map.md` — WP2 rows `ported`, totals updated.
+- `handoffs/T-019-dev.md` — this section.
+
+## How to run
+```
+bash scripts/gate.sh
+./gradlew :shared:desktopTest --offline --tests 'com.kyle.planner.planning.*' --tests 'com.kyle.planner.ui.model.*'
+```
+No new dependencies. No `Tester*` files were touched; T-020 rebuilds the tester suites.
+
+## jadx corrections (bytecode checked with `dexdump -d`)
+jadx output was wrong in these places; the bytecode decided:
+- `Commands.quickAdd`: jadx printed the placement condition inverted. Bytecode: the item is placed on the day only when there is **no** repeat rule (`rule == null && draft.placeOnDay`).
+- `Commands.copyTo` (task path): jadx showed `copy$default` mask 16351 (more fields reset); bytecode mask is 14334, so only `id` and `sortKey` change and every other field (title, notes, project, parent, priority, defaults, target) is kept.
+- `Commands.setRepeat`: jadx garbled the filter; bytecode: current schedules are those with `endDate == null || endDate >= from`; those starting on or after `from` are deleted, earlier ones end the day before `from`.
+- jadx "Code duplicated" blocks can invert boolean tests; no other class in this package was affected after checking `Stats.completion` and the other branchy methods.
+
+## Known limits / follow-ups
+- `TestPlanner.START_MS` (`shared/src/desktopTest/.../data/TestPlanner.kt`, WP1) has a wrong comment: 1_798_106_400_000 is 2026-12-24T10:00Z, not 2026-12-20. Tests here do not depend on it (dates are fixed, the clock is set where it matters). Not changed because it is outside WP2.
+- `DayService.observeTodayDate` rechecks the logical day every 30 s (as in 0.1.0), so a rollover can show up to 30 s late; tests read it once with `first()`.
+- Service tests run on the JVM only (`desktopTest`); the pure planning functions are also in `commonTest`, so they run on the Android host tests too.
+
+## Spec disagreements (WP2)
+Code and `docs/spec/behaviour-rules.md` were not reconciled; the code is as in 0.1.0.
+1. **§6 "copies are unticked with no time copied (A16, A18)".** `Lines.copyTo` (`planning/Lines.kt:25`) builds the copy with `TimeFrame.of(occurrence)`, so copy item, copy day and copy week keep the planned start, length and day offset (and place them with the cascade rule). Status, completion and logged time are not copied. Agent report 012 also says "keeping time frames". The rule text and checkpoint rows A16/A18 can be read as "no logged time" (A16 says "with no time logged") or as "no planned time". Tests assert the code behaviour (`DayEditsTest.copiesAreUnticked…`); if the rule means no planned time, `Lines.copyTo` must drop the frame.
+2. **§6 "Copies skip items that are MOVED away on the target day"** holds, but not inside `DayEdits.copies`: it proposes the line and `Timeline.place` (the one placement function) drops it. Same outcome through every service path (`CopyService`, `Commands.copyTo`); only a caller that bypasses `place` would write over a MOVED row. Noted for T-020, not a behaviour difference.
+3. WP1 items 1 to 3 above stand (remote entity-level validation, deferred R3-1/R3-2/D18, clock warning wording). Item 1 was answered (D32): keep 0.1.0 behaviour.
+
+## OPEN QUESTIONS (WP2)
+- Spec disagreement 1: do copies keep the planned time frame (code, 0.1.0) or drop it (rule text "no time copied")? Recovery keeps 0.1.0 behaviour until decided.

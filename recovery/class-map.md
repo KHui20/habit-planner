@@ -9,12 +9,11 @@ Statuses:
 - **compiler-generated** — not written by hand: Kotlin lambdas, suspend-lambda state machines, function
   references, inlined `Flow.map` operators (`$$inlined$map$1`), `$WhenMappings`, Compose singletons,
   Android `R` classes, and SQLDelight output (`db/`, regenerated from the `.sq` files listed).
-- **pending WP2** — `planning`, `ui/model` (T-019 work package 2).
 - **pending WP3** — `ui` (UI rewrite) and `android` (T-019 work package 3). WP1 ships placeholder
   entry points: `androidApp/.../MainActivity.kt` and `desktopApp/.../Main.kt`.
 
-Classes in pending packages whose names contain `$` are marked compiler-generated from their names;
-the package that ports the outer class confirms this.
+Classes whose names contain `$` are compiler-generated; WP2 confirmed this for `planning` and `ui/model`
+(WP3 confirms it for `ui` and `android`).
 
 How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/planner -name '*.java' | sort`.
 
@@ -132,70 +131,70 @@ How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/plan
 | `domain/time/SystemTimeZoneProvider.java` | `shared/src/commonMain/kotlin/com/kyle/planner/domain/time/SystemTimeZoneProvider.kt` | ported |  |
 | `domain/time/TimeZoneProvider.java` | `shared/src/commonMain/kotlin/com/kyle/planner/domain/time/TimeZoneProvider.kt` | ported |  |
 | `domain/time/UuidV7Generator.java` | `shared/src/commonMain/kotlin/com/kyle/planner/domain/time/UuidV7Generator.kt` | ported |  |
-| `planning/Backlog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Backlog.kt` (planned) | pending WP2 |  |
-| `planning/BacklogEntry.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogEntry.kt` (planned) | pending WP2 |  |
-| `planning/BacklogGroup.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogGroup.kt` (planned) | pending WP2 |  |
-| `planning/BacklogNode.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogNode.kt` (planned) | pending WP2 |  |
-| `planning/BacklogService$observeBacklog$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirm when `BacklogService` is ported in WP2) |
-| `planning/BacklogService$observeHistory$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirm when `BacklogService` is ported in WP2) |
-| `planning/BacklogService$observeItem$lambda$0$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirm when `BacklogService` is ported in WP2) |
-| `planning/BacklogService$observeTree$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirm when `BacklogService` is ported in WP2) |
-| `planning/BacklogService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogService.kt` (planned) | pending WP2 |  |
-| `planning/BacklogServiceKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogServiceKt.kt` (planned) | pending WP2 |  |
-| `planning/Cascade.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Cascade.kt` (planned) | pending WP2 |  |
-| `planning/ChildLine.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/ChildLine.kt` (planned) | pending WP2 |  |
-| `planning/Completion.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Completion.kt` (planned) | pending WP2 |  |
-| `planning/CopyService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/CopyService.kt` (planned) | pending WP2 |  |
-| `planning/Crumb.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Crumb.kt` (planned) | pending WP2 |  |
-| `planning/DayEdits.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayEdits.kt` (planned) | pending WP2 |  |
-| `planning/DayLine.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayLine.kt` (planned) | pending WP2 |  |
-| `planning/DayPlan.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayPlan.kt` (planned) | pending WP2 |  |
-| `planning/DayPlanner.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayPlanner.kt` (planned) | pending WP2 |  |
-| `planning/DayService$observeDay$lambda$0$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `DayService` (confirm when `DayService` is ported in WP2) |
-| `planning/DayService$observeToday$$inlined$flatMapLatest$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `DayService` (confirm when `DayService` is ported in WP2) |
-| `planning/DayService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayService.kt` (planned) | pending WP2 |  |
-| `planning/DayServiceKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayServiceKt.kt` (planned) | pending WP2 |  |
-| `planning/DayState.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayState.kt` (planned) | pending WP2 |  |
-| `planning/Entries.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Entries.kt` (planned) | pending WP2 |  |
-| `planning/HistoryDay.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/HistoryDay.kt` (planned) | pending WP2 |  |
-| `planning/ItemDetail.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/ItemDetail.kt` (planned) | pending WP2 |  |
-| `planning/Lines.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Lines.kt` (planned) | pending WP2 |  |
-| `planning/MoveResult.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/MoveResult.kt` (planned) | pending WP2 |  |
-| `planning/Placement.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Placement.kt` (planned) | pending WP2 |  |
-| `planning/PlanEntry.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanEntry.kt` (planned) | pending WP2 |  |
-| `planning/PlanViews.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanViews.kt` (planned) | pending WP2 |  |
-| `planning/Planning.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Planning.kt` (planned) | pending WP2 |  |
-| `planning/PlanningData.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanningData.kt` (planned) | pending WP2 |  |
-| `planning/PlanningKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanningKt.kt` (planned) | pending WP2 |  |
-| `planning/PlanningStore$observe$$inlined$combine$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `PlanningStore` (confirm when `PlanningStore` is ported in WP2) |
-| `planning/PlanningStore$observe$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `PlanningStore` (confirm when `PlanningStore` is ported in WP2) |
-| `planning/PlanningStore$observe$2$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `PlanningStore` (confirm when `PlanningStore` is ported in WP2) |
-| `planning/PlanningStore.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanningStore.kt` (planned) | pending WP2 |  |
-| `planning/Progress.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Progress.kt` (planned) | pending WP2 |  |
-| `planning/ProjectTree.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/ProjectTree.kt` (planned) | pending WP2 |  |
-| `planning/Quota.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Quota.kt` (planned) | pending WP2 |  |
-| `planning/Recurrences.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Recurrences.kt` (planned) | pending WP2 |  |
-| `planning/RecurrencesKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/RecurrencesKt.kt` (planned) | pending WP2 |  |
-| `planning/Removal.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Removal.kt` (planned) | pending WP2 |  |
-| `planning/Slot.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Slot.kt` (planned) | pending WP2 |  |
-| `planning/SortKeys.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/SortKeys.kt` (planned) | pending WP2 |  |
-| `planning/Stats.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Stats.kt` (planned) | pending WP2 |  |
-| `planning/StatsService$observeCalendar$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `StatsService` (confirm when `StatsService` is ported in WP2) |
-| `planning/StatsService$observeStreaks$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `StatsService` (confirm when `StatsService` is ported in WP2) |
-| `planning/StatsService$observeSummary$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `StatsService` (confirm when `StatsService` is ported in WP2) |
-| `planning/StatsService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/StatsService.kt` (planned) | pending WP2 |  |
-| `planning/StatsSummary.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/StatsSummary.kt` (planned) | pending WP2 |  |
-| `planning/Streak.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Streak.kt` (planned) | pending WP2 |  |
-| `planning/StreakUnit.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/StreakUnit.kt` (planned) | pending WP2 |  |
-| `planning/TimeFrame.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeFrame.kt` (planned) | pending WP2 |  |
-| `planning/TimeLogService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeLogService.kt` (planned) | pending WP2 |  |
-| `planning/TimeMath.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeMath.kt` (planned) | pending WP2 |  |
-| `planning/TimeStats.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeStats.kt` (planned) | pending WP2 |  |
-| `planning/Timeline.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Timeline.kt` (planned) | pending WP2 |  |
-| `planning/TimelineKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimelineKt.kt` (planned) | pending WP2 |  |
-| `planning/TimelineService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimelineService.kt` (planned) | pending WP2 |  |
-| `planning/TimerState.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimerState.kt` (planned) | pending WP2 |  |
-| `planning/UndoMove.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/UndoMove.kt` (planned) | pending WP2 |  |
+| `planning/Backlog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Backlog.kt` | ported |  |
+| `planning/BacklogEntry.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogEntry.kt` | ported |  |
+| `planning/BacklogGroup.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogGroup.kt` | ported |  |
+| `planning/BacklogNode.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogNode.kt` | ported |  |
+| `planning/BacklogService$observeBacklog$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirmed in WP2: `BacklogService` is ported) |
+| `planning/BacklogService$observeHistory$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirmed in WP2: `BacklogService` is ported) |
+| `planning/BacklogService$observeItem$lambda$0$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirmed in WP2: `BacklogService` is ported) |
+| `planning/BacklogService$observeTree$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `BacklogService` (confirmed in WP2: `BacklogService` is ported) |
+| `planning/BacklogService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogService.kt` | ported |  |
+| `planning/BacklogServiceKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/BacklogService.kt` | ported | top-level `frame` (file-level functions of `BacklogServiceKt`) lives in `BacklogService.kt` |
+| `planning/Cascade.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Cascade.kt` | ported |  |
+| `planning/ChildLine.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/ChildLine.kt` | ported |  |
+| `planning/Completion.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Completion.kt` | ported |  |
+| `planning/CopyService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/CopyService.kt` | ported |  |
+| `planning/Crumb.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Crumb.kt` | ported |  |
+| `planning/DayEdits.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayEdits.kt` | ported |  |
+| `planning/DayLine.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayLine.kt` | ported |  |
+| `planning/DayPlan.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayPlan.kt` | ported |  |
+| `planning/DayPlanner.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayPlanner.kt` | ported |  |
+| `planning/DayService$observeDay$lambda$0$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `DayService` (confirmed in WP2: `DayService` is ported) |
+| `planning/DayService$observeToday$$inlined$flatMapLatest$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `DayService` (confirmed in WP2: `DayService` is ported) |
+| `planning/DayService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayService.kt` | ported |  |
+| `planning/DayServiceKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayService.kt` | ported | top-level `DayClock.plan` lives in `DayService.kt` |
+| `planning/DayState.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/DayState.kt` | ported |  |
+| `planning/Entries.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Entries.kt` | ported |  |
+| `planning/HistoryDay.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/HistoryDay.kt` | ported |  |
+| `planning/ItemDetail.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/ItemDetail.kt` | ported |  |
+| `planning/Lines.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Lines.kt` | ported |  |
+| `planning/MoveResult.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/MoveResult.kt` | ported |  |
+| `planning/Placement.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Placement.kt` | ported |  |
+| `planning/PlanEntry.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanEntry.kt` | ported |  |
+| `planning/PlanViews.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanViews.kt` | ported |  |
+| `planning/Planning.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Planning.kt` | ported |  |
+| `planning/PlanningData.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanningData.kt` | ported |  |
+| `planning/PlanningKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Planning.kt` | ported | top-level `Tx.writeOccurrence`, `createPlaced`, `applyUndo`, `stopTimersOn`, `remove`, `weekOf`, `windowOf` live in `Planning.kt` |
+| `planning/PlanningStore$observe$$inlined$combine$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `PlanningStore` (confirmed in WP2: `PlanningStore` is ported) |
+| `planning/PlanningStore$observe$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `PlanningStore` (confirmed in WP2: `PlanningStore` is ported) |
+| `planning/PlanningStore$observe$2$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `PlanningStore` (confirmed in WP2: `PlanningStore` is ported) |
+| `planning/PlanningStore.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/PlanningStore.kt` | ported |  |
+| `planning/Progress.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Progress.kt` | ported |  |
+| `planning/ProjectTree.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/ProjectTree.kt` | ported |  |
+| `planning/Quota.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Quota.kt` | ported |  |
+| `planning/Recurrences.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Recurrences.kt` | ported |  |
+| `planning/RecurrencesKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Recurrences.kt` | ported | top-level `isoWeekStart`, `isoWeekEnd`, `datesTo` live in `Recurrences.kt` |
+| `planning/Removal.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Removal.kt` | ported |  |
+| `planning/Slot.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Slot.kt` | ported |  |
+| `planning/SortKeys.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/SortKeys.kt` | ported |  |
+| `planning/Stats.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Stats.kt` | ported |  |
+| `planning/StatsService$observeCalendar$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `StatsService` (confirmed in WP2: `StatsService` is ported) |
+| `planning/StatsService$observeStreaks$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `StatsService` (confirmed in WP2: `StatsService` is ported) |
+| `planning/StatsService$observeSummary$$inlined$map$1.java` | — | compiler-generated | lambda / suspend-lambda / inlined-flow class inside `StatsService` (confirmed in WP2: `StatsService` is ported) |
+| `planning/StatsService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/StatsService.kt` | ported |  |
+| `planning/StatsSummary.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/StatsSummary.kt` | ported |  |
+| `planning/Streak.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Streak.kt` | ported |  |
+| `planning/StreakUnit.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/StreakUnit.kt` | ported |  |
+| `planning/TimeFrame.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeFrame.kt` | ported |  |
+| `planning/TimeLogService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeLogService.kt` | ported |  |
+| `planning/TimeMath.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeMath.kt` | ported |  |
+| `planning/TimeStats.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimeStats.kt` | ported |  |
+| `planning/Timeline.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Timeline.kt` | ported |  |
+| `planning/TimelineKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/Timeline.kt` | ported | top-level `untouched` lives in `Timeline.kt` |
+| `planning/TimelineService.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimelineService.kt` | ported |  |
+| `planning/TimerState.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/TimerState.kt` | ported |  |
+| `planning/UndoMove.java` | `shared/src/commonMain/kotlin/com/kyle/planner/planning/UndoMove.kt` | ported |  |
 | `sync/Change.java` | `shared/src/commonMain/kotlin/com/kyle/planner/sync/Change.kt` | ported |  |
 | `sync/EntityKey.java` | `shared/src/commonMain/kotlin/com/kyle/planner/sync/EntityKey.kt` | ported |  |
 | `sync/FieldKey.java` | `shared/src/commonMain/kotlin/com/kyle/planner/sync/FieldKey.kt` | ported |  |
@@ -290,19 +289,19 @@ How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/plan
 | `ui/TodayScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
 | `ui/UiActions.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
 | `ui/UiTags.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/model/AppEnv.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/AppEnv.kt` (planned) | pending WP2 |  |
-| `ui/model/Commands.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Commands.kt` (planned) | pending WP2 |  |
-| `ui/model/Dates.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Dates.kt` (planned) | pending WP2 |  |
-| `ui/model/Format.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Format.kt` (planned) | pending WP2 |  |
-| `ui/model/FormatKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/FormatKt.kt` (planned) | pending WP2 |  |
-| `ui/model/Input.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Input.kt` (planned) | pending WP2 |  |
-| `ui/model/Messages.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Messages.kt` (planned) | pending WP2 |  |
-| `ui/model/PlanRow.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/PlanRow.kt` (planned) | pending WP2 |  |
-| `ui/model/PlanRowKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/PlanRowKt.kt` (planned) | pending WP2 |  |
-| `ui/model/QuickAddDraft.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/QuickAddDraft.kt` (planned) | pending WP2 |  |
-| `ui/model/QuickAddDraftKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/QuickAddDraftKt.kt` (planned) | pending WP2 |  |
-| `ui/model/Reorder.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Reorder.kt` (planned) | pending WP2 |  |
-| `ui/model/RepeatDraft.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/RepeatDraft.kt` (planned) | pending WP2 |  |
-| `ui/model/RepeatKind.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/RepeatKind.kt` (planned) | pending WP2 |  |
+| `ui/model/AppEnv.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/AppEnv.kt` | ported |  |
+| `ui/model/Commands.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Commands.kt` | ported |  |
+| `ui/model/Dates.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Dates.kt` | ported |  |
+| `ui/model/Format.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Format.kt` | ported |  |
+| `ui/model/FormatKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Format.kt` | ported | top-level `plusMinutes`, `nextDay`, `two` live in `Format.kt` |
+| `ui/model/Input.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Input.kt` | ported |  |
+| `ui/model/Messages.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Messages.kt` | ported |  |
+| `ui/model/PlanRow.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/PlanRow.kt` | ported |  |
+| `ui/model/PlanRowKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/PlanRow.kt` | ported | top-level `planRows` lives in `PlanRow.kt` |
+| `ui/model/QuickAddDraft.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/QuickAddDraft.kt` | ported |  |
+| `ui/model/QuickAddDraftKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/QuickAddDraft.kt` | ported | top-level `nestUnderParents`, `doneCount` live in `QuickAddDraft.kt` |
+| `ui/model/Reorder.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Reorder.kt` | ported |  |
+| `ui/model/RepeatDraft.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/RepeatDraft.kt` | ported |  |
+| `ui/model/RepeatKind.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/RepeatKind.kt` | ported |  |
 
-Totals after WP1: ported 69, compiler-generated 116, pending WP2 66, pending WP3 33 — 284 files.
+Totals after WP2: ported 135, compiler-generated 116, pending WP3 33 — 284 files.
