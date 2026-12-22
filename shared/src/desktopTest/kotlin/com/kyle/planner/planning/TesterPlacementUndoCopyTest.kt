@@ -58,7 +58,7 @@ private class FailingDriver(
         val word = sql.trimStart().takeWhile { it.isLetter() }.uppercase()
         if (word in setOf("INSERT", "UPDATE", "DELETE", "REPLACE")) {
             writes++
-            if (writes == failAt) throw IllegalStateException("injected failure at write $failAt")
+            check(writes != failAt) { "injected failure at write $failAt" }
         }
         return real.execute(identifier, sql, parameters, binders)
     }
@@ -461,7 +461,12 @@ class TesterPlacementUndoCopyTest {
                             7 -> p.copy.copyWeek(date, other)
                             8 ->
                                 if (t.line(id, date) != null) {
-                                    p.timeline.setTimeFrame(id, date, t(random.nextInt(8, 14), random.nextInt(4) * 15), random.nextInt(1, 90))
+                                    p.timeline.setTimeFrame(
+                                        id,
+                                        date,
+                                        t(random.nextInt(8, 14), random.nextInt(4) * 15),
+                                        random.nextInt(1, 90),
+                                    )
                                 }
                             9 -> t.line(id, date)?.let { p.timeline.moveTo(id, date, random.nextInt(0, 4)) }
                             10 -> p.days.startTimer(id, date)
@@ -555,7 +560,12 @@ class TesterPlacementUndoCopyTest {
             }
             assertTrue(failures > 10, "the move writes several rows: $failures")
             driver.failAt = 0
-            assertNull(planner.db.timeEntryQueries.selectLive().executeAsList().singleOrNull { it.ended_at == null })
+            assertNull(
+                planner.db.timeEntryQueries
+                    .selectLive()
+                    .executeAsList()
+                    .singleOrNull { it.ended_at == null },
+            )
             driver.close()
         }
 
@@ -574,7 +584,8 @@ class TesterPlacementUndoCopyTest {
     fun aTickWritesStatusAndCompletedAtInOneTransaction() =
         runTest {
             val driver = FailingDriver(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { PlannerDatabase.Schema.create(it) })
-            val planner = Planner(driver, TestClock(1_798_106_400_000), { TimeZone.UTC }, deviceIds = { "d" }, context = EmptyCoroutineContext)
+            val planner =
+                Planner(driver, TestClock(1_798_106_400_000), { TimeZone.UTC }, deviceIds = { "d" }, context = EmptyCoroutineContext)
             val p = Planning(planner)
             planner.items.create(Item("x", ItemKind.TASK, "x"))
             p.backlog.addToDay("x", TODAY)
@@ -612,7 +623,11 @@ class TesterPlacementUndoCopyTest {
             val source = t.shown(TODAY)
 
             for ((path, target, copy) in listOf<Triple<String, LocalDate, suspend () -> Unit>>(
-                Triple("item", day(1), suspend { listOf("timed", "late", "next", "open").forEach { p.copy.copyOccurrence(it, TODAY, day(1)) } }),
+                Triple(
+                    "item",
+                    day(1),
+                    suspend { listOf("timed", "late", "next", "open").forEach { p.copy.copyOccurrence(it, TODAY, day(1)) } },
+                ),
                 Triple("day", day(2), suspend { p.copy.copyDay(TODAY, day(2)) }),
                 Triple("week", day(7), suspend { p.copy.copyWeek(TODAY, day(7)) }),
             )) {

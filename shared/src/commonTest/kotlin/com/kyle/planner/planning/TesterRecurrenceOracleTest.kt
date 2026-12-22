@@ -49,7 +49,13 @@ private fun referenceOccurs(
 private fun randomRule(random: Random): Recurrence =
     when (random.nextInt(4)) {
         0 -> Recurrence.Daily
-        1 -> Recurrence.Weekdays(DayOfWeek.entries.shuffled(random).take(random.nextInt(1, 8)).toSet())
+        1 ->
+            Recurrence.Weekdays(
+                DayOfWeek.entries
+                    .shuffled(random)
+                    .take(random.nextInt(1, 8))
+                    .toSet(),
+            )
         2 -> Recurrence.EveryNDays(random.nextInt(1, 12), day(random.nextInt(-40, 90)))
         else -> Recurrence.TimesPerWeek(random.nextInt(1, 8))
     }

@@ -71,7 +71,8 @@ class TesterScriptAUiTest {
             for (offset in 1..7) {
                 nextDay()
                 awaitText(
-                    "December ".takeIf { uiDay(offset).year == 2026 }.orEmpty() + if (uiDay(offset).year == 2026) "${uiDay(offset).day}, 2026" else "",
+                    "December ".takeIf { uiDay(offset).year == 2026 }.orEmpty() +
+                        if (uiDay(offset).year == 2026) "${uiDay(offset).day}, 2026" else "",
                 )
                 await(hasTestTag(RowTags.row(id("Stretch"))))
                 if (exists(hasTestTag(RowTags.row(gym)))) shownOn += uiDay(offset)
@@ -83,18 +84,56 @@ class TesterScriptAUiTest {
             quickAdd("Test C")
             for (title in listOf("Test A", "Stretch", "Test B, with comma", "Test C")) {
                 awaitText(title)
-                assertEquals(1, data { planning.days.day(THU).lines.count { it.item.title == title } }, title)
+                assertEquals(
+                    1,
+                    data {
+                        planning.days
+                            .day(THU)
+                            .lines
+                            .count { it.item.title == title }
+                    },
+                    title,
+                )
             }
             // A8
             val tick = RowTags.check(id("Test A"))
             tap(tick)
-            ui.waitUntil("ticked", 10_000) { data { planning.days.day(THU).lines.first { it.item.title == "Test A" }.status.name } == "DONE" }
+            ui.waitUntil(
+                "ticked",
+                10_000,
+            ) {
+                data {
+                    planning.days
+                        .day(THU)
+                        .lines
+                        .first { it.item.title == "Test A" }
+                        .status.name
+                } == "DONE"
+            }
             ui.onNodeWithTag(tick).assertIsOn()
             tap(tick)
-            ui.waitUntil("unticked", 10_000) { data { planning.days.day(THU).lines.first { it.item.title == "Test A" }.status.name } == "OPEN" }
+            ui.waitUntil("unticked", 10_000) {
+                data {
+                    planning.days
+                        .day(THU)
+                        .lines
+                        .first { it.item.title == "Test A" }
+                        .status.name
+                } ==
+                    "OPEN"
+            }
             ui.onNodeWithTag(tick).assertIsOff()
             tap(tick)
-            ui.waitUntil("ticked again", 10_000) { data { planning.days.day(THU).lines.first { it.item.title == "Test A" }.status.name } == "DONE" }
+            ui.waitUntil("ticked again", 10_000) {
+                data {
+                    planning.days
+                        .day(THU)
+                        .lines
+                        .first { it.item.title == "Test A" }
+                        .status.name
+                } ==
+                    "DONE"
+            }
             ui.onNodeWithTag(tick).assertIsOn()
         }
 
@@ -204,7 +243,14 @@ class TesterScriptAUiTest {
             nextDay()
             awaitText("Friday, December 25, 2026")
             await(hasText("Test A"))
-            val copy = data { planning.days.day(uiDay(1)).lines.single { it.item.title == "Test A" }.item.id }
+            val copy =
+                data {
+                    planning.days
+                        .day(uiDay(1))
+                        .lines
+                        .single { it.item.title == "Test A" }
+                        .item.id
+                }
             assertNotEquals(a.id, copy)
             ui.onNodeWithTag(RowTags.check(copy)).assertIsOff()
             assertFalse(exists(inRow(copy, "min")), "no logged time on the copy")
@@ -227,7 +273,16 @@ class TesterScriptAUiTest {
             await(hasTestTag(RowTags.row(a.id)))
             ui.onNodeWithTag(RowTags.check(a.id)).assertIsOff()
             assertFalse(exists(inRow(a.id, "min")))
-            assertEquals(listOf("Stretch", "Test A"), data { planning.days.day(uiDay(2)).lines.map { it.item.title }.sorted() })
+            assertEquals(
+                listOf("Stretch", "Test A"),
+                data {
+                    planning.days
+                        .day(uiDay(2))
+                        .lines
+                        .map { it.item.title }
+                        .sorted()
+                },
+            )
             // A19
             tapText("Today")
             tap(UiTags.DAY_MENU)
@@ -291,7 +346,11 @@ class TesterScriptAUiTest {
             await(hasTestTag(UiTags.stat("Today")) and hasText("2 of 4 done"))
             awaitText("5 min")
             await(hasTestTag(UiTags.stat("streak_${stretch.id}")))
-            await(hasText("1 day") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(UiTags.stat("streak_${stretch.id}"))))
+            await(
+                hasText("1 day") and
+                    androidx.compose.ui.test
+                        .hasAnyAncestor(hasTestTag(UiTags.stat("streak_${stretch.id}"))),
+            )
             // A23: today is outlined (and says so), tomorrow's skip is not judged; weeks start on Monday
             await(hasContentDescription("Thu, Dec 24 (today)", substring = true))
             await(hasContentDescription("Fri, Dec 25: —", substring = false))

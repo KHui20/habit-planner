@@ -18,7 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import com.kyle.planner.data.DatabaseOpenException
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind

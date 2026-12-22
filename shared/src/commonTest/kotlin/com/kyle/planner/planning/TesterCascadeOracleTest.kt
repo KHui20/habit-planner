@@ -184,7 +184,11 @@ class TesterCascadeOracleTest {
         random: Random,
         context: String,
     ) {
-        val ids = board.lines.values.filter { it.status != OccurrenceStatus.MOVED }.map { it.itemId }.sorted()
+        val ids =
+            board.lines.values
+                .filter { it.status != OccurrenceStatus.MOVED }
+                .map { it.itemId }
+                .sorted()
         val id = ids.random(random)
         val line = board.lines.getValue(id)
         val timed = board.timed()
@@ -242,7 +246,11 @@ class TesterCascadeOracleTest {
             val board = randomBoard(random, cascade = false)
             repeat(OPS) { step ->
                 val context = "seed $n step $step"
-                val ids = board.lines.values.filter { it.status != OccurrenceStatus.MOVED }.map { it.itemId }.sorted()
+                val ids =
+                    board.lines.values
+                        .filter { it.status != OccurrenceStatus.MOVED }
+                        .map { it.itemId }
+                        .sorted()
                 val id = ids.random(random)
                 val line = board.lines.getValue(id)
                 val before = board.lines.toMap()
@@ -288,11 +296,12 @@ class TesterCascadeOracleTest {
             var lines = board.timed()
             for (copy in incoming) {
                 val wanted = board.start(copy)!!
-                val placed = oraclePlace(lines, copy.itemId, wanted, maxOf(1, copy.plannedMinutes!!))
+                val minutes = maxOf(1, checkNotNull(copy.plannedMinutes))
+                val placed = oraclePlace(lines, copy.itemId, wanted, minutes)
                 expected.putAll(placed)
                 lines =
                     placed.map { (id, start) ->
-                        Triple(id, start, lines.firstOrNull { it.first == id }?.third ?: maxOf(1, copy.plannedMinutes!!))
+                        Triple(id, start, lines.firstOrNull { it.first == id }?.third ?: minutes)
                     }
             }
             val placement = Timeline.place(data, date, requested)

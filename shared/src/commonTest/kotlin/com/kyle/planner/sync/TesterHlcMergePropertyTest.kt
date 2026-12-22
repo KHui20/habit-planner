@@ -1,5 +1,6 @@
 package com.kyle.planner.sync
 
+import io.kotest.common.ExperimentalKotest
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.arbitrary
@@ -53,15 +54,17 @@ private val arbHlc: Arb<Hlc> =
 /** Per-field winner computed the slow way, from the documented total order (clock, then id, then value text). */
 private fun referenceStore(changes: List<Change>): Store =
     changes.groupBy { it.key }.mapValues { (_, list) ->
-        list.sortedWith(
-            compareBy<Change> { it.hlc.wallMs }
-                .thenBy { it.hlc.counter }
-                .thenBy { it.hlc.deviceId }
-                .thenBy { it.id }
-                .thenBy { it.value.toString() },
-        ).last()
+        list
+            .sortedWith(
+                compareBy<Change> { it.hlc.wallMs }
+                    .thenBy { it.hlc.counter }
+                    .thenBy { it.hlc.deviceId }
+                    .thenBy { it.id }
+                    .thenBy { it.value.toString() },
+            ).last()
     }
 
+@OptIn(ExperimentalKotest::class)
 private fun config(seed: Long = SEED) = PropTestConfig(seed = seed, iterations = ITERATIONS)
 
 /**
@@ -159,7 +162,11 @@ class TesterHlcMergePropertyTest {
                     val sent = clock.tick()
                     assertTrue(sent > seen.getValue(device), "seed $seed")
                     seen[device] = sent
-                    mail.filterKeys { it != device }.values.random(random).add(sent)
+                    mail
+                        .filterKeys { it != device }
+                        .values
+                        .random(random)
+                        .add(sent)
                 }
             }
         }

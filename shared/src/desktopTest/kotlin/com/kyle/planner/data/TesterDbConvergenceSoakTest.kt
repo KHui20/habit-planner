@@ -43,7 +43,19 @@ private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
 
 private val TABLES =
-    listOf("meta", "peer_cursor", "change_log", "day_setting", "field_clock", "item", "occurrence", "project", "schedule", "settings", "time_entry")
+    listOf(
+        "meta",
+        "peer_cursor",
+        "change_log",
+        "day_setting",
+        "field_clock",
+        "item",
+        "occurrence",
+        "project",
+        "schedule",
+        "settings",
+        "time_entry",
+    )
 
 /** A running timer, as the app reads it: a half-synced entry with no occurrence or start yet is not one. */
 private const val RUNNING =
@@ -52,7 +64,12 @@ private const val RUNNING =
 private fun SqlDriver.table(sql: String): List<List<String?>> =
     executeQuery(null, sql, { cursor ->
         val rows = mutableListOf<List<String?>>()
-        val columns = sql.substringAfter("SELECT ").substringBefore(" FROM").split(",").size
+        val columns =
+            sql
+                .substringAfter("SELECT ")
+                .substringBefore(" FROM")
+                .split(",")
+                .size
         while (cursor.next().value) rows += List(columns) { cursor.getString(it) }
         QueryResult.Value(rows)
     }, 0).value
@@ -465,7 +482,13 @@ class TesterDbConvergenceSoakTest {
             b.planner.writer.applyRemote(a.planner.changes.all())
             assertEquals(1, a.rows("occurrence").size)
             assertEquals(a.rows("occurrence"), b.rows("occurrence"))
-            assertEquals("b", a.planner.occurrences.get("h", date)!!.sortKey, "equal clocks: the higher device id wins")
+            assertEquals(
+                "b",
+                a.planner.occurrences
+                    .get("h", date)!!
+                    .sortKey,
+                "equal clocks: the higher device id wins",
+            )
             val tombstone = Change("z", "z", Hlc(a.clock.nowMs + 1, 0, "z"), FieldKey("item", "h", DELETED_FIELD), JsonPrimitive(true))
             a.planner.writer.applyRemote(listOf(tombstone))
             a.planner.writer.applyRemote(b.planner.changes.all())

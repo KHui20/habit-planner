@@ -33,6 +33,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.sql.DriverManager
+import java.sql.Statement
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -115,8 +116,7 @@ class TesterGoldenDatabaseTest {
             }
         }
 
-    private fun files(file: Path) =
-        Files.list(file.parent).use { names -> names.map { it.fileName.toString() }.sorted().toList() }
+    private fun files(file: Path) = Files.list(file.parent).use { names -> names.map { it.fileName.toString() }.sorted().toList() }
 
     @Test
     fun everyGoldenDatabaseOpensThroughTheRealFactoryWithEveryOldRowUnchangedAndABackupWhenMigrated() {
@@ -184,9 +184,17 @@ class TesterGoldenDatabaseTest {
                 assertEquals("Europe/Berlin", settings.timeZoneId)
                 assertEquals(TODAY, planner.today())
 
-                val projects = planner.db.projectQueries.selectLive().executeAsList().map { it.name }
+                val projects =
+                    planner.db.projectQueries
+                        .selectLive()
+                        .executeAsList()
+                        .map { it.name }
                 assertEquals(listOf("Home", "Work"), projects)
-                val items = planner.items.observeAll().first().associateBy { it.id }
+                val items =
+                    planner.items
+                        .observeAll()
+                        .first()
+                        .associateBy { it.id }
                 assertEquals("move" to "boxes", items.getValue("boxes").parentId to items.getValue("tape").parentId)
                 assertNull(items["binned"], "tombstoned items stay gone")
 
@@ -195,7 +203,12 @@ class TesterGoldenDatabaseTest {
                 assertEquals(LocalTime(2, 0), byId.getValue("next").start)
                 assertEquals(1, byId.getValue("next").startDayOffset, "+1 day line")
                 assertEquals(OccurrenceStatus.OPEN, byId.getValue("snooze").status)
-                assertNotNull(today.lines.single { it.item.id == "read" }.timer.runningEntryId, "the running timer")
+                assertNotNull(
+                    today.lines
+                        .single { it.item.id == "read" }
+                        .timer.runningEntryId,
+                    "the running timer",
+                )
                 assertEquals(listOf("missed"), today.missed.map { it.item.id })
 
                 val moved = assertNotNull(planner.occurrences.get("snooze", day(-1)))
@@ -210,7 +223,13 @@ class TesterGoldenDatabaseTest {
                 val week = planning.stats.week(TODAY)
                 assertEquals(25L, week.minutesByItem.getValue("stretch"), "a finished timer and a manual log")
 
-                assertEquals(1, planner.db.changeLogQueries.selectQuarantined().executeAsList().size)
+                assertEquals(
+                    1,
+                    planner.db.changeLogQueries
+                        .selectQuarantined()
+                        .executeAsList()
+                        .size,
+                )
                 // the database is still writable after all that
                 planning.days.setStatus("stretch", TODAY, OccurrenceStatus.DONE)
                 assertEquals(Streak(7, StreakUnit.DAYS), planning.stats.streaks().getValue("stretch"))
@@ -270,7 +289,13 @@ class TesterGoldenDatabaseTest {
         item("tape", "Buy tape", parent = "boxes")
         item("report", "Quarterly report", project = "work")
         planner.items.update("report") {
-            it.copy(priority = 3, dueDate = day(5), notes = "Draft \"v2\"\nÄ ü 漢字 🎯", defaultStartTime = LocalTime(13, 0), defaultMinutes = 45)
+            it.copy(
+                priority = 3,
+                dueDate = day(5),
+                notes = "Draft \"v2\"\nÄ ü 漢字 🎯",
+                defaultStartTime = LocalTime(13, 0),
+                defaultMinutes = 45,
+            )
         }
         listOf("late", "next", "lunch", "snooze", "missed", "binned", "loose").forEach { item(it, "Task $it") }
 
@@ -345,27 +370,30 @@ class TesterGoldenDatabaseTest {
             close()
         }
         DriverManager.getConnection("jdbc:sqlite:$v1").use { connection ->
-            connection.createStatement().use { statement ->
-                statement.execute("ATTACH DATABASE '$v2' AS new")
-                val tables = mutableListOf<String>()
-                statement.executeQuery("SELECT name FROM main.sqlite_master WHERE type = 'table' ORDER BY name").use {
-                    while (it.next()) tables += it.getString(1)
-                }
-                for (table in tables) {
-                    val columns = mutableListOf<String>()
-                    statement.executeQuery("SELECT name FROM pragma_table_info('$table', 'main')").use {
-                        while (it.next()) columns += it.getString(1)
-                    }
-                    // v1 had no "pushed" field, so no change rows or clocks for it either
-                    val skip = if (table == "change_log" || table == "field_clock") " WHERE field <> 'pushed'" else ""
-                    val list = columns.joinToString()
-                    statement.execute("INSERT INTO main.$table($list) SELECT $list FROM new.$table$skip ORDER BY rowid")
-                }
-                statement.execute("DETACH DATABASE new")
-                statement.execute("VACUUM")
-            }
+            connection.createStatement().use { copyRows(it, v2) }
         }
     }
+
+    private fun copyRows(
+        statement: Statement,
+        v2: Path,
+    ) {
+        statement.execute("ATTACH DATABASE '$v2' AS new")
+        val tables = statement.strings("SELECT name FROM main.sqlite_master WHERE type = 'table' ORDER BY name")
+        for (table in tables) {
+            val list = statement.strings("SELECT name FROM pragma_table_info('$table', 'main')").joinToString()
+            // v1 had no "pushed" field, so no change rows or clocks for it either
+            val skip = if (table == "change_log" || table == "field_clock") " WHERE field <> 'pushed'" else ""
+            statement.execute("INSERT INTO main.$table($list) SELECT $list FROM new.$table$skip ORDER BY rowid")
+        }
+        statement.execute("DETACH DATABASE new")
+        statement.execute("VACUUM")
+    }
+
+    private fun Statement.strings(sql: String): List<String> =
+        executeQuery(sql).use { rows ->
+            buildList { while (rows.next()) add(rows.getString(1)) }
+        }
 
     @Test
     fun theGeneratorIsDeterministicAndStillMatchesTheCheckedInFixture() {
