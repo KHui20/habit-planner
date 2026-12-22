@@ -43,12 +43,15 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.kotest.property)
         }
+        // java.nio file access shared by the Android and desktop targets (expect/actual `fileBackedDatabase`).
+        androidMain { kotlin.srcDir("src/jvmShared/kotlin") }
         androidMain.dependencies {
             implementation(libs.sqldelight.android.driver)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.androidx.activity.compose)
         }
         val desktopMain by getting {
+            kotlin.srcDir("src/jvmShared/kotlin")
             dependencies {
                 implementation(libs.sqldelight.sqlite.driver)
             }

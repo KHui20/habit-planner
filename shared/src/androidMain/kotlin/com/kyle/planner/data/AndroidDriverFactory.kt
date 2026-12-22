@@ -11,7 +11,8 @@ import java.io.File
 
 /**
  * SQLite database in the app's private storage. The driver creates or migrates the schema when it first opens the file;
- * [MigrationGuard] copies the file to `<name>.bak-v<old>` before that and restores it if the migration throws (D24).
+ * [MigrationGuard] copies the file to `<name>.bak-v<old>` before that and restores it if the migration throws or the process
+ * died during it (D24). The framework runs the migration and the version update in one transaction.
  */
 class AndroidDriverFactory internal constructor(
     private val file: DatabaseFile,
@@ -24,19 +25,7 @@ class AndroidDriverFactory internal constructor(
         { openAndMigrate(context, name) },
     )
 
-    @Suppress("TooGenericExceptionCaught") // any failure of the pre-read becomes the error screen, never a crash
-    override fun create(): SqlDriver {
-        val found =
-            try {
-                readVersion()
-            } catch (failure: Exception) {
-                throw DatabaseOpenException(
-                    "The database could not be read (${failure.message}). Nothing was deleted or changed by this check.",
-                    failure,
-                )
-            }
-        return MigrationGuard(file).open(found, PlannerDatabase.Schema.version, open)
-    }
+    override fun create(): SqlDriver = MigrationGuard(file).create(PlannerDatabase.Schema.version, readVersion) { open() }
 
     companion object {
         const val DB_FILE_NAME = "planner.db"
