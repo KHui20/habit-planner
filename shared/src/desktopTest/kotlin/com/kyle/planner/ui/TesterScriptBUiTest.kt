@@ -4,25 +4,36 @@
 package com.kyle.planner.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.kyle.planner.data.DatabaseOpenException
+import com.kyle.planner.domain.Item
+import com.kyle.planner.domain.ItemKind
+import com.kyle.planner.domain.Project
 import com.kyle.planner.sync.Change
 import com.kyle.planner.sync.FieldKey
 import com.kyle.planner.sync.Hlc
 import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.QuickAddDraft
+import com.kyle.planner.ui.model.RepeatDraft
+import com.kyle.planner.ui.model.RepeatKind
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,6 +65,34 @@ private fun Phone.editDuration(
     type(UiTags.MINUTES_FIELD, "$minutes")
     tap(UiTags.SAVE)
     awaitGone(hasTestTag(UiTags.MINUTES_FIELD))
+}
+
+private fun Phone.targetHabit(
+    title: String,
+    logged: Int,
+): String =
+    data {
+        val draft = QuickAddDraft(title = title, kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY), target = "5")
+        Commands.quickAdd(this, draft, THU).id.also { planning.timeLog.logTime(it, THU, logged) }
+    }
+
+/** The most common colour behind a row's badge text: the badge background. */
+private fun Phone.badgeColour(
+    itemId: String,
+    text: String,
+): Color {
+    val pixels =
+        ui
+            .onAllNodes(inRow(itemId, text), useUnmergedTree = true)
+            .onFirst()
+            .captureToImage()
+            .toPixelMap()
+    return (0 until pixels.width)
+        .flatMap { x -> (0 until pixels.height).map { y -> pixels[x, y] } }
+        .groupingBy { it }
+        .eachCount()
+        .maxBy { it.value }
+        .key
 }
 
 /** Tester (T-020): Part B of the CP1 checkpoint and the other screen-level rules, on the real screens. */
@@ -227,6 +266,37 @@ class TesterScriptBUiTest {
             // the page leaves by itself and nothing is left
             awaitTag(UiTags.FIRST_HINT)
             assertNull(data { planner.items.get(child.id) })
+        }
+
+    @Test
+    fun section3_reachingTheTargetHighlightsTheBadgeAndDoesNotTick() =
+        onPhone {
+            val short = targetHabit("Short", logged = 4)
+            val met = targetHabit("Met", logged = 5)
+            await(inRow(short, "4/5 min"))
+            await(inRow(met, "5/5 min"))
+            assertNotEquals(badgeColour(short, "4/5 min"), badgeColour(met, "5/5 min"))
+            ui.onNodeWithTag(RowTags.check(met)).assertIsOff()
+        }
+
+    @Ignore(
+        "T-020 finding F-1: behaviour-rules §7 / B6 say each breadcrumb part opens its page; " +
+            "the project part is plain text (the same as in the 0.1.0 APK). Needs Kyle's ruling.",
+    )
+    @Test
+    fun section7_theProjectPartOfTheBreadcrumbOpensItsPage() =
+        onPhone {
+            val item =
+                data {
+                    planner.projects.create(Project("research", "Research", sortKey = "m"))
+                    planner.items.create(Item("paper", ItemKind.TASK, "Paper", projectId = "research", sortKey = "m"))
+                    planning.backlog.addToDay("paper", THU)
+                    "paper"
+                }
+            await(hasTestTag(RowTags.row(item)))
+            tap(RowTags.row(item))
+            await(hasTestTag(UiTags.BACK))
+            ui.onNode(hasText("Research")).assertHasClickAction()
         }
 
     @Test
