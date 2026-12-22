@@ -72,7 +72,7 @@ internal class Phone(
     /** The app under test uses this one connection, so that its screens hear about its own writes. */
     private var shared: AppEnv? = null
 
-    fun appEnv(): AppEnv = shared ?: env.also { shared = it }
+    fun appEnv(): AppEnv = synchronized(this) { shared ?: env.also { shared = it } }
 
     init {
         ui.setContent {
