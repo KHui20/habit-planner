@@ -40,6 +40,31 @@ Libraries approved beyond the Android set (D33): SQLDelight `sqlite-driver` 2.4.
 org.xerial `sqlite-jdbc` 3.53.4.0 (desktop database), `kotlinx-coroutines-swing` 1.11.0 (desktop UI
 thread) and the Compose Desktop Windows x64 runtime. None of them is in the APK.
 
+### Release builds are minified (D36)
+
+From 0.1.1 the release APK is shrunk and obfuscated with R8 (`androidApp/build.gradle.kts`, rules in
+`androidApp/proguard-rules.pro`); the debug APK is not. Both are signed with the same key and install over
+each other, so the debug APK is the fallback if the release build misbehaves on a phone.
+
+- Every `assembleRelease` copies the R8 mapping to `release-mappings/<versionName>-mapping.txt` (task
+  `copyReleaseMapping`). Commit it together with the code that produced it; the 0.1.1 file is
+  `release-mappings/0.1.1-mapping.txt` (about 40 MB; it compresses to under 3 MB in git).
+- `python3 -I tools/check_release_dex.py <release.apk> <mapping.txt>` checks without a device that the manifest
+  classes, the SQLDelight schema, the services loaded by name and the Compose entry points are in the dex.
+
+#### Decoding a release crash
+
+A stack trace from the release app shows names like `at a6.<init>(SourceFile:20)`. Paste it into a file and run
+R8's retrace with the mapping of **the same version** (`logcat` or the crash dialog gives the trace; the version is
+on the Settings screen):
+
+```
+/opt/android-sdk/cmdline-tools/latest/bin/retrace release-mappings/0.1.1-mapping.txt crash.txt
+```
+(On Windows: `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\retrace.bat`.) The output has the real class,
+method, file and line, e.g. `at com.kyle.planner.data.AndroidDriverFactory.<init>(AndroidDriverFactory.kt:21)`.
+Line numbers are kept in the APK for this purpose (`-keepattributes SourceFile,LineNumberTable`).
+
 ## Installing updates on the phone
 
 - Every build is signed with `keystore/planner.jks`. Because the key never changes, a new APK
@@ -72,7 +97,8 @@ docs/spec/                behaviour rules, schema v2 and SQL from the APK, CP1 t
 docs/import/              Asana export converted to the import format (open tasks only)
 docs/history/             reports from the original build (T-001 to T-010)
 recovery/                 how to rebuild the source from the 0.1.0 APK
-tools/                    asana_csv_to_planner.py, dex_strings.py
+tools/                    asana_csv_to_planner.py, dex_strings.py, check_release_dex.py
+release-mappings/         R8 mapping of each release APK (decode crashes)
 handoffs/                 per-task developer and tester reports
 templates/                handoff, test report, research brief and ADR templates
 scripts/gate.sh           quality gate
