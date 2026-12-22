@@ -61,6 +61,8 @@ kotlin {
                 implementation(libs.sqldelight.sqlite.driver)
                 // Skiko runtime (already used by :desktopApp) so tests can render screens with ImageComposeScene.
                 implementation(compose.desktop.currentOs)
+                // Compose UI test (D35): test classpath only.
+                implementation(libs.compose.ui.test.junit4)
             }
         }
     }
