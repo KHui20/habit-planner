@@ -10,7 +10,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | ID | Milestone | Title | State | Owner | Depends on | Tags | Loops | Links |
 |---|---|---|---|---|---|---|---|---|
 | T-019 | R | Recover source from the 0.1.0 APK into this repo; same schema v2; new permanent signing key | done | orch | — | | 0 | recovery/README.md, handoffs/T-019-dev.md, handoffs/T-019-test.md |
-| T-028 | R | 0.1.1 hardening: R8 minify (D36), restore tester findings F-1/F-3/F-4, Android pre-migration DB backup + restore on failure | ready | developer | T-019 | | 0 | handoffs/T-019-test.md |
+| T-028 | R | 0.1.1 hardening: R8 minify (D36), restore tester findings F-1/F-3/F-4, Android pre-migration DB backup + restore on failure | in-dev | developer | T-019 | | 0 | handoffs/T-019-test.md |
 | T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | backlog | tester | T-028 | | 0 | docs/spec/behaviour-rules.md |
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | backlog | kyle | T-020 | needs-kyle | 0 | |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | backlog | developer | T-021 | | 0 | |
