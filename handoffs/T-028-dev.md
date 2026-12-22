@@ -1,4 +1,4 @@
-# T-028 — Dev handoff (round 1)
+# T-028 — Dev handoff (round 1; round 2 is at the end and supersedes the D24 rows above)
 
 Branch: `t-019-recover-source` · Gate: green (`bash scripts/gate.sh` → GATE GREEN; 197 desktop tests, 1 skipped = the
 Tester's `@Ignore`d F-1 test; 109 Android host tests, 0 failures)
@@ -22,7 +22,7 @@ Static verification (output of the script, summarised):
 - **SQLDelight**: `PlannerDatabase`, `PlannerDatabase$Companion`, `PlannerDatabaseImpl`, `PlannerDatabaseImpl$Schema` (create + the 1->2 migration), `PlannerDatabaseImplKt` present under their own names (kept by rule; without the rule R8 inlined and removed the `Schema` class, which behaves the same but I did not want the D24 migration code transformed); all 10 generated `*Queries` classes, `AndroidSqliteDriver` and `AndroidDriverFactory` present (renamed).
 - **Serialization**: `Json$Default`, `JsonElement/Object/Array/Primitive/Literal/Null` and `JsonElementSerializer` present (renamed); `RecurrenceJson`/`PushedJson` present or merged into present classes.
 - **Compose**: `AppKt` (merged; its members are in dex classes `a10`, `c00`, `i5`), `ComponentActivityKt`, `ComposeView`, `AndroidComposeView`, `Recomposer`, `GapComposer` present; all 15 `com.kyle.planner.ui.*Kt` file classes are either present or merged into present classes (R8 merges static-only file classes; calls are rewritten).
-- **SQL strings**: of 58 SQL statements in the unminified build, 47 are in the release dex; the 11 missing belong to queries nothing calls in the app today: the remote-apply path (`Writer.applyRemote`/`retryQuarantined` -> `selectApplied`, `markApplied`, `selectQuarantined`, `selectByDeviceAfter`, `selectAll`, `count`, `peer_cursor`). They are only reached from tests; R8 correctly dropped them, and they will be kept as soon as sync code calls them. Every create/migration/entity statement the app runs is present.
+- **SQL strings**: of the SQL statements in the unminified build, **12** are not in the release dex (corrected in round 2; round 1 said 11 and wrongly called all of them the remote-apply path). Per the tester's list they are `selectApplied`, `markApplied`, `selectQuarantined` (only via `applyRemote`/`retryQuarantined`/`observeQuarantined`), change-log `selectAll` and `selectByDeviceAfter`, `selectForEntity`, `count`, field-clock `selectAll`, the `peer_cursor` select and upsert, time-entry `selectLiveById` and `selectRunning`: queries with no caller in main code, only tests; R8 correctly dropped them, and they will be kept as soon as sync code calls them. Every create/migration/entity statement the app runs is present.
 
 ### Build, signing, mapping
 | Criterion | Where | Check |
@@ -93,3 +93,40 @@ No device or emulator exists here, so nothing below was run. R8 is sound for cod
 
 ## OPEN QUESTIONS
 - None blocking. For Kyle/Orchestrator: (1) is a 40 MB plain-text mapping per release acceptable in git, or should later versions be committed gzipped (the 0.1.1 name/format is as the board states)? (2) Tester: re-enable `TesterBehaviourTest.hlcToStringIsTheEncodedForm` (F-1 is fixed).
+
+
+---
+
+# Round 2 (tester FAIL round 1: F-7 to F-11)
+
+Gate: green. Commits (pushed): `64ceb1c` F-7 · `deac4da` F-8/F-9/F-11 · `edaf3a5` F-10 and rebuilt mapping · README/handoff commit after it.
+The three `@Ignore`d Tester repros (`TesterMigrationSafetyTest`: F-8 `processDeathMidMigration...`, F-9 `aFailedRestore...`, F-9 `aMissingDatabaseBeside...`) all **pass when un-ignored** (I removed the annotations in the working tree, ran the whole class, 12 of 12 passed, then restored the file with `git checkout`; no Tester file is changed). **Tester: remove the three `@Ignore`s.** My own equivalent tests are `MigrationRecoveryTest` and `MigrationGuardTest`.
+
+## How the D24 design works now (answers the tester's two OPEN QUESTIONS)
+Yes: process death and a failed restore count as D24, and the **next launch restores by itself**, before anything opens the database. Yes: a failed backup shows the error screen.
+1. `MigrationGuard.recover()` runs first at every start (`shared/src/commonMain/kotlin/com/kyle/planner/data/MigrationGuard.kt:99`). If the marker file `<name>.migrating` exists it restores `<name>.bak-v<old>` and removes the marker; if the marker is absent, the database is missing and a backup exists, it throws `DatabaseOpenException` and creates nothing.
+2. `open` (`:129`): backup (atomic), write marker (atomic), run the migration, remove the marker. Any failure after the marker restores (`restoreAfter`, `:160`) and reports the outcome. No user data is written between marker written and marker removed, so restoring from a leftover marker cannot lose data.
+3. `create` (`:179`) is what both factories call: recover, then read the version (any failure is a `DatabaseOpenException`, i.e. the error screen), then `open`.
+4. All file writes are atomic (`shared/src/jvmShared/kotlin/com/kyle/planner/data/JavaFileDatabase.kt`, one implementation compiled into both Android and desktop through `srcDir` in `shared/build.gradle.kts`; the duplicate actuals are gone): copy to a `.tmp` name, `force` to disk, `ATOMIC_MOVE` over the target.
+
+## Findings -> fix
+| Finding | Fix (file:line) | Tests |
+|---|---|---|
+| **F-7** (critical) read-only `user_version` pre-read fails on a hot rollback journal at every launch | `shared/src/androidMain/.../AndroidDriverFactory.kt:39-44`: `openDatabase(path, null, OPEN_READWRITE, DatabaseErrorHandler { })`: read-write, no `CREATE_IF_NECESSARY`, handler that never deletes the file. Any pre-read failure now becomes `DatabaseOpenException` (`MigrationGuard.create`, `:179`) and `App.kt:60` shows the error screen for every `DatabaseOpenException` (not just migration failures) | `shared/src/desktopTest/.../HotJournalVersionReadTest.kt` (SQLite behaviour with the same open flags: read-only throws on a hot journal, read-write recovers it and rolls the uncommitted rows back; read-write without create never creates a missing file); `AndroidDriverFactoryBackupTest.failingVersionReadSurfacesAsDatabaseOpenExceptionAndTouchesNothing`. Not run on a real Android SQLite (no device): the flag mapping OPEN_READWRITE -> SQLITE_OPEN_READWRITE is framework code |
+| **F-8** desktop migration not transactional; next launch overwrote the good backup | `JvmDriverFactory.kt:34-52`: create/migrate and `PRAGMA user_version` run in one `transaction` (`TransacterImpl`). Backup never overwritten in place (`JavaFileDatabase.backup`, `.prev`); marker + `recover()` repair a killed run. Android: already one transaction (framework `SQLiteOpenHelper` wraps `onCreate`/`onUpgrade` and `setVersion` in one; tester confirmed from AOSP sources) | `MigrationRecoveryTest.killedMidMigrationLeavesTheOldDatabaseAndTheNextLaunchRestoresAndMigrates` (child JVM halted after the `ALTER`: file still reads `user_version` 1 without `pushed`, backup byte-identical, marker present; next launch opens, version 2, 50 rows, backup still the original); Tester repro passes un-ignored |
+| **F-9** failed restore / killed restore lose the only good copy; missing database silently replaced by an empty one | Restore is staged under temp names, stale `-wal`/`-journal`/`-shm` removed, atomic rename, byte compare (`JavaFileDatabase.kt:54-68`). A failed restore leaves the marker, so the next start retries it **before** the backup step. A missing database beside a backup is reported by `recover()` (no empty database). Messages no longer say "unchanged"/"untouched"; "put back ... checked to be identical" is only said after the byte compare (`MigrationGuard.kt:62-76`) | `MigrationRecoveryTest.failedRestoreIsRetriedAtTheNextLaunchBeforeAnythingElse`, `.missingDatabaseBesideABackupIsReportedAndNothingIsCreated`, `.restoreFromAMissingBackupFailsAndLeavesTheDatabaseAlone`, `.aNewBackupKeepsTheOlderCopyAsPrevAndWritesNoTemporaryFiles`; `MigrationGuardTest` (10 tests, also on the Android host): `nextStartRestoresAfterAFailedRestoreBeforeAnythingElse`, `interruptedMigrationIsRestoredByRecoverBeforeTheVersionIsRead`, `missingDatabaseBesideABackupIsReported...`, message checks; Tester repros pass un-ignored |
+| **F-11** failed backup copy crashed | `MigrationGuard.open` (`:129-145`): a backup or marker failure is a `MigrationFailedException` with outcome `NOT_STARTED`; the migration never runs, nothing is restored (nothing was written) | `MigrationGuardTest.failedBackupDoesNotMigrateAndIsReported`, `MigrationRecoveryTest.backupFailureShowsTheErrorScreenAndDoesNotMigrate`; Tester's `migrationDoesNotRunWhenTheBackupCannotBeWritten` still passes |
+| **F-10** `check_release_dex.py` could not fail on a missing manifest class (and crashed on the debug APK) | `tools/check_release_dex.py:70-83`: components are found by tag (`activity`, `service`, `receiver`, `provider`, startup `meta-data`, `appComponentFactory`), each must be in the dex **under its own name**; an empty result fails; `--require-class NAME` adds more; `dexdump` output decoded with `errors="replace"` | Proved on the rebuilt release APK: normal run exit 0 ("3575 classes in the dex; 0 required item(s) missing"); `--require-class com.kyle.planner.android.RemovedActivity` -> `MISSING`, exit 1; a mapping edited so `MainActivity` is renamed -> `MISSING com.kyle.planner.android.MainActivity`, exit 1; the debug APK with an empty mapping runs, exit 0 |
+| F-12 SQL count | 12, corrected in the round-1 text above | |
+| F-13 (note) non-deleting handler | Done for the pre-read only. The driver's own open still uses Android's default handler, which deletes a corrupt file as 0.1.0 did; listed in the README "Not covered" line | |
+
+## README
+`README.md` "Installing updates on the phone" now states exactly: backup via temp file + rename (older copy kept as `.prev`), marker, one transaction, restore + byte check + error screen, restore at next start after a kill or a failed restore, no backup and no change for a new/current database, no empty database when the file is missing beside a backup, and what is not covered (Android deletes a corrupt file by default as 0.1.0; no downgrade).
+
+## R8 after the change
+Release APK still 1,812,096 bytes, signed with `2029dbde...acae74`, 0.1.1 / 2. `assembleRelease` rewrote `release-mappings/0.1.1-mapping.txt` (39,971,889 bytes; re-committed in `edaf3a5`). `tools/check_release_dex.py` on the new APK: 0 missing.
+
+## Known limits (round 2)
+- The Android half of D24 (version pre-read, forced first query, framework transaction) still has no on-device run; the shared logic (guard, atomic file operations, marker, recovery) runs on the JVM and on the Android host with real files. 0.1.1 is a fresh install at schema v2, so no migration runs on Kyle's phone until the next schema change; the new pre-read (read-write) runs on every start.
+- Backup and marker are written next to the database in the same folder; a full disk during the marker write is reported as NOT_STARTED.
+- A database from a newer app version on Android still throws in the framework (downgrade) and crashes without the error screen (as the tester noted); not changed.

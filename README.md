@@ -34,7 +34,8 @@ The uber jar bundles the Windows runtime as well, so a jar built on Linux also r
 The desktop app keeps its database in `%APPDATA%\Planner\planner.db` (Windows),
 `~/Library/Application Support/Planner/` (macOS) or `$XDG_DATA_HOME/planner/` (Linux); set
 `PLANNER_DATA_DIR` to use another folder. An older database file is copied to `planner.db.bak-v<old>`
-before it is migrated, and put back from that copy if the migration fails.
+before it is migrated; the same rules as on the phone apply (see "Installing updates on the phone"): the copy is
+put back if the migration fails or the app is killed during it.
 
 Libraries approved beyond the Android set (D33): SQLDelight `sqlite-driver` 2.4.1 with
 org.xerial `sqlite-jdbc` 3.53.4.0 (desktop database), `kotlinx-coroutines-swing` 1.11.0 (desktop UI
@@ -70,10 +71,21 @@ Line numbers are kept in the APK for this purpose (`-keepattributes SourceFile,L
 - Every build is signed with `keystore/planner.jks`. Because the key never changes, a new APK
   installs **over** the old one and keeps all tasks, habits, times and calendar data.
 - 0.1.1 is the single exception: the 0.1.0 key was lost, so uninstall 0.1.0 once before installing 0.1.1.
-- Before a database change, the app copies its database file to `planner.db.bak-v<old>` (in the app's
-  private `databases` folder) and, if the upgrade fails, puts that copy back and shows an error screen
-  instead of opening the app. A database that is new or already current gets no backup and is not
-  touched. Database changes only ever add columns or tables.
+- Before a database change (a higher schema version), the app copies its database file to
+  `planner.db.bak-v<old>` in the app's private `databases` folder, then writes a marker file
+  (`planner.db.migrating`). The copy is written under a temporary name and renamed into place, so a failed
+  copy (for example a full disk) cannot damage an existing backup; an older backup of the same version is
+  kept as `planner.db.bak-v<old>.prev`. If the backup cannot be written, the change does not start and the app
+  shows an error screen.
+- The change and the new version number are applied in one database transaction. If it fails, the app puts the
+  backup back, checks that the restored file is byte-identical to the backup, removes the marker and shows an
+  error screen instead of opening. If the app is killed during the change, or putting the backup back fails, the
+  marker stays and the next start puts the backup back before anything else opens the database.
+- A database that is new or already current gets no backup and no marker and is not touched. If the database file
+  is missing but a backup exists, the app says so and does not create an empty database.
+- Not covered: a corrupt database file on Android is still deleted by Android's default handling, as in 0.1.0
+  (this is not the upgrade path), and a database from a newer app version is not downgraded or repaired.
+- Database changes only ever add columns or tables.
 
 ## Signing key
 
