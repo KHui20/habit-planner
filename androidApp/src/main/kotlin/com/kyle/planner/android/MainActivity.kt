@@ -4,14 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.Text
-import com.kyle.planner.AppInfo
+import com.kyle.planner.ui.App
 
-// PLACEHOLDER (T-019 WP1): WP3 restores the real MainActivity (Env + App()).
+/** The only activity: edge-to-edge, hosting the shared [App] over the process-wide [Env]. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { Text("${AppInfo.NAME} ${AppInfo.VERSION}") }
+        val context = applicationContext
+        setContent { App(createEnv = { Env.get(context) }) }
     }
 }
