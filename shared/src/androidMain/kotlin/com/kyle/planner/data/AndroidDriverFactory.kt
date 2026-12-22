@@ -1,6 +1,7 @@
 package com.kyle.planner.data
 
 import android.content.Context
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
@@ -23,15 +24,34 @@ class AndroidDriverFactory internal constructor(
         { openAndMigrate(context, name) },
     )
 
-    override fun create(): SqlDriver = MigrationGuard(file).open(readVersion(), PlannerDatabase.Schema.version, open)
+    @Suppress("TooGenericExceptionCaught") // any failure of the pre-read becomes the error screen, never a crash
+    override fun create(): SqlDriver {
+        val found =
+            try {
+                readVersion()
+            } catch (failure: Exception) {
+                throw DatabaseOpenException(
+                    "The database could not be read (${failure.message}). Nothing was deleted or changed by this check.",
+                    failure,
+                )
+            }
+        return MigrationGuard(file).open(found, PlannerDatabase.Schema.version, open)
+    }
 
     companion object {
         const val DB_FILE_NAME = "planner.db"
 
-        /** `PRAGMA user_version` of an existing file read without migrating it; 0 for a missing or empty file. */
+        /**
+         * `PRAGMA user_version` of an existing file read without migrating it; 0 for a missing or empty file.
+         * Opened read-write (but never created): after a process was killed during a write, SQLite leaves a hot rollback
+         * journal, and only a read-write connection can roll it back; a read-only one fails with SQLITE_READONLY_ROLLBACK
+         * on every launch. The error handler does nothing, so a damaged file is never deleted by this check.
+         */
         private fun storedVersion(path: File): Long {
             if (!path.exists() || path.length() == 0L) return 0L
-            return SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version.toLong() }
+            return SQLiteDatabase
+                .openDatabase(path.path, null, SQLiteDatabase.OPEN_READWRITE, DatabaseErrorHandler { })
+                .use { it.version.toLong() }
         }
 
         /** Opens the file and forces the first query, because the driver would otherwise migrate lazily on first use. */

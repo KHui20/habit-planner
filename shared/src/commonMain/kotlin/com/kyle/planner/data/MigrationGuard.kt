@@ -17,6 +17,12 @@ interface DatabaseFile {
 /** The file-backed [DatabaseFile] for [path] on this platform. */
 internal expect fun fileBackedDatabase(path: String): DatabaseFile
 
+/** The database could not be opened safely; the app shows an error screen with [message] instead of crashing. */
+open class DatabaseOpenException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+
 /** A migration threw; [restored] says whether the pre-migration copy was put back (it is, unless the restore itself failed). */
 class MigrationFailedException(
     val fromVersion: Long,
@@ -24,7 +30,7 @@ class MigrationFailedException(
     val backupName: String,
     val restored: Boolean,
     cause: Throwable,
-) : RuntimeException(
+) : DatabaseOpenException(
         "Upgrading the database from version $fromVersion to $toVersion failed (${cause.message}). " +
             if (restored) {
                 "The data was restored from $backupName and is unchanged."

@@ -33,7 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.AppInfo
-import com.kyle.planner.data.MigrationFailedException
+import com.kyle.planner.data.DatabaseOpenException
 import com.kyle.planner.ui.model.AppEnv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,7 +57,7 @@ fun App(
             LaunchedEffect(Unit) {
                 try {
                     env = withContext(Dispatchers.Default) { createEnv() }
-                } catch (e: MigrationFailedException) {
+                } catch (e: DatabaseOpenException) {
                     failure = e.message
                 }
             }
@@ -71,7 +71,7 @@ fun App(
     }
 }
 
-/** Shown instead of the app when a database upgrade failed and the old data was put back (D24). */
+/** Shown instead of the app when the database could not be opened safely (a failed upgrade or backup, D24). */
 @Composable
 private fun OpenFailed(message: String) {
     Box(Modifier.fillMaxSize().padding(24.dp).testTag(UiTags.OPEN_FAILED), contentAlignment = Alignment.Center) {

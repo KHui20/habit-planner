@@ -71,4 +71,22 @@ class AndroidDriverFactoryBackupTest {
             assertEquals(listOf("planner.db"), dir.toFile().list()!!.toList())
         }
     }
+
+    /** F-7: a failing version pre-read (e.g. SQLite refuses the file) shows the error screen instead of crashing. */
+    @Test
+    fun failingVersionReadSurfacesAsDatabaseOpenExceptionAndTouchesNothing() {
+        inTempDir { dir ->
+            val file = dir.resolve("planner.db")
+            val original = byteArrayOf(1, 2, 3, 4)
+            Files.write(file, original)
+            val unreadable =
+                AndroidDriverFactory(fileBackedDatabase(file.toString()), { error("SQLITE_READONLY_ROLLBACK") }) {
+                    error("must not open")
+                }
+            val failure = assertFailsWith<DatabaseOpenException> { unreadable.create() }
+            assertTrue("SQLITE_READONLY_ROLLBACK" in failure.message.orEmpty())
+            assertContentEquals(original, Files.readAllBytes(file))
+            assertEquals(listOf("planner.db"), dir.toFile().list()!!.toList())
+        }
+    }
 }
