@@ -166,7 +166,12 @@ internal class DraftSaver(
         )
 
     override fun restore(value: List<String>): QuickAddDraft {
-        val weekdays = value[WEEKDAYS].split(",").filter { it.isNotEmpty() }.map { DayOfWeek.valueOf(it) }.toSet()
+        val weekdays =
+            value[WEEKDAYS]
+                .split(",")
+                .filter { it.isNotEmpty() }
+                .map { DayOfWeek.valueOf(it) }
+                .toSet()
         return initial.copy(
             title = value[TITLE],
             kind = ItemKind.valueOf(value[KIND]),

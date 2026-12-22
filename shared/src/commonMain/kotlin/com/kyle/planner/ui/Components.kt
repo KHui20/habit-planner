@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName")
+
 package com.kyle.planner.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -159,11 +161,14 @@ fun Badge(
     }
 }
 
+private const val PRIORITY_MEDIUM = 2
+private const val PRIORITY_HIGH = 3
+
 /** Badge colour of a priority: high is tertiary, medium primary, the rest neutral. */
 @Composable
 fun priorityColor(priority: Int): Color =
     when (priority) {
-        2 -> MaterialTheme.colorScheme.primaryContainer
-        3 -> MaterialTheme.colorScheme.tertiaryContainer
+        PRIORITY_MEDIUM -> MaterialTheme.colorScheme.primaryContainer
+        PRIORITY_HIGH -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }

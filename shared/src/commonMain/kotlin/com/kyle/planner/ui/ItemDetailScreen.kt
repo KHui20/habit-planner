@@ -66,7 +66,11 @@ fun ItemDetailScreen(
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
     var seen by remember { mutableStateOf(false) }
     LaunchedEffect(detail) {
-        if (detail != null) seen = true else if (seen) onBack()
+        if (detail != null) {
+            seen = true
+        } else if (seen) {
+            onBack()
+        }
     }
     Scaffold(
         topBar = {
@@ -82,7 +86,11 @@ fun ItemDetailScreen(
     ) { padding ->
         val d = detail ?: return@Scaffold
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Breadcrumb(d.breadcrumb) { onOpen(it, ref.date) }
@@ -218,4 +226,3 @@ private fun DayButtons(
         OutlinedButton(onClick = { onDialog(DetailDialog.AddToDate) }) { Text("Add to date…") }
     }
 }
-

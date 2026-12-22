@@ -47,7 +47,7 @@ import kotlin.time.Duration
 
 private const val HISTORY_DAYS = 14
 private const val HISTORY_CELL = 40
-private const val MAX_PRIORITY = 3
+private val PRIORITIES = listOf(0, 1, 2, 3)
 
 /** "Details": repeat, default time, timer target, due date and priority. */
 @Composable
@@ -69,7 +69,7 @@ internal fun Properties(
     Property("Due", item.dueDate?.let { Dates.shortDate(it) } ?: "None", UiTags.option("due")) { onDialog(DetailDialog.Due) }
     Text("Priority", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (0..MAX_PRIORITY).forEach { p ->
+        PRIORITIES.forEach { p ->
             FilterChip(
                 selected = item.priority == p,
                 onClick = { actions.run { env.planner.items.update(item.id) { it.copy(priority = p) } } },
@@ -201,7 +201,9 @@ private fun HistoryStrip(history: List<HistoryDay>) {
             val label = Dates.shortDate(day.date) + ": " + day.state.name.lowercase()
             Surface(
                 modifier = Modifier.size(HISTORY_CELL.dp).semantics { contentDescription = label },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+                shape =
+                    androidx.compose.foundation.shape
+                        .RoundedCornerShape(6.dp),
                 color = color,
             ) {
                 Box(contentAlignment = Alignment.Center) {

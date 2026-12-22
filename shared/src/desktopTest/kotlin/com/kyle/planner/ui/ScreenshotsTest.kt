@@ -33,7 +33,13 @@ class ScreenshotsTest {
         runBlocking {
             Commands.quickAdd(
                 env,
-                QuickAddDraft(title = "Morning run", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY), start = "07:00", minutes = "30"),
+                QuickAddDraft(
+                    title = "Morning run",
+                    kind = ItemKind.HABIT,
+                    repeat = RepeatDraft(RepeatKind.DAILY),
+                    start = "07:00",
+                    minutes = "30",
+                ),
                 today,
             )
             val rent = Commands.quickAdd(env, QuickAddDraft(title = "Pay rent", start = "09:00", minutes = "60"), today)
@@ -46,7 +52,8 @@ class ScreenshotsTest {
             env.planning.days.startTimer(mail.id, today)
             Commands.logTime(env, rent.id, today, 45)
             val project = Commands.createProject(env, "Research")
-            val draft = Commands.quickAdd(env, QuickAddDraft(title = "Draft manuscript", projectId = project.id, priority = 3, placeOnDay = false), today)
+            val manuscript = QuickAddDraft(title = "Draft manuscript", projectId = project.id, priority = 3, placeOnDay = false)
+            val draft = Commands.quickAdd(env, manuscript, today)
             Commands.addSubtask(env, draft, "Methods section")
             Commands.quickAdd(env, QuickAddDraft(title = "Renew passport", placeOnDay = false), today)
         }

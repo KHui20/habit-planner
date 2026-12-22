@@ -97,7 +97,11 @@ fun TimeFrameDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { save(Input.parseTime(startText)) }, modifier = Modifier.testTag(UiTags.SAVE), enabled = problem == null) {
+            TextButton(
+                onClick = { save(Input.parseTime(startText)) },
+                modifier = Modifier.testTag(UiTags.SAVE),
+                enabled = problem == null,
+            ) {
                 Text("Save")
             }
         },

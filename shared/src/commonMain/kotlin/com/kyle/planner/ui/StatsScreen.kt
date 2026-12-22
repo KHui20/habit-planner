@@ -42,13 +42,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.domain.Item
-import com.kyle.planner.planning.isoWeekEnd
-import com.kyle.planner.planning.isoWeekStart
 import com.kyle.planner.planning.Completion
 import com.kyle.planner.planning.DayPlan
 import com.kyle.planner.planning.StatsSummary
 import com.kyle.planner.planning.Streak
 import com.kyle.planner.planning.StreakUnit
+import com.kyle.planner.planning.isoWeekEnd
+import com.kyle.planner.planning.isoWeekStart
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Format
@@ -81,7 +81,13 @@ fun StatsScreen(env: AppEnv) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         val day = today ?: return@Scaffold
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
             Overview(env, day)
             LastSevenDays(env, day)
             Streaks(env)

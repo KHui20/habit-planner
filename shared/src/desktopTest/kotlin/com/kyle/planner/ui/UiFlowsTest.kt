@@ -16,6 +16,7 @@ import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.RepeatKind
 import com.kyle.planner.ui.model.doneCount
 import com.kyle.planner.ui.model.planRows
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -46,14 +47,28 @@ class UiFlowsTest {
         runTest {
             val (env, _) = env()
             val task = Commands.quickAdd(env, QuickAddDraft(title = "Test A"), mon)
-            assertEquals(OccurrenceStatus.OPEN, env.planning.days.day(mon).lines.single().status)
+            assertEquals(
+                OccurrenceStatus.OPEN,
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .status,
+            )
             setDone(env, task, mon, true)
             val plan = env.planning.days.day(mon)
             assertEquals(OccurrenceStatus.DONE, plan.lines.single().status)
             assertEquals(1 to 1, doneCount(plan))
             assertEquals("1 of 1 done", Messages.doneOf(doneCount(plan)))
             setDone(env, task, mon, false)
-            assertEquals(OccurrenceStatus.OPEN, env.planning.days.day(mon).lines.single().status)
+            assertEquals(
+                OccurrenceStatus.OPEN,
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .status,
+            )
         }
 
     @Test
@@ -65,7 +80,12 @@ class UiFlowsTest {
             Commands.addSubtask(env, parent, "part 2")
             env.planning.backlog.addToDay(one.id, mon)
             setDone(env, one, mon, true)
-            val detail = assertNotNull(env.planning.backlog.observeItem(parent.id, mon).first())
+            val detail =
+                assertNotNull(
+                    env.planning.backlog
+                        .observeItem(parent.id, mon)
+                        .first(),
+                )
             assertEquals("1/2", Format.progress(detail.progress))
             assertFalse(detail.done)
         }
@@ -77,11 +97,21 @@ class UiFlowsTest {
             val task = Commands.quickAdd(env, QuickAddDraft(title = "Read", target = "30"), mon)
             env.planning.days.startTimer(task.id, mon)
             t.clock.nowMs += 5 * 60_000
-            val running = env.planning.days.day(mon).lines.single().timer
+            val running =
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .timer
             assertTrue(running.running)
             assertEquals("Running 5:00", "Running " + Format.clock(running.totalAt(t.clock.now())))
             env.planning.days.stopTimer(assertNotNull(running.runningEntryId))
-            val stopped = env.planning.days.day(mon).lines.single().timer
+            val stopped =
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .timer
             assertFalse(stopped.running)
             assertEquals(5.minutes, stopped.total)
             assertEquals("5/30 min", Format.logged(stopped.total, 30))
@@ -93,14 +123,36 @@ class UiFlowsTest {
             val (env, _) = env()
             val a = Commands.quickAdd(env, QuickAddDraft(title = "A", start = "09:00", minutes = "30"), mon)
             val b = Commands.quickAdd(env, QuickAddDraft(title = "B", start = "09:30", minutes = "30"), mon)
-            assertTrue(env.planning.days.day(mon).cascadeTimes)
+            assertTrue(
+                env.planning.days
+                    .day(mon)
+                    .cascadeTimes,
+            )
             env.planning.timeline.setTimeFrame(a.id, mon, LocalTime(9, 0), 60)
-            assertEquals(LocalTime(10, 0), env.planning.days.day(mon).timed.single { it.item.id == b.id }.start)
+            assertEquals(
+                LocalTime(10, 0),
+                env.planning.days
+                    .day(mon)
+                    .timed
+                    .single { it.item.id == b.id }
+                    .start,
+            )
 
             env.planning.timeline.setCascade(mon, false)
-            assertFalse(env.planning.days.day(mon).cascadeTimes)
+            assertFalse(
+                env.planning.days
+                    .day(mon)
+                    .cascadeTimes,
+            )
             env.planning.timeline.setTimeFrame(a.id, mon, LocalTime(9, 0), 90)
-            assertEquals(LocalTime(10, 0), env.planning.days.day(mon).timed.single { it.item.id == b.id }.start)
+            assertEquals(
+                LocalTime(10, 0),
+                env.planning.days
+                    .day(mon)
+                    .timed
+                    .single { it.item.id == b.id }
+                    .start,
+            )
         }
 
     @Test
@@ -111,11 +163,27 @@ class UiFlowsTest {
             val result = env.planning.days.moveToTomorrow(task.id, mon)
             assertIs<MoveResult.Moved>(result)
             assertEquals("Moved to Tue, Dec 22", Messages.moved(result, tue))
-            val moved = env.planning.days.day(mon).lines.single()
+            val moved =
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
             assertTrue(moved.readOnly)
-            assertEquals("Tue, Dec 22", moved.occurrence.movedTo?.let { com.kyle.planner.ui.model.Dates.shortDate(it) })
+            assertEquals(
+                "Tue, Dec 22",
+                moved.occurrence.movedTo?.let {
+                    com.kyle.planner.ui.model.Dates
+                        .shortDate(it)
+                },
+            )
             assertTrue(env.planning.days.undoMove(task.id, mon))
-            assertFalse(env.planning.days.day(mon).lines.single().readOnly)
+            assertFalse(
+                env.planning.days
+                    .day(mon)
+                    .lines
+                    .single()
+                    .readOnly,
+            )
             assertFalse(env.planning.days.undoMove(task.id, mon))
         }
 
@@ -124,14 +192,22 @@ class UiFlowsTest {
         runTest {
             val (env, _) = env()
             val project = Commands.createProject(env, "Research")
-            val task =
-                Commands.quickAdd(env, QuickAddDraft(title = "Draft manuscript", projectId = project.id, priority = 3, placeOnDay = false), mon)
+            val manuscript = QuickAddDraft(title = "Draft manuscript", projectId = project.id, priority = 3, placeOnDay = false)
+            val task = Commands.quickAdd(env, manuscript, mon)
             val sub = Commands.addSubtask(env, task, "Methods section")
             Commands.quickAdd(env, QuickAddDraft(title = "Loose task", placeOnDay = false), mon)
-            val habit = Commands.quickAdd(env, QuickAddDraft(title = "Run", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY)), mon)
+            val runDraft = QuickAddDraft(title = "Run", kind = ItemKind.HABIT, repeat = RepeatDraft(RepeatKind.DAILY))
+            val habit = Commands.quickAdd(env, runDraft, mon)
 
-            val trees = env.planning.backlog.observeTree().first()
-            val habits = env.planner.items.observeAll().first().filter { it.kind == ItemKind.HABIT && it.parentId == null }
+            val trees =
+                env.planning.backlog
+                    .observeTree()
+                    .first()
+            val habits =
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .filter { it.kind == ItemKind.HABIT && it.parentId == null }
             val collapsed = planRows(trees, habits, emptySet())
             val titles = collapsed.mapNotNull { (it as? PlanRow.Node)?.node?.item?.title }
             assertTrue("Draft manuscript" in titles && "Loose task" in titles)
@@ -139,7 +215,15 @@ class UiFlowsTest {
             val expanded = planRows(trees, habits, setOf(task.id))
             assertTrue(expanded.any { it is PlanRow.Node && it.node.item.id == sub.id && it.depth == 1 })
             assertTrue(expanded.any { it is PlanRow.Habit && it.item.id == habit.id })
-            assertEquals("3", env.planner.items.observeAll().first().single { it.id == task.id }.priority.toString())
+            assertEquals(
+                "3",
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .single { it.id == task.id }
+                    .priority
+                    .toString(),
+            )
         }
 
     @Test
@@ -155,7 +239,11 @@ class UiFlowsTest {
             assertEquals(25L, summary.minutes)
             assertEquals("25 min", Format.minutes(summary.minutes))
             assertEquals(1, summary.completion.done)
-            assertTrue(env.planning.stats.streaks().isEmpty())
+            assertTrue(
+                env.planning.stats
+                    .streaks()
+                    .isEmpty(),
+            )
             assertEquals(mon, t.clock.now().let { mon })
         }
 
@@ -163,16 +251,38 @@ class UiFlowsTest {
     fun changingTheDayStartMovesTheLogicalToday() =
         runTest {
             val (env, t) = env()
-            val before = env.planning.days.observeTodayDate().first()
+            val before =
+                env.planning.days
+                    .observeTodayDate()
+                    .first()
             // 10:00 UTC on 2026-12-24; a day start of 12:00 makes it still the 23rd.
             assertEquals(LocalDate(2026, 12, 24), before)
             env.planner.settings.update { it.copy(dayStart = LocalTime(12, 0)) }
-            assertEquals(LocalDate(2026, 12, 23), env.planning.days.observeTodayDate().first())
-            assertEquals("12:00", Format.time(env.planner.settings.observe().first().dayStart))
+            assertEquals(
+                LocalDate(2026, 12, 23),
+                env.planning.days
+                    .observeTodayDate()
+                    .first(),
+            )
+            assertEquals(
+                "12:00",
+                Format.time(
+                    env.planner.settings
+                        .observe()
+                        .first()
+                        .dayStart,
+                ),
+            )
             t.clock.nowMs += 3 * 3_600_000
-            assertEquals(LocalDate(2026, 12, 24), env.planning.days.observeTodayDate().first())
+            assertEquals(
+                LocalDate(2026, 12, 24),
+                env.planning.days
+                    .observeTodayDate()
+                    .first(),
+            )
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun aFailingActionShowsItsMessageInTheSnackbarAndDoesNotCrash() =
         runTest {

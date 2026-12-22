@@ -75,7 +75,10 @@ fun DayRow(
                 checked = line.status == OccurrenceStatus.DONE,
                 onCheckedChange = { done ->
                     val status = if (done) OccurrenceStatus.DONE else OccurrenceStatus.OPEN
-                    host.actions.run { host.env.planning.days.setStatus(line.item.id, date, status) }
+                    host.actions.run {
+                        host.env.planning.days
+                            .setStatus(line.item.id, date, status)
+                    }
                 },
                 modifier = Modifier.testTag(RowTags.check(line.item.id)).semantics { contentDescription = "Done: ${line.item.title}" },
                 enabled = !line.readOnly,
@@ -84,7 +87,11 @@ fun DayRow(
             if (line.readOnly) {
                 TextButton(onClick = {
                     host.actions.run {
-                        if (!host.env.planning.days.undoMove(line.item.id, date)) host.actions.say("Can't undo")
+                        if (!host.env.planning.days
+                                .undoMove(line.item.id, date)
+                        ) {
+                            host.actions.say("Can't undo")
+                        }
                     }
                 }) { Text("Undo move") }
             } else {
@@ -201,7 +208,9 @@ private suspend fun tomorrow(
     line: DayLine,
 ) {
     val from = line.occurrence.date
-    val result = host.env.planning.days.moveToTomorrow(line.item.id, from)
+    val result =
+        host.env.planning.days
+            .moveToTomorrow(line.item.id, from)
     host.actions.say(Messages.moved(result, from.plus(1, DateTimeUnit.DAY)))
 }
 
@@ -250,4 +259,3 @@ private fun RowMenu(
         }
     }
 }
-

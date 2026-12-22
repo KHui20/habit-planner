@@ -249,7 +249,10 @@ private fun DayContent(
     val running = plan.lines.any { it.timer.running }
     val now by rememberNow(host.env, running)
     val move = { line: DayLine, to: Int ->
-        host.actions.run { host.env.planning.timeline.moveTo(line.item.id, plan.date, to) }
+        host.actions.run {
+            host.env.planning.timeline
+                .moveTo(line.item.id, plan.date, to)
+        }
     }
     if (plan.timed.isNotEmpty()) {
         SectionHeader("Schedule", inset = false)
@@ -271,7 +274,10 @@ private fun DayContent(
         SectionHeader("Missed", inset = false)
         plan.missed.forEach { line ->
             MissedRow(line, plan.today) {
-                host.actions.run { host.env.planning.days.moveToDate(line.item.id, line.occurrence.date, plan.today) }
+                host.actions.run {
+                    host.env.planning.days
+                        .moveToDate(line.item.id, line.occurrence.date, plan.today)
+                }
             }
         }
     }

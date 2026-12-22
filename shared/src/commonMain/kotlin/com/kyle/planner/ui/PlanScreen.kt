@@ -205,7 +205,9 @@ private suspend fun addToday(
     host: PlanHost,
     item: Item,
 ) {
-    val added = host.env.planning.backlog.addToDay(item.id, host.today)
+    val added =
+        host.env.planning.backlog
+            .addToDay(item.id, host.today)
     host.actions.say(if (added != null) "“${item.title}” added to today" else "Already on today")
 }
 
@@ -250,16 +252,19 @@ private fun NodeMenu(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             entry("Add to date…") { host.act(PlanAction.ToDate(item)) }
             entry("Add subtask…") { host.act(PlanAction.Subtask(item)) }
-            (0..MAX_PRIORITY).filter { it != item.priority }.forEach { p ->
+            PRIORITIES.filter { it != item.priority }.forEach { p ->
                 entry("Priority: " + (Format.priority(p) ?: "None")) {
-                    host.actions.run { host.env.planner.items.update(item.id) { it.copy(priority = p) } }
+                    host.actions.run {
+                        host.env.planner.items
+                            .update(item.id) { it.copy(priority = p) }
+                    }
                 }
             }
         }
     }
 }
 
-private const val MAX_PRIORITY = 3
+private val PRIORITIES = listOf(0, 1, 2, 3)
 
 @Composable
 private fun HabitRow(
@@ -269,7 +274,10 @@ private fun HabitRow(
 ) {
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Open details", onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = "Open details", onClick = onOpen)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(item.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)

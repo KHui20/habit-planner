@@ -76,7 +76,10 @@ fun DayDialogs(
                 actions.run { actions.say(copiedMessage(p.copy.copyWeek(date, to).size, "the week of " + Dates.shortDate(to))) }
             }, onDismiss)
         is TodayDialog.QuickAdd -> {
-            val projects by rememberFlow<List<Project>>(emptyList(), host.env) { host.env.planner.projects.observeAll() }
+            val projects by rememberFlow<List<Project>>(emptyList(), host.env) {
+                host.env.planner.projects
+                    .observeAll()
+            }
             QuickAddDialog("Add to " + Dates.dayTitle(date, host.today), dialog.draft, projects, { draft ->
                 actions.run { Commands.quickAdd(host.env, draft, date) }
             }, onDismiss)

@@ -46,6 +46,7 @@ import kotlinx.datetime.TimeZone
 private const val DAY_START_PICKER = "day_start"
 private const val ZONE_PICKER = "zone"
 private const val HALF_HOURS = 48
+private const val HALF_HOUR = 30
 private const val DIALOG_LIST_HEIGHT = 360
 
 /** The Settings tab: day start, cascade default, time zone and the About rows. */
@@ -81,7 +82,8 @@ private fun DaySettings(
     update: ((Settings) -> Settings) -> Unit,
 ) {
     SectionHeader("Day")
-    SettingRow("Day starts at", Format.time(s.dayStart), "Before this time it still counts as the day before", DAY_START_PICKER, onPickStart)
+    val note = "Before this time it still counts as the day before"
+    SettingRow("Day starts at", Format.time(s.dayStart), note, DAY_START_PICKER, onPickStart)
     SwitchRow("Cascade times on new days", "Each day's own switch is on Today", s.cascadeDefault, UiTags.CASCADE_DEFAULT) { on ->
         update { it.copy(cascadeDefault = on) }
     }
@@ -125,7 +127,11 @@ private fun SettingRow(
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().testTag(tag).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -162,7 +168,7 @@ private fun DayStartDialog(
     onPick: (LocalTime) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val options = remember { List(HALF_HOURS) { LocalTime(it / 2, (it % 2) * 30) } }
+    val options = remember { List(HALF_HOURS) { LocalTime(it / 2, (it % 2) * HALF_HOUR) } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Day starts at") },

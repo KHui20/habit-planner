@@ -117,7 +117,7 @@ private fun ProjectAndPriority(
     }
     Label("Priority")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (0..3).forEach { p ->
+        PRIORITIES.forEach { p ->
             FilterChip(
                 selected = draft.priority == p,
                 onClick = { onChange(draft.copy(priority = p)) },
@@ -126,6 +126,8 @@ private fun ProjectAndPriority(
         }
     }
 }
+
+private val PRIORITIES = listOf(0, 1, 2, 3)
 
 @Composable
 private fun Label(text: String) {

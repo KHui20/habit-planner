@@ -17,7 +17,10 @@ object DesktopPaths {
         env(DATA_DIR_VARIABLE)?.takeIf { it.isNotBlank() }?.let { return Paths.get(it) }
         val os = osName.lowercase()
         return when {
-            "win" in os -> Paths.get(env("APPDATA")?.takeIf { it.isNotBlank() } ?: Paths.get(home, "AppData", "Roaming").toString(), "Planner")
+            "win" in os -> {
+                val roaming = env("APPDATA")?.takeIf { it.isNotBlank() } ?: Paths.get(home, "AppData", "Roaming").toString()
+                Paths.get(roaming, "Planner")
+            }
             "mac" in os -> Paths.get(home, "Library", "Application Support", "Planner")
             else -> Paths.get(env("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: Paths.get(home, ".local", "share").toString(), "planner")
         }
