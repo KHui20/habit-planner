@@ -20,6 +20,7 @@ import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.QuickAddDraft
 import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.RepeatKind
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -297,7 +298,12 @@ class TesterScriptAUiTest {
     @Test
     fun a20_a21_a27_skipMoveToTomorrowAndForceStop() =
         onPhone {
-            val gym = habit("Gym")
+            val gym =
+                data {
+                    val days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+                    val repeat = RepeatDraft(RepeatKind.WEEKDAYS, weekdays = days)
+                    Commands.quickAdd(this, QuickAddDraft(title = "Gym", kind = ItemKind.HABIT, repeat = repeat), THU)
+                }
             val stretch = habit("Stretch")
             awaitText("Stretch")
             // A20
@@ -306,26 +312,33 @@ class TesterScriptAUiTest {
             rowMenu("Stretch", "Skip")
             await(inRow(stretch.id, "Skipped"))
             nextDay()
+            await(hasText("December 26, 2026", substring = true))
             await(hasTestTag(RowTags.row(stretch.id)))
             awaitGone(inRow(stretch.id, "Skipped"))
-            // A21: move Saturday's Gym (a daily habit here) to a Gym-free week: add a one-off instead
-            tapText("Today")
-            val once = task("Once")
-            awaitText("Once")
-            tap(RowTags.tomorrow(once.id))
-            await(inRow(once.id, "Moved to Fri, Dec 25"))
+            // A21: Friday is the next Gym day; move it to Saturday
+            previousDay()
+            await(hasTestTag(RowTags.row(gym.id)))
+            tap(RowTags.tomorrow(gym.id))
+            await(inRow(gym.id, "Moved to Sat, Dec 26"))
             restart()
-            await(inRow(once.id, "Moved to Fri, Dec 25"))
+            awaitText("Thursday, December 24, 2026")
+            nextDay()
+            await(inRow(gym.id, "Moved to Sat, Dec 26"))
             await(hasText("Undo move"))
-            checkbox("Once").assertIsNotEnabled()
-            for (tag in listOf(RowTags.timer(once.id), RowTags.tomorrow(once.id), RowTags.more(once.id))) {
+            ui.onNodeWithTag(RowTags.check(gym.id)).assertIsNotEnabled()
+            for (tag in listOf(RowTags.timer(gym.id), RowTags.tomorrow(gym.id), RowTags.more(gym.id))) {
                 assertFalse(exists(hasTestTag(tag)), "a moved row offers only Undo move: $tag")
             }
             nextDay()
-            await(hasTestTag(RowTags.row(once.id)))
+            awaitText("Saturday, December 26, 2026")
+            await(hasTestTag(RowTags.check(gym.id)))
             // A27: everything is still there after a force stop
             restart()
-            await(hasTestTag(RowTags.row(gym.id)))
+            awaitText("Thursday, December 24, 2026")
+            await(hasTestTag(RowTags.row(stretch.id)))
+            nextDay()
+            await(inRow(stretch.id, "Skipped"))
+            await(inRow(gym.id, "Moved to Sat, Dec 26"))
         }
 
     @Test
