@@ -15,7 +15,6 @@ import java.sql.DriverManager
 import java.sql.SQLException
 import java.util.Properties
 import java.util.concurrent.TimeUnit
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -39,7 +38,7 @@ object TesterCrashChild {
     }
 }
 
-/** Tester (T-028): attacks on the D24 backup / restore. `@Ignore`d tests reproduce open defects. */
+/** Tester (T-028): attacks on the D24 backup / restore (the F-8 and F-9 repros of round 1 run since round 2). */
 class TesterMigrationSafetyTest {
     private fun inTempDir(block: (Path) -> Unit) {
         val dir = Files.createTempDirectory("tester-d24-")
@@ -204,7 +203,6 @@ class TesterMigrationSafetyTest {
         assertEquals(TesterCrashChild.EXIT, process.exitValue(), log.readText())
     }
 
-    @Ignore("Tester T-028 F-8: desktop migration is not transactional and the next launch overwrites the good backup")
     @Test
     fun processDeathMidMigrationKeepsTheGoodBackupAndTheAppOpensAgain() =
         inTempDir { dir ->
@@ -223,7 +221,6 @@ class TesterMigrationSafetyTest {
             )
         }
 
-    @Ignore("Tester T-028 F-9: after a failed restore the next launch overwrites the only good copy with the damaged file")
     @Test
     fun aFailedRestoreDoesNotCostTheOnlyGoodBackupOnTheNextLaunch() =
         inTempDir { dir ->
@@ -261,7 +258,6 @@ class TesterMigrationSafetyTest {
             assertContentEquals(original, Files.readAllBytes(dir.resolve("planner.db.bak-v1")))
         }
 
-    @Ignore("Tester T-028 F-9: a kill between restore's delete and copy gives a silently empty database on the next launch")
     @Test
     fun aMissingDatabaseBesideABackupIsNotSilentlyReplacedByAnEmptyOne() =
         inTempDir { dir ->
@@ -294,7 +290,7 @@ class TesterMigrationSafetyTest {
     }
 
     /**
-     * Evidence for F-7 (`AndroidDriverFactory.storedVersion` opens with OPEN_READONLY): SQLite cannot roll back a hot
+     * Why F-7 was a defect (the Android pre-read used OPEN_READONLY until round 2): SQLite cannot roll back a hot
      * journal on a read-only connection, so `PRAGMA user_version` throws. This passes; it states SQLite behaviour.
      */
     @Test

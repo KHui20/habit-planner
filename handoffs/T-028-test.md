@@ -1,4 +1,8 @@
-# T-028 — Test report (round 1)
+# T-028 — Test report (rounds 1 and 2)
+
+**Latest verdict: PASS (round 2, at the end). The round 1 text below is kept as written.**
+
+## Round 1
 
 Verdict: **FAIL** · Gate: green · Criteria passed: 4/5 (D24 backup fails)
 
@@ -129,3 +133,64 @@ the fix. Run without them: 3 failures, as described above. F-7 needs its own tes
 - D24 says restore when the migration *throws*. This report also counts process death and a failed restore as D24
   ("never touch Kyle's data"). Confirm, and say whether the next launch should restore by itself.
 - Should a failed backup (no space) show the error screen too?
+
+## Round 2
+
+Verdict: **PASS** · Gate: green · Criteria passed: 5/5
+
+Tested at dacc9d4 (developer commits 64ceb1c, deac4da, edaf3a5, ddafb6a) plus the tester changes. No production code
+was edited. Nothing ran on Android.
+
+### Criteria
+| # | Criterion | Round 2 check | Result |
+|---|---|---|---|
+| 1 | R8 (D36) | clean `assembleRelease` + `assembleDebug`; release 1,812,096 bytes; 7/7 manifest classes; `JavaFileDatabase` (from `src/jvmShared`), its marker / `.prev` / `.tmp` strings and the read-write pre-read (`openDatabase`, flags 0) are in the release dex | pass |
+| 2 | Builds, signing, mapping | both APKs `2029dbde…acae74`, 0.1.1 / 2; committed mapping = my rebuild (sha256 `bd0d9c65…`) | pass |
+| 3 | F-1, F-3, F-4 | unchanged; tests pass | pass |
+| 4 | D24 | below | pass |
+| 5 | Gate | `scripts/gate.sh` green; `./gradlew check --rerun-tasks --no-build-cache` green 5 of 5; desktop 233, Android host 115, 0 failures, 0 skipped | pass |
+
+### Round 1 findings
+| Finding | State | Evidence |
+|---|---|---|
+| F-7 read-only pre-read | fixed (by code and SQLite behaviour; not run on Android) | `OPEN_READWRITE`, no create, non-deleting handler; no file / empty file returns 0 without opening; `getDatabasePath` creates the folder (AOSP `ContextImpl.getDatabasesDir`) |
+| F-8 death mid-migration | fixed | repro un-ignored, passes |
+| F-9 failed / cut restore, missing database | fixed | both repros un-ignored, pass |
+| F-10 dex check could not fail | fixed for the current manifest | each of 5 manifest classes removed from the dex set in turn: exit 1 (see F-14) |
+| F-11 failed backup crashed | fixed | `NOT_STARTED`, error screen path |
+
+### New attacks (`TesterRecoveryAttackTest`, 11 tests, all pass)
+| Attack | Result |
+|---|---|
+| JVM killed after backup / after marker / mid-migration with a hot journal / mid-migration in WAL / after commit before marker removal | next launch: version 2, all 50 rows, no marker, backup is the v1 data; rows added afterwards survive two more launches |
+| After commit, marker left: `recover()` does roll the migrated database back | harmless: it then migrates again, and no user data can be written before the marker is gone (the driver is returned only after `clearMarker`) |
+| States inside `restore()`: stale files deleted and main damaged; main missing; stale foreign `-wal` and junk `-journal` | restored from the backup; stale files not applied. Deleting a hot journal is safe here because the main file is replaced whole |
+| Backup fails after an older copy was moved to `.prev` | `.prev` equals the original; no migration; no marker |
+| Fresh install into a folder that does not exist, then reopen | opens, no error |
+| Marker without its backup | error screen on every launch, database untouched |
+
+`.prev` keeps only the main file, not `-wal` / `-journal`. With the read-write pre-read and no WAL on Android these hold
+no data at backup time, so this is not counted.
+
+### Product choices the developer raised (none is a criterion failure)
+- **Missing database beside a backup shows an error.** Fresh install and uninstall/reinstall cannot reach it (no
+  backups exist; an Auto Backup restore brings the folder back together). It can be reached when the user deletes
+  `planner.db` on desktop, or when Android deletes a corrupt file after an earlier migration. The app then stays on
+  the error screen until app data is cleared, which also removes the backups. Worth a restore action later.
+- **Android downgrade crash** and **corrupt-file deletion**: as in 0.1.0, outside D24's migration path. The README says so.
+
+### New findings (low, non-blocking)
+- **F-14.** `check_release_dex.py` only sees a component whose `android:name` is the first attribute. `apkanalyzer`
+  orders attributes by resource id, so an `<activity>` with `android:theme`, `label` or `icon` is skipped without a
+  message, and `<application android:name>` is never matched. Today all 7 are covered.
+- **F-15 (theoretical, not reproduced).** The marker removal and the renames do not flush the folder. After a power
+  loss just after an upgrade, some file systems could bring the marker back, and `recover()` would put the old copy
+  over entries made since. Flushing the folder after `clearMarker` would close it.
+- Not tested: a second desktop instance started during a migration (no single-instance guard; window of milliseconds).
+
+### Still unverified without a device
+The Android pre-read, the forced first query and the framework transaction. No migration runs on Kyle's phone with
+0.1.1 (fresh install at schema v2), but the pre-read runs at every start: T-021 should include force-stop and reopen.
+
+### OPEN QUESTIONS
+- None blocking. Should the missing-database error screen get a "restore from backup" action (later task)?
