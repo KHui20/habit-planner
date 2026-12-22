@@ -9,11 +9,13 @@ Statuses:
 - **compiler-generated** — not written by hand: Kotlin lambdas, suspend-lambda state machines, function
   references, inlined `Flow.map` operators (`$$inlined$map$1`), `$WhenMappings`, Compose singletons,
   Android `R` classes, and SQLDelight output (`db/`, regenerated from the `.sq` files listed).
-- **pending WP3** — `ui` (UI rewrite) and `android` (T-019 work package 3). WP1 ships placeholder
-  entry points: `androidApp/.../MainActivity.kt` and `desktopApp/.../Main.kt`.
+- **UI rewrite** — `ui` files whose 0.1.0 bytecode is Compose plumbing (state-slot groups, restart lambdas):
+  the screen was re-written in readable Compose from the strings, calls, branches and Kotlin-metadata
+  signatures in the decompile (T-019 work package 3). Layout constants not visible in the decompile were
+  matched by eye against the CP1 script and may differ by a few dp.
 
 Classes whose names contain `$` are compiler-generated; WP2 confirmed this for `planning` and `ui/model`
-(WP3 confirms it for `ui` and `android`).
+(WP3 confirmed it for `ui` and `android`, the 33 former pending rows included).
 
 How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/planner -name '*.java' | sort`.
 
@@ -21,9 +23,9 @@ How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/plan
 |---|---|---|---|
 | `AppInfo.java` | `shared/src/commonMain/kotlin/com/kyle/planner/AppInfo.kt` | ported | `VERSION` raised 0.1.0 → 0.1.1 |
 | `R.java` | — (AGP-generated R of the `shared` library, namespace `com.kyle.planner`) | compiler-generated |  |
-| `android/Env.java` | androidApp/src/main/kotlin/com/kyle/planner/android/MainActivity.kt (`Env` object) | pending WP3 | needs `ui.model.AppEnv` (WP2) |
-| `android/MainActivity$onCreate$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `MainActivity` (confirm when `MainActivity` is rebuilt in WP3) |
-| `android/MainActivity.java` | `androidApp/src/main/kotlin/com/kyle/planner/android/MainActivity.kt` | pending WP3 | placeholder entry point in WP1 |
+| `android/Env.java` | `androidApp/src/main/kotlin/com/kyle/planner/android/Env.kt` | ported | `Env` object; builds the one `AppEnv` |
+| `android/MainActivity$onCreate$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `MainActivity` (confirmed in WP3) |
+| `android/MainActivity.java` | `androidApp/src/main/kotlin/com/kyle/planner/android/MainActivity.kt` | ported | edge-to-edge `setContent { App(createEnv = { Env.get(context) }) }` |
 | `android/R.java` | — (AGP-generated R of `androidApp`, namespace `com.kyle.planner.android`) | compiler-generated | resources recreated in `androidApp/src/main/res` |
 | `data/AndroidDriverFactory.java` | `shared/src/androidMain/kotlin/com/kyle/planner/data/AndroidDriverFactory.kt` | ported |  |
 | `data/ApplyOutcome.java` | `shared/src/commonMain/kotlin/com/kyle/planner/data/ApplyOutcome.kt` | ported |  |
@@ -202,93 +204,93 @@ How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/plan
 | `sync/HlcClock.java` | `shared/src/commonMain/kotlin/com/kyle/planner/sync/HlcClock.kt` | ported |  |
 | `sync/MergeKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/sync/Merge.kt` | ported | file facade |
 | `sync/ReceiveResult.java` | `shared/src/commonMain/kotlin/com/kyle/planner/sync/ReceiveResult.kt` | ported |  |
-| `ui/AppKt$App$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `AppKt` (confirm when `AppKt` is rebuilt in WP3) |
-| `ui/AppKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ComponentsKt$rememberNow$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComponentsKt` (confirm when `ComponentsKt` is rebuilt in WP3) |
-| `ui/ComponentsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ComposableSingletons$ComponentsKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$DayRowKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$DialogsKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$ItemDetailScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$ItemDetailSectionsKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$PlanScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$QuickAddKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$SettingsScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$StatsScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/ComposableSingletons$TodayScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirm when `ComposableSingletons` is rebuilt in WP3) |
-| `ui/DayHost.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/DayRowKt$DayRow$2$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirm when `DayRowKt` is rebuilt in WP3) |
-| `ui/DayRowKt$DayRow$2$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirm when `DayRowKt` is rebuilt in WP3) |
-| `ui/DayRowKt$RowActions$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirm when `DayRowKt` is rebuilt in WP3) |
-| `ui/DayRowKt$RowActions$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirm when `DayRowKt` is rebuilt in WP3) |
-| `ui/DayRowKt$RowMenu$1$4$5$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirm when `DayRowKt` is rebuilt in WP3) |
-| `ui/DayRowKt$RowMenu$1$4$6$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirm when `DayRowKt` is rebuilt in WP3) |
-| `ui/DayRowKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/DetailDialog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/DetailDialogsKt$DetailDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt$DetailDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt$DetailDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt$PropertyDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt$PropertyDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt$PropertyDialogs$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt$PropertyDialogs$5$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirm when `DetailDialogsKt` is rebuilt in WP3) |
-| `ui/DetailDialogsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/DetailRef.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/DialogsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/DraftSaver.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ItemDetailScreenKt$AutoSaveField$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt$AutoSaveField$2$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt$DayButtons$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt$DetailMenu$1$3$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt$ItemDetailScreen$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt$TextFields$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt$TextFields$2$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirm when `ItemDetailScreenKt` is rebuilt in WP3) |
-| `ui/ItemDetailScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ItemDetailSectionsKt$Properties$8$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailSectionsKt` (confirm when `ItemDetailSectionsKt` is rebuilt in WP3) |
-| `ui/ItemDetailSectionsKt$Subtasks$2$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailSectionsKt` (confirm when `ItemDetailSectionsKt` is rebuilt in WP3) |
-| `ui/ItemDetailSectionsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ItemText.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/PlanAction.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/PlanDialog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/PlanHost.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/PlanScreenKt$NodeMenu$1$4$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt$NodeRow$2$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt$PlanDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt$PlanDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt$PlanDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt$PlanDialogs$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt$PlanScreen$3$rows$1$2$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirm when `PlanScreenKt` is rebuilt in WP3) |
-| `ui/PlanScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/PlannerIcons.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/Platform_androidKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/PromptSpec.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/QuickAddKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ReorderableKt$ReorderableColumn$1$1$handle$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ReorderableKt` (confirm when `ReorderableKt` is rebuilt in WP3) |
-| `ui/ReorderableKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/RowTags.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/SettingsScreenKt$DayStartDialog$lambda$2$0$0$$inlined$items$default$2.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `SettingsScreenKt` (confirm when `SettingsScreenKt` is rebuilt in WP3) |
-| `ui/SettingsScreenKt$SettingsScreen$update$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `SettingsScreenKt` (confirm when `SettingsScreenKt` is rebuilt in WP3) |
-| `ui/SettingsScreenKt$ZoneDialog$lambda$6$0$1$0$$inlined$items$default$2.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `SettingsScreenKt` (confirm when `SettingsScreenKt` is rebuilt in WP3) |
-| `ui/SettingsScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/StatsScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/Tab.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/ThemeKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/TodayDialog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/TodayDialogsKt$DayDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt$DayDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt$DayDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt$LineDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt$LineDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt$LineDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt$LineDialogs$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirm when `TodayDialogsKt` is rebuilt in WP3) |
-| `ui/TodayDialogsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/TodayScreenKt$DayContent$6$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirm when `TodayScreenKt` is rebuilt in WP3) |
-| `ui/TodayScreenKt$DayContent$move$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirm when `TodayScreenKt` is rebuilt in WP3) |
-| `ui/TodayScreenKt$DayScaffold$3$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirm when `TodayScreenKt` is rebuilt in WP3) |
-| `ui/TodayScreenKt$TodayScreen$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirm when `TodayScreenKt` is rebuilt in WP3) |
-| `ui/TodayScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/UiActions.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
-| `ui/UiTags.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/` (planned) | pending WP3 | UI rewrite |
+| `ui/AppKt$App$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `AppKt` (confirmed in WP3) |
+| `ui/AppKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/App.kt` | UI rewrite | `App`, `Splash`, `Shell`, `TabContent`, `BottomBar`, `cappedLabelSize`, `DetailStackSaver` |
+| `ui/ComponentsKt$rememberNow$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComponentsKt` (confirmed in WP3) |
+| `ui/ComponentsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Components.kt` | UI rewrite | `rememberFlow`, `rememberNow`, `SectionHeader`, `EmptyState`, `Badge`, `priorityColor` |
+| `ui/ComposableSingletons$ComponentsKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$DayRowKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$DialogsKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$ItemDetailScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$ItemDetailSectionsKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$PlanScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$QuickAddKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$SettingsScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$StatsScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/ComposableSingletons$TodayScreenKt.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ComposableSingletons` (confirmed in WP3) |
+| `ui/DayHost.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/DayRowKt$DayRow$2$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirmed in WP3) |
+| `ui/DayRowKt$DayRow$2$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirmed in WP3) |
+| `ui/DayRowKt$RowActions$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirmed in WP3) |
+| `ui/DayRowKt$RowActions$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirmed in WP3) |
+| `ui/DayRowKt$RowMenu$1$4$5$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirmed in WP3) |
+| `ui/DayRowKt$RowMenu$1$4$6$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DayRowKt` (confirmed in WP3) |
+| `ui/DayRowKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/DayRow.kt` | UI rewrite | `DayRow`, `RowText`, `RowBadges`, `RowActions`, `RowMenu` |
+| `ui/DetailDialog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/DetailDialogsKt$DetailDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt$DetailDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt$DetailDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt$PropertyDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt$PropertyDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt$PropertyDialogs$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt$PropertyDialogs$5$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `DetailDialogsKt` (confirmed in WP3) |
+| `ui/DetailDialogsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/DetailDialogs.kt` | UI rewrite | `DetailDialogs`, `PropertyDialogs`, `deleteBody` |
+| `ui/DetailRef.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Tab.kt` | ported | `DetailRef` lives beside `Tab` |
+| `ui/DialogsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Dialogs.kt` | UI rewrite |  |
+| `ui/DraftSaver.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/ItemDetailScreenKt$AutoSaveField$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt$AutoSaveField$2$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt$DayButtons$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt$DetailMenu$1$3$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt$ItemDetailScreen$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt$TextFields$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt$TextFields$2$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailScreenKt` (confirmed in WP3) |
+| `ui/ItemDetailScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ItemDetailScreen.kt` | UI rewrite | `ItemDetailScreen`, `Breadcrumb`, `TextFields`, `AutoSaveField`, `DayButtons`, `DetailMenu` |
+| `ui/ItemDetailSectionsKt$Properties$8$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailSectionsKt` (confirmed in WP3) |
+| `ui/ItemDetailSectionsKt$Subtasks$2$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ItemDetailSectionsKt` (confirmed in WP3) |
+| `ui/ItemDetailSectionsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ItemDetailSections.kt` | UI rewrite | `Properties`, `Subtasks`, `setDone`, `TimeAndHistory`, `HistoryStrip` |
+| `ui/ItemText.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/PlanAction.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/PlanDialog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/PlanHost.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/PlanScreenKt$NodeMenu$1$4$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt$NodeRow$2$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt$PlanDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt$PlanDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt$PlanDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt$PlanDialogs$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt$PlanScreen$3$rows$1$2$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `PlanScreenKt` (confirmed in WP3) |
+| `ui/PlanScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/PlanScreen.kt` | UI rewrite | `PlanScreen`, `PlanRowView`, `ProjectHeader`, `NodeRow`, `NodeMenu`, `HabitRow`, `PlanDialogs` |
+| `ui/PlannerIcons.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/PlannerIcons.kt` | ported | vector paths copied from the APK |
+| `ui/Platform_androidKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Platform.kt` | UI rewrite | `expect SystemBackHandler`; actuals in `androidMain/.../Platform.android.kt` (BackHandler) and `desktopMain/.../Platform.desktop.kt` (no-op) |
+| `ui/PromptSpec.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/QuickAddKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/QuickAdd.kt` | UI rewrite |  |
+| `ui/ReorderableKt$ReorderableColumn$1$1$handle$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `ReorderableKt` (confirmed in WP3) |
+| `ui/ReorderableKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Reorderable.kt` | UI rewrite | long-press drag; "Move up" / "Move down" accessibility actions |
+| `ui/RowTags.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Tags.kt` | ported | values checked against `dex_strings.py` |
+| `ui/SettingsScreenKt$DayStartDialog$lambda$2$0$0$$inlined$items$default$2.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `SettingsScreenKt` (confirmed in WP3) |
+| `ui/SettingsScreenKt$SettingsScreen$update$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `SettingsScreenKt` (confirmed in WP3) |
+| `ui/SettingsScreenKt$ZoneDialog$lambda$6$0$1$0$$inlined$items$default$2.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `SettingsScreenKt` (confirmed in WP3) |
+| `ui/SettingsScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/SettingsScreen.kt` | UI rewrite | Version row text uses `AppInfo` (0.1.0 had a literal "Planner 0.1.0") |
+| `ui/StatsScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/StatsScreen.kt` | UI rewrite |  |
+| `ui/Tab.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Tab.kt` | ported |  |
+| `ui/ThemeKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Theme.kt` | UI rewrite | colour schemes decoded from the APK |
+| `ui/TodayDialog.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/ScreenModels.kt` | ported |  |
+| `ui/TodayDialogsKt$DayDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt$DayDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt$DayDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt$LineDialogs$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt$LineDialogs$2$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt$LineDialogs$3$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt$LineDialogs$4$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayDialogsKt` (confirmed in WP3) |
+| `ui/TodayDialogsKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/TodayDialogs.kt` | UI rewrite |  |
+| `ui/TodayScreenKt$DayContent$6$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirmed in WP3) |
+| `ui/TodayScreenKt$DayContent$move$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirmed in WP3) |
+| `ui/TodayScreenKt$DayScaffold$3$1$1$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirmed in WP3) |
+| `ui/TodayScreenKt$TodayScreen$1$1.java` | — | compiler-generated | lambda / Compose singleton / suspend-lambda class inside `TodayScreenKt` (confirmed in WP3) |
+| `ui/TodayScreenKt.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/TodayScreen.kt` | UI rewrite | `TodayScreen`, `DayScaffold`, `DayTitle`, `DayMenu`, `CascadeRow`, `DayContent`, `MissedRow`; `LocalDateSaver` |
+| `ui/UiActions.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Components.kt` | ported |  |
+| `ui/UiTags.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/Tags.kt` | ported | values checked against `dex_strings.py` |
 | `ui/model/AppEnv.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/AppEnv.kt` | ported |  |
 | `ui/model/Commands.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Commands.kt` | ported |  |
 | `ui/model/Dates.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/Dates.kt` | ported |  |
@@ -304,4 +306,4 @@ How to regenerate the file list: `find recovery/decompiled/sources/com/kyle/plan
 | `ui/model/RepeatDraft.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/RepeatDraft.kt` | ported |  |
 | `ui/model/RepeatKind.java` | `shared/src/commonMain/kotlin/com/kyle/planner/ui/model/RepeatKind.kt` | ported |  |
 
-Totals after WP2: ported 135, compiler-generated 116, pending WP3 33 — 284 files.
+Totals after WP3: ported 152, UI rewrite 16, compiler-generated 116 — 284 files; no `pending` rows left.

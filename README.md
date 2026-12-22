@@ -26,10 +26,19 @@ The Gradle wrapper (9.7.0) downloads Gradle and checks its SHA-256.
 ```
 bash scripts/gate.sh                         # build, unit tests, ktlint, detekt
 ./gradlew :androidApp:assembleDebug          # APK in androidApp/build/outputs/apk/debug/
+./gradlew :androidApp:assembleRelease        # signed APK in androidApp/build/outputs/apk/release/
 ./gradlew :desktopApp:run                    # desktop app
 ./gradlew :desktopApp:packageUberJarForCurrentOS   # runnable jar (java -jar, JRE 17+) in desktopApp/build/compose/jars/
 ```
 The uber jar bundles the Windows runtime as well, so a jar built on Linux also runs on Windows.
+The desktop app keeps its database in `%APPDATA%\Planner\planner.db` (Windows),
+`~/Library/Application Support/Planner/` (macOS) or `$XDG_DATA_HOME/planner/` (Linux); set
+`PLANNER_DATA_DIR` to use another folder. An older database file is copied to `planner.db.bak-v<old>`
+before it is migrated.
+
+Libraries approved beyond the Android set (D33): SQLDelight `sqlite-driver` 2.4.1 with
+org.xerial `sqlite-jdbc` 3.53.4.0 (desktop database), `kotlinx-coroutines-swing` 1.11.0 (desktop UI
+thread) and the Compose Desktop Windows x64 runtime. None of them is in the APK.
 
 ## Installing updates on the phone
 
