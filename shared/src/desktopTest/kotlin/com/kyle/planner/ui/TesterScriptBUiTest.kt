@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -270,7 +271,24 @@ class TesterScriptBUiTest {
         }
 
     @Test
-    fun aRefusedActionShowsAMessageAndARunningTimerStopsWhenTheLineMoves() =
+    fun section10_theDatabaseIsOpenedOffTheUiThread() =
+        runDesktopComposeUiTest(width = 420, height = 900) {
+            var uiThread: Thread? = null
+            var openedOn: Thread? = null
+            setContent {
+                uiThread = Thread.currentThread()
+                App(darkTheme = false) {
+                    openedOn = Thread.currentThread()
+                    throw DatabaseOpenException("stop here")
+                }
+            }
+            waitUntil("opened", 10_000) { onAllNodes(hasTestTag(UiTags.OPEN_FAILED)).fetchSemanticsNodes().isNotEmpty() }
+            assertNotNull(openedOn)
+            assertNotEquals(uiThread, openedOn)
+        }
+
+    @Test
+    fun section3_aRunningTimerStopsWhenTheLineMovesFromTheScreen() =
         onPhone {
             val item = data { Commands.quickAdd(this, QuickAddDraft(title = "Busy"), THU) }
             awaitText("Busy")
