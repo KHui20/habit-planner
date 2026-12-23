@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +62,7 @@ internal val PROJECT_COLORS =
     )
 
 private const val OPAQUE = 0xFF000000
+private const val LARGE_FONT = 1.3f
 
 private fun swatch(value: Long): Color = Color(value or OPAQUE)
 
@@ -126,10 +128,14 @@ private fun AddTaskButton(
     host: PlanHost,
     projectId: String?,
 ) {
-    TextButton(
-        onClick = { host.act(PlanAction.NewTask(projectId)) },
-        modifier = Modifier.testTag(UiTags.option("add_task_" + (projectId ?: "inbox"))),
-    ) { Text("+ Task") }
+    val add = { host.act(PlanAction.NewTask(projectId)) }
+    val tag = Modifier.testTag(UiTags.option("add_task_" + (projectId ?: "inbox")))
+    // With large fonts the words would squeeze the project's name into a few letters a line.
+    if (projectId != null && LocalDensity.current.fontScale > LARGE_FONT) {
+        IconButton(onClick = add, modifier = tag) { Icon(PlannerIcons.add, "New task in this project") }
+    } else {
+        TextButton(onClick = add, modifier = tag) { Text("+ Task") }
+    }
 }
 
 @Composable
