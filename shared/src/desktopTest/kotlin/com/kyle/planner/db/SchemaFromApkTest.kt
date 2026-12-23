@@ -9,8 +9,17 @@ import kotlin.test.assertEquals
  * a new database is that schema plus the columns of v3, and each migration only adds columns.
  */
 class SchemaFromApkTest {
-    /** What v3 appends to the v2 CREATE statements. */
-    private val v3Columns = listOf(", external_id TEXT", ", done_override INTEGER")
+    /** What v3 appends to the v2 CREATE statements, per table (item has a notes column of its own since v1). */
+    private val v3Columns =
+        mapOf(
+            "project" to ", external_id TEXT, notes TEXT",
+            "item" to ", external_id TEXT, done_override INTEGER",
+        )
+
+    private fun withoutV3Columns(statement: String): String {
+        val added = v3Columns.entries.firstOrNull { statement.startsWith("CREATE TABLE ${it.key} ") } ?: return statement
+        return statement.replace(added.value, "")
+    }
 
     @Test
     fun schemaVersionIsThree() {
@@ -27,7 +36,7 @@ class SchemaFromApkTest {
         migrate.statements.clear()
         PlannerDatabase.Schema.migrate(migrate, 1, 2)
 
-        val v2 = create.statements.map { sql -> v3Columns.fold(SpecFiles.normalise(sql)) { text, column -> text.replace(column, "") } }
+        val v2 = create.statements.map { withoutV3Columns(SpecFiles.normalise(it)) }
         val generated = (v2 + migrate.statements.map(SpecFiles::normalise)).sorted()
         val spec = SpecFiles.schemaStatements().sorted()
         assertEquals(20, spec.size, "11 tables, 8 indexes and 1 migration statement")
@@ -47,6 +56,7 @@ class SchemaFromApkTest {
         assertEquals(
             listOf(
                 "ALTER TABLE project ADD COLUMN external_id TEXT",
+                "ALTER TABLE project ADD COLUMN notes TEXT",
                 "ALTER TABLE item ADD COLUMN external_id TEXT",
                 "ALTER TABLE item ADD COLUMN done_override INTEGER",
             ),

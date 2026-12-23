@@ -170,7 +170,7 @@ private fun ProjectMenu(
     }
 }
 
-/** Name and colour of a project. */
+/** Name, colour and notes of a project. */
 @Composable
 internal fun EditProjectDialog(
     env: AppEnv,
@@ -180,6 +180,7 @@ internal fun EditProjectDialog(
     val actions = LocalActions.current
     var name by remember { mutableStateOf(project.name) }
     var color by remember { mutableStateOf(project.color) }
+    var notes by remember { mutableStateOf(project.notes.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit project") },
@@ -195,12 +196,19 @@ internal fun EditProjectDialog(
                 if (name.isBlank()) ErrorText("Required")
                 Text("Colour", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 ColorChoices(color) { color = it }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    modifier = Modifier.fillMaxWidth().testTag(UiTags.PROJECT_NOTES),
+                    label = { Text("Notes") },
+                    minLines = 3,
+                )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    actions.run { Commands.editProject(env, project.id, name, color) }
+                    actions.run { Commands.editProject(env, project.id, name, color, notes) }
                     onDismiss()
                 },
                 modifier = Modifier.testTag(UiTags.SAVE),

@@ -45,11 +45,6 @@ object Messages {
             if (s.unchanged > 0) "${count(s.unchanged, "row")} already match the file" else null,
             done(s),
             restored(s),
-            if (s.projectNotesIgnored > 0) {
-                "Project notes are not stored (${count(s.projectNotesIgnored, "project")} with notes)"
-            } else {
-                null
-            },
             if (s.changesNothing) null else "Nothing is deleted.",
         )
 

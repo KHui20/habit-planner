@@ -18,7 +18,7 @@ class QueriesFromApkTest {
                 "FROM schedule WHERE item_id",
         )
 
-    private val v3Columns = listOf(", project.external_id", ", item.external_id", ", item.done_override")
+    private val v3Columns = listOf(", project.external_id", ", project.notes", ", item.external_id", ", item.done_override")
 
     /** In the APK too, but not in the spec extract (UPDATEs and a runtime-built query). */
     private val notInSpec =

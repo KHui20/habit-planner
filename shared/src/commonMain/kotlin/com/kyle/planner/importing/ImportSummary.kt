@@ -17,8 +17,6 @@ data class ImportSummary(
     /** Day lines that will be ticked and unticked (D47). */
     val dayTicks: Int = 0,
     val dayUnticks: Int = 0,
-    /** Projects whose notes the database cannot hold. */
-    val projectNotesIgnored: Int = 0,
 ) {
     val changesNothing: Boolean
         get() = projectsAdded + projectsUpdated + projectsRestored + tasksAdded + tasksUpdated + tasksRestored == 0

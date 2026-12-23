@@ -21,7 +21,7 @@ import com.kyle.planner.db.Settings as SettingsRow
 
 // Table row -> domain object. Rows are normalised on read (merged state may be imperfect).
 
-fun ProjectRow.toDomain(): Project = Project(id, name, color, archived, sort_key, deleted, external_id)
+fun ProjectRow.toDomain(): Project = Project(id, name, color, archived, sort_key, deleted, external_id, notes)
 
 fun ItemRow.toDomain(): Item =
     Item(

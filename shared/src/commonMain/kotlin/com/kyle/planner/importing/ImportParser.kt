@@ -55,7 +55,8 @@ object ImportParser {
                 val reason = e.message.orEmpty().substringBefore('\n')
                 return invalid("Not a JSON file: " + reason.take(MAX_REASON))
             }
-        return Reader().read(root)
+        val repeated = repeatedKey(text) ?: return Reader().read(root)
+        return ImportParseResult.Invalid(listOf(ImportError(repeated, "appears twice in the same object")))
     }
 
     private const val MAX_REASON = 160
@@ -117,7 +118,7 @@ private class Reader : FieldReader() {
         val row = obj(element, path, PROJECT_KEYS) ?: return null
         val id = externalId(row, path, projectIds)
         val name = required(row, "name", path)
-        val notes = optionalText(row, "notes", path).orEmpty()
+        val notes = optionalText(row, "notes", path)
         val tasks = list(row, "tasks", path) { item, at -> task(item, at) }
         return if (id != null && name != null) ImportProject(id, name, notes, tasks) else null
     }

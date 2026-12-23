@@ -10,8 +10,8 @@ data class ImportFile(
 data class ImportProject(
     val externalId: String,
     val name: String,
-    /** Projects have no notes in the database; kept so the preview can say that they are not stored. */
-    val notes: String = "",
+    /** Null when the file does not mention notes: an existing project then keeps its own (D50). */
+    val notes: String? = null,
     val tasks: List<ImportTask> = emptyList(),
 )
 

@@ -21,7 +21,11 @@ fun Project.toFields(): Fields =
         ProjectSpec.archived to JsonPrimitive(archived),
         ProjectSpec.sortKey to JsonPrimitive(sortKey),
         ProjectSpec.deleted to JsonPrimitive(deleted),
-    ) + listOfNotNull(externalId?.let { ProjectSpec.externalId to JsonPrimitive(it) })
+    ) +
+        listOfNotNull(
+            externalId?.let { ProjectSpec.externalId to JsonPrimitive(it) },
+            notes?.let { ProjectSpec.notes to JsonPrimitive(it) },
+        )
 
 fun Item.toFields(): Fields =
     linkedMapOf(

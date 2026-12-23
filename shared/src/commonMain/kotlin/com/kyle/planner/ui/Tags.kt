@@ -18,6 +18,7 @@ object UiTags {
     const val FIRST_HINT = "first_hint"
     const val TITLE_FIELD = "title_field"
     const val PROMPT_FIELD = "prompt_field"
+    const val PROJECT_NOTES = "project_notes"
     const val START_FIELD = "start_field"
     const val MINUTES_FIELD = "minutes_field"
     const val TARGET_FIELD = "target_field"

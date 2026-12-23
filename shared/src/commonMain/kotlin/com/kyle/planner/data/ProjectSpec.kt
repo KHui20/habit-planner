@@ -9,4 +9,5 @@ object ProjectSpec : EntitySpec("project", "project") {
     val sortKey = text("sortKey")
     val deleted = boolean(DELETED_FIELD)
     val externalId = text("externalId", nullable = true)
+    val notes = text("notes", nullable = true)
 }

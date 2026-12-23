@@ -9,4 +9,6 @@ data class Project(
     val deleted: Boolean = false,
     /** The id in the system the project was imported from; unique among projects. */
     val externalId: String? = null,
+    /** Null until notes are written; "" once they are cleared. */
+    val notes: String? = null,
 )

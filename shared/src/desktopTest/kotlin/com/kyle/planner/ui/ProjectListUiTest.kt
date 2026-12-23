@@ -257,6 +257,28 @@ class ProjectListUiTest {
         }
 
     @Test
+    fun editShowsAndSavesTheProjectNotes() =
+        projectTest {
+            project("Alpha", "a", "Write")
+            start()
+            openPlan()
+            menu("alpha", "Edit project…")
+            await(hasTestTag(UiTags.PROJECT_NOTES))
+            ui.onNodeWithTag(UiTags.PROJECT_NOTES).performTextInput("Ward round first")
+            tap(UiTags.SAVE)
+
+            until("the notes are saved") { data { planner.projects.get("alpha") }?.notes == "Ward round first" }
+            restart()
+            openPlan()
+            menu("alpha", "Edit project…")
+            await(hasText("Ward round first"))
+
+            ui.onNodeWithTag(UiTags.PROJECT_NOTES).performTextClearance()
+            tap(UiTags.SAVE)
+            until("the notes are cleared") { data { planner.projects.get("alpha") }?.notes == "" }
+        }
+
+    @Test
     fun deleteAsksWithTheTaskCountAndRemovesTheProjectFromPlanAndToday() =
         projectTest {
             project("Alpha", "a", "Write", "Print")

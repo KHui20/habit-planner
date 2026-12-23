@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Project import (white paper "Project import"; D40: the file wins). Rows are matched on `externalId`. New rows are
- * added; an existing project gets the file's name, an existing task its title, notes, due date and done state. A matched
+ * added; an existing project gets the file's name and notes, an existing task its title, notes, due date and done state. A matched
  * row in the trash is restored, with the parents it needs (D48); nothing is ever deleted or moved. A changed done state
  * also ticks or unticks the task's day lines (D47): only their status and completion time, never a planned time, a
  * schedule or a time entry.
@@ -77,7 +77,7 @@ class ImportService(
         restoredProjects.forEach { id -> write.projects.update(id) { it.copy(deleted = false) } }
         restoredItems.forEach { id -> write.items.update(id) { it.copy(deleted = false) } }
         add(write)
-        renamedProjects.forEach { (id, name) -> write.projects.update(id) { it.copy(name = name) } }
+        changedProjects.forEach { (id, change) -> write.projects.update(id, change) }
         changedItems.forEach { (id, change) -> write.items.update(id, change) }
         flip(write, flippedLines)
     }

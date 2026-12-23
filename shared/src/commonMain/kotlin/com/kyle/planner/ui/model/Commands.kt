@@ -88,15 +88,20 @@ object Commands {
         return project
     }
 
-    /** Renames and recolours a project ([color] is ARGB, 0 = none). */
+    /** Renames and recolours a project ([color] is ARGB, 0 = none) and, unless [notes] is null, sets its notes. */
     suspend fun editProject(
         env: AppEnv,
         id: String,
         name: String,
         color: Long,
+        notes: String? = null,
     ): Project? {
         require(name.isNotBlank()) { "Enter a project name" }
-        return env.planner.projects.update(id) { it.copy(name = name.trim(), color = color) }
+        return env.planner.projects.update(id) {
+            // an untouched empty field stays "no notes"
+            val changed = notes != null && notes != it.notes.orEmpty()
+            it.copy(name = name.trim(), color = color, notes = if (changed) notes else it.notes)
+        }
     }
 
     /**

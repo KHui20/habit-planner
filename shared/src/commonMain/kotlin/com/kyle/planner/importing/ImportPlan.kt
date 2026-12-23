@@ -34,7 +34,7 @@ internal class ImportPlan(
     val newItems = mutableListOf<Item>()
     val restoredProjects = linkedSetOf<String>()
     val restoredItems = linkedSetOf<String>()
-    val renamedProjects = mutableListOf<Pair<String, String>>()
+    val changedProjects = mutableListOf<Pair<String, (Project) -> Project>>()
     val changedItems = mutableListOf<Pair<String, (Item) -> Item>>()
 
     /** Day lines to flip: an open one is ticked, a done one unticked. */
@@ -57,11 +57,11 @@ internal class ImportPlan(
     )
 
     fun project(row: ImportProject) {
-        if (row.notes.isNotBlank()) counts = counts.copy(projectNotesIgnored = counts.projectNotesIgnored + 1)
         val match = projects[row.externalId]
         val id =
             if (match == null) {
-                val project = Project(newId(), row.name, externalId = row.externalId)
+                val notes = row.notes?.ifEmpty { null }
+                val project = Project(newId(), row.name, externalId = row.externalId, notes = notes)
                 newProjects += project
                 counts = counts.copy(projectsAdded = counts.projectsAdded + 1)
                 project.id
@@ -76,11 +76,13 @@ internal class ImportPlan(
         match: Project,
         row: ImportProject,
     ) {
-        val renamed = match.name != row.name
-        if (renamed) renamedProjects += match.id to row.name
+        // notes the file does not mention, and empty ones where there were none, leave the project's alone
+        val notes = row.notes?.takeIf { it != match.notes.orEmpty() }
+        val changed = match.name != row.name || notes != null
+        if (changed) changedProjects += match.id to { it.copy(name = row.name, notes = notes ?: it.notes) }
         when {
             match.deleted -> restoredProjects += match.id
-            renamed -> counts = counts.copy(projectsUpdated = counts.projectsUpdated + 1)
+            changed -> counts = counts.copy(projectsUpdated = counts.projectsUpdated + 1)
             else -> counts = counts.copy(unchanged = counts.unchanged + 1)
         }
     }

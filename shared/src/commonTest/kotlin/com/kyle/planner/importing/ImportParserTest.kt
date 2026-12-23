@@ -127,4 +127,24 @@ class ImportParserTest {
         val notes = "[".repeat(500) + "\\\"" + "{".repeat(500)
         valid("\uFEFF" + file(project("""{"externalId":"t","title":"T","notes":"$notes"}""")))
     }
+
+    @Test
+    fun aKeyRepeatedInOneObjectIsRefused() {
+        fun only(text: String) = errors(text).single()
+
+        val twice = """{"format":"planner-import","version":1,"projects":[${project("")}],"projects":[]}"""
+        assertEquals("$.projects: appears twice in the same object", only(twice))
+        assertEquals(
+            "$.projects[0].tasks[1].title: appears twice in the same object",
+            only(file(project("""{"externalId":"a","title":"A"},{"externalId":"b","title":"B", "title" :"C"}"""))),
+        )
+        // an escaped spelling is the same key
+        assertEquals(
+            "$.projects[0].name: appears twice in the same object",
+            only(file("""{"externalId":"p","name":"P","na\u006de":"Q"}""")),
+        )
+        // the same words as values, in other objects or inside texts are fine
+        val task = """{"externalId":"t","title":"title","notes":"\"title\": {\\"}"""
+        valid(file(project(task) + "," + """{"externalId":"q","name":"name"}"""))
+    }
 }
