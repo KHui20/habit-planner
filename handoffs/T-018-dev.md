@@ -108,3 +108,24 @@ Release APK 1,828,480 bytes (R8), check_release_dex 0 missing, signed with `plan
   habits without a project?
 - Logged time of a deleted single task or habit leaves the stats (0.1.x behaviour, kept); only project deletes keep
   it (D29). Should single deletes keep it too? The white paper's trash row can be read that way.
+
+## Round 2
+Gate: green (`bash scripts/gate.sh`; desktop 375 tests, 0 failures, 4 skipped = `TesterDeferredSyncTest`; Android host
+152 tests, 0 failures). No `Tester*` file changed.
+
+### Addressed from previous test report
+- **D-1, item page closes itself** (`ui/ItemDetailScreen.kt:77-79`). Cause as the report says: the effect read the
+  state `loaded` when it ran but `detail` as it was at composition, so a first load arriving in between looked like
+  "loaded, no item". The effect now takes one captured value as both its key and what it judges, so the two cannot
+  differ. An item that really is gone still closes its page.
+- **Observation 1, new task in a folded project** (`ui/PlanScreen.kt:381`). On "Add", the project picked in the dialog
+  is unfolded (header "+ Task" already unfolded on opening, `:98`, unchanged). No project picked (Inbox): nothing is
+  unfolded. Test: UI `aTaskAddedFromNewTaskUnfoldsThePickedProject…` (fails without the fix).
+
+### Runs after the fix
+| Run | Result |
+|---|---|
+| `TesterProjectListUiTest`, `--rerun`, 8 times | 8 of 8 green |
+| Both `*ProjectListUiTest` classes with 4 busy CPU processes on 4 cores, 6 times | 6 of 6 green |
+| `./gradlew check --rerun-tasks`, twice | green |
+| `assembleRelease` + `check_release_dex.py` | builds (1,828,480 bytes), 0 missing |
