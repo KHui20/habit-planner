@@ -15,7 +15,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | done | kyle | T-020 | needs-kyle | 0 | docs/spec/t021-smoke-script.md |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | done | orch | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-016 | | 0 | |
-| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | in-test | tester | T-018 | | 0 | handoffs/T-017-dev.md |
+| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | in-dev | developer | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
 | T-016 | v0.2 | Calendar view: month, week, day | backlog | developer | T-017 | | 0 | |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | backlog | developer | T-022 | | 0 | |
 | T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
@@ -77,6 +77,8 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Schema v3 part 1: additive storage for `externalId` on project and item (unique per type). Migration backs up the DB file first; golden-db v2→v3 test green.
 - (D47) When the file's done state differs from the app's, the task's existing day lines are ticked / unticked to match; only completion changes on an occurrence. Lines that are moved-away or skipped, and repeating tasks' days, are left as they are. The preview shows the number of day ticks and unticks.
 - (D48) A matched project or task that is in the trash is restored (with any parent it needs) and updated; rows deleted with it that are not in the file stay deleted. The preview shows how many are restored.
+- (D49) Project notes from the file are stored (new nullable column in schema v3, still `2.sqm`), updated on re-import, and shown and editable in Edit project. (D50) A field absent from the file keeps the app's value.
+- Skipping and then unskipping a day does not change a task's done state set by an import (tester finding).
 - Test with the converted file from Kyle's Asana export (`docs/import/asana-open-tasks.json`, produced by `tools/asana_csv_to_planner.py`).
 
 ### T-016

@@ -60,3 +60,5 @@ Format: `D# | date | decision | consequences`.
 | D46 | 2026-12-23 | The Tester may update its own tests for schema v3, keeping every check that existing data is unchanged | T-017; Orchestrator reviews the Tester-file diff |
 | D47 | 2026-12-23 | Import: the file's done / not-done state also ticks / unticks the days the task is scheduled on (supersedes T-017's "never touches occurrences" for completion only) | History and Stats change accordingly; times, schedules and timers still untouched; the preview shows how many day ticks change |
 | D48 | 2026-12-23 | Import: a task or project in the file that is in the trash is restored and updated (the file wins) | Import still never deletes |
+| D49 | 2026-12-23 | Store project notes (white paper says they are copied): one more additive column in the unreleased schema v3 | T-017; shown and editable in Edit project |
+| D50 | 2026-12-23 | Import: a field absent from the file (notes, due date) keeps the app's value | T-017 as built; the converter omits empty fields |
