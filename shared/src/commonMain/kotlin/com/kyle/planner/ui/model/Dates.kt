@@ -55,6 +55,16 @@ object Dates {
 
     fun monthTitle(date: LocalDate): String = "${MONTHS_LONG[date.month.ordinal]} ${date.year}"
 
+    /** "Dec 2026". */
+    fun monthShortTitle(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.year}"
+
+    /** "Dec 21 – 27", or "Nov 30 – Dec 6" when the week spans two months. */
+    fun weekTitle(monday: LocalDate): String {
+        val sunday = monday.plus(WEEK - 1, DateTimeUnit.DAY)
+        val end = if (sunday.month == monday.month) "${sunday.day}" else "${MONTHS[sunday.month.ordinal]} ${sunday.day}"
+        return "${MONTHS[monday.month.ordinal]} ${monday.day} – $end"
+    }
+
     /** The weeks (Monday first) of [month]'s grid; days outside the month are null. */
     fun monthGrid(month: LocalDate): List<List<LocalDate?>> {
         val first = LocalDate(month.year, month.month, 1)
