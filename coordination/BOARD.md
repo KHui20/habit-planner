@@ -16,7 +16,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | done | orch | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-016 | | 0 | |
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | done | orch | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
-| T-016 | v0.2 | Calendar view: month, week, day | backlog | developer | T-017 | | 0 | |
+| T-016 | v0.2 | Calendar view: month, week, day | in-dev | developer | T-017 | | 0 | |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | backlog | developer | T-022 | | 0 | |
 | T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
 | T-025 | v0.2 | Undo and redo (mobile, session) | backlog | developer | T-024 | | 0 | |
@@ -83,6 +83,8 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 
 ### T-016
 - As in white paper "Calendar view (next update)" acceptance 1–6. List | Calendar switch on Today. Hidden/deleted rules from T-022 apply. No schema change.
+- (D39) Items can be added to past dates; adding tasks and habits feels like a standard calendar app, and tapping a date opens that day. (D41) Month cells on phones show item titles (up to three, then +N).
+- Carried from T-017 testing: skipping a ticked day of a task with an imported done state must not mark it not-done while another day is still ticked (`planning/DayService.kt`: change the override only when `status == DONE || (status == OPEN && wasDone)`).
 
 ### T-023
 - Per timed item: reminder off by default; "At start" or N minutes before (nullable `item.reminder_minutes_before`, schema v3 part 2, same migration rules).
