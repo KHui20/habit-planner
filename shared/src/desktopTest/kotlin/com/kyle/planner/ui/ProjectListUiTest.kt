@@ -354,6 +354,26 @@ class ProjectListUiTest {
         }
 
     @Test
+    fun deletingTheProjectFromThatViewLeavesNoPageForTheDeletedItem() =
+        projectTest {
+            project("Research", "m", "Paper")
+            data { planning.backlog.addToDay("paper", THU) }
+            start()
+            await(hasTestTag(RowTags.row("paper")))
+            tap(RowTags.row("paper"))
+            tap(UiTags.crumb("research"))
+            await(hasTestTag(UiTags.projectHandle("research")))
+            menu("research", "Delete project…")
+            tapButton("Delete")
+            awaitGone(hasTestTag(UiTags.projectHandle("research")))
+
+            tap(UiTags.BACK)
+
+            awaitGone(hasTestTag(UiTags.BACK))
+            assertEquals(1, count(hasTestTag(UiTags.NAV_TODAY)), "back on Today, not on an empty item page")
+        }
+
+    @Test
     fun thePageStackWithAProjectPageSurvivesRecreation() {
         val stack = listOf(DetailRef("a", THU), ProjectRef("p"), DetailRef("b", uiDay(1)))
         val text = with(DetailStackSaver) { SaverScope { true }.save(stack) }

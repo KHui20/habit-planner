@@ -46,6 +46,7 @@ import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Messages
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
 private const val SAVE_DELAY_MS = 600L
@@ -53,7 +54,7 @@ private const val BOTTOM_SPACE = 32
 
 /**
  * One item's page: breadcrumb, title and notes (saved as you type), "Add to <day>", properties, subtasks, time
- * and history. Leaves by itself when the item disappears (deleted here or on another device).
+ * and history. Leaves by itself when the item is gone (deleted here, from a page above or on another device).
  */
 @Composable
 fun ItemDetailScreen(
@@ -63,15 +64,16 @@ fun ItemDetailScreen(
     onOpen: (String, LocalDate) -> Unit,
     onOpenProject: (String) -> Unit,
 ) {
-    val detail by rememberFlow<ItemDetail?>(null, env, ref) { env.planning.backlog.observeItem(ref.itemId, ref.date) }
+    // Paired with the page it was read for: "not found" for this page is told apart from "still loading".
+    val loaded by rememberFlow<Pair<DetailRef, ItemDetail?>?>(null, env, ref) {
+        env.planning.backlog
+            .observeItem(ref.itemId, ref.date)
+            .map { ref to it }
+    }
+    val detail = loaded?.second
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
-    var seen by remember { mutableStateOf(false) }
-    LaunchedEffect(detail) {
-        if (detail != null) {
-            seen = true
-        } else if (seen) {
-            onBack()
-        }
+    LaunchedEffect(loaded) {
+        if (loaded?.first == ref && detail == null) onBack()
     }
     Scaffold(
         topBar = {
