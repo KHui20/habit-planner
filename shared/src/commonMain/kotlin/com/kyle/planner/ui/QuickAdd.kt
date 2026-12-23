@@ -34,6 +34,7 @@ fun QuickAddDialog(
     projects: List<Project>,
     onSave: (QuickAddDraft) -> Unit,
     onDismiss: () -> Unit,
+    onFromPlan: ((QuickAddDraft) -> Unit)? = null,
 ) {
     val draft = rememberSaveable(stateSaver = DraftSaver(initial)) { mutableStateOf(initial) }
     val problem = draft.value.problem()
@@ -42,6 +43,11 @@ fun QuickAddDialog(
         title = { Text(heading) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onFromPlan != null) {
+                    TextButton(onClick = { onFromPlan(draft.value) }, modifier = Modifier.testTag(CalendarTags.FROM_PLAN)) {
+                        Text("From Plan list")
+                    }
+                }
                 QuickAddFields(draft.value, projects) { draft.value = it }
                 if (draft.value.title.isNotBlank() && problem != null) ErrorText(problem)
             }

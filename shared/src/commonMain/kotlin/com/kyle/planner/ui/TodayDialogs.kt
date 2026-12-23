@@ -6,6 +6,7 @@ import com.kyle.planner.domain.Project
 import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Messages
+import com.kyle.planner.ui.model.QuickAddDraft
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -80,10 +81,13 @@ fun DayDialogs(
                 host.env.planner.projects
                     .observeAll()
             }
-            QuickAddDialog("Add to " + Dates.dayTitle(date, host.today), dialog.draft, projects, { draft ->
-                actions.run { Commands.quickAdd(host.env, draft, date) }
-            }, onDismiss)
+            val on = dialog.date ?: date
+            val fromPlan = { draft: QuickAddDraft -> host.dialog(TodayDialog.FromPlan(on, draft.startTime, draft.duration)) }
+            QuickAddDialog("Add to " + Dates.dayTitle(on, host.today), dialog.draft, projects, { draft ->
+                actions.run { Commands.quickAdd(host.env, draft, on) }
+            }, onDismiss, fromPlan.takeIf { dialog.fromPlan })
         }
+        is TodayDialog.FromPlan -> PlanPickDialog(host, dialog.date, dialog.start, dialog.minutes, onDismiss)
         else -> Unit
     }
 }

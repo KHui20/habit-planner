@@ -178,9 +178,9 @@ private fun TabContent(
     }
 }
 
-/** The label size of the bottom bar: the normal one, shrunk so it never grows past 1.3x the base size. */
+/** The label size of the bottom bar and the Today switches: the normal one, shrunk so it never grows past 1.3x the base size. */
 @Composable
-private fun cappedLabelSize(): TextUnit {
+internal fun cappedLabelSize(): TextUnit {
     val base = MaterialTheme.typography.labelMedium.fontSize
     val scale = LocalDensity.current.fontScale
     return if (scale <= MAX_LABEL_SCALE) base else base * (MAX_LABEL_SCALE / scale)

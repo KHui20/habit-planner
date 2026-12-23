@@ -14,6 +14,7 @@ import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.RepeatKind
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** What a Today row needs: the services, the action runner, today's date, and how to open an item or a dialog. */
 class DayHost(
@@ -48,8 +49,18 @@ sealed interface TodayDialog {
 
     data object CopyWeek : TodayDialog
 
+    /** [date] when it is not the shown day; [fromPlan] offers "From Plan list" (the calendar). */
     data class QuickAdd(
         val draft: QuickAddDraft,
+        val date: LocalDate? = null,
+        val fromPlan: Boolean = false,
+    ) : TodayDialog
+
+    /** Pick a task of the Plan list for [date], at [start] for [minutes] when given. */
+    data class FromPlan(
+        val date: LocalDate,
+        val start: LocalTime?,
+        val minutes: Int?,
     ) : TodayDialog
 }
 

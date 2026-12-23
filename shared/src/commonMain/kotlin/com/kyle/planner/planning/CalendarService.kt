@@ -70,20 +70,33 @@ class CalendarService(
         to: LocalDate,
         start: LocalTime? = null,
         minutes: Int? = null,
-    ): CalendarMove {
-        if (from == to) {
-            if (start == null) return CalendarMove.Unchanged
-            timeline.setTimeFrame(itemId, from, start, minutes)
-            return CalendarMove.Retimed
+    ): CalendarMove =
+        when {
+            from != to -> toDay(itemId, from, to, start?.let { TimeFrame(it, minutes) })
+            start == null -> CalendarMove.Unchanged
+            else -> {
+                timeline.setTimeFrame(itemId, from, start, minutes)
+                CalendarMove.Retimed
+            }
         }
+
+    private suspend fun toDay(
+        itemId: String,
+        from: LocalDate,
+        to: LocalDate,
+        frame: TimeFrame?,
+    ): CalendarMove {
         val status =
             days
                 .day(from)
                 .lines
                 .firstOrNull { it.item.id == itemId }
                 ?.status
-        if (status == OccurrenceStatus.DONE || status == OccurrenceStatus.SKIPPED) return CalendarMove.NotOpen(status)
-        return CalendarMove.ToDay(days.moveToDate(itemId, from, to, start?.let { TimeFrame(it, minutes) }))
+        return if (status == OccurrenceStatus.DONE || status == OccurrenceStatus.SKIPPED) {
+            CalendarMove.NotOpen(status)
+        } else {
+            CalendarMove.ToDay(days.moveToDate(itemId, from, to, frame))
+        }
     }
 
     private fun check(

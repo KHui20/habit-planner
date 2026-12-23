@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +63,18 @@ class UiActions(
 
     fun say(message: String) {
         scope.launch { snackbar.showSnackbar(message) }
+    }
+
+    /** [message] with an Undo button that runs [undo]; it replaces whatever is showing. */
+    fun offerUndo(
+        message: String,
+        undo: suspend () -> Unit,
+    ) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) run(undo)
+        }
     }
 }
 

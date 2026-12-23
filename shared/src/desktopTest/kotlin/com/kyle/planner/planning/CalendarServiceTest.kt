@@ -114,27 +114,24 @@ class CalendarServiceTest {
         if (date == day(-3)) ids += listOf("done", "open")
         if (date == day(-2)) ids += "skip"
         if (date == day(6)) ids += listOf("moved", "later")
+        return Expected(ids, referenceDot(date, ids))
+    }
+
+    private fun referenceDot(
+        date: LocalDate,
+        ids: Set<String>,
+    ): DayDot {
         val done = setOf("daily" to day(-3), "daily" to day(-1), "done" to day(-3), "daily" to day(-10))
         val skipped = setOf("skip" to day(-2), "daily" to day(-5))
         val judged = ids.filter { it to date !in skipped }
-        val dot =
-            if (date < TODAY) {
-                val ticked = judged.count { it to date in done }
-                when {
-                    judged.isEmpty() -> DayDot.NONE
-                    ticked == judged.size -> DayDot.ALL_DONE
-                    ticked == 0 -> DayDot.NONE_DONE
-                    else -> DayDot.SOME_DONE
-                }
-            } else {
-                when (judged.size) {
-                    0 -> DayDot.NONE
-                    1, 2 -> DayDot.LIGHT
-                    3, 4, 5 -> DayDot.MEDIUM
-                    else -> DayDot.HEAVY
-                }
-            }
-        return Expected(ids, dot)
+        val ticked = judged.count { it to date in done }
+        return when {
+            judged.isEmpty() -> DayDot.NONE
+            date >= TODAY -> listOf(DayDot.LIGHT, DayDot.LIGHT, DayDot.MEDIUM, DayDot.MEDIUM, DayDot.MEDIUM)[judged.size - 1]
+            ticked == judged.size -> DayDot.ALL_DONE
+            ticked == 0 -> DayDot.NONE_DONE
+            else -> DayDot.SOME_DONE
+        }
     }
 
     @Test
@@ -191,11 +188,21 @@ class CalendarServiceTest {
             planner.schedules.create(Schedule("s-h", "h", Recurrence.Daily, day(-5)))
             place("t", day(1), at(9), 30)
             place("t", day(-1))
-            assertTrue(planning.calendar.range(day(-6), day(6)).days.any { it.lines.isNotEmpty() })
+            assertTrue(
+                planning.calendar
+                    .range(day(-6), day(6))
+                    .days
+                    .any { it.lines.isNotEmpty() },
+            )
 
             planner.projects.delete("p")
 
-            assertTrue(planning.calendar.range(GRID, GRID.plus(41, DateTimeUnit.DAY)).days.all { it.lines.isEmpty() })
+            assertTrue(
+                planning.calendar
+                    .range(GRID, GRID.plus(41, DateTimeUnit.DAY))
+                    .days
+                    .all { it.lines.isEmpty() },
+            )
         }
 
     // ------------------------------------------ acceptance 3: move and undo, cascade on and off ----------------------
@@ -221,7 +228,15 @@ class CalendarServiceTest {
             assertEquals(Triple(at(15), 60, OccurrenceStatus.OPEN), frameOf("a", day(2)))
             assertEquals(at(16), line("c", day(2))?.start)
             assertEquals(OccurrenceStatus.MOVED, line("a", day(1))?.status)
-            assertTrue(planning.calendar.range(day(1), day(1)).days.single().lines.isEmpty(), "moved-away lines are hidden")
+            assertTrue(
+                planning.calendar
+                    .range(day(1), day(1))
+                    .days
+                    .single()
+                    .lines
+                    .isEmpty(),
+                "moved-away lines are hidden",
+            )
 
             assertTrue(planning.days.undoMove("a", day(1)))
 
@@ -333,7 +348,16 @@ class CalendarServiceTest {
             assertEquals(day(0), range.today)
             assertEquals(listOf("early", "late"), range.days[0].timed.map { it.item.id })
             assertTrue(range.days[1].lines.isEmpty())
-            assertEquals(23 * 60, TimeMath.startMinute(range.days[0].timed.last().occurrence, range.dayStart))
+            assertEquals(
+                23 * 60,
+                TimeMath.startMinute(
+                    range.days[0]
+                        .timed
+                        .last()
+                        .occurrence,
+                    range.dayStart,
+                ),
+            )
         }
 
     // ------------------------------------------ observing ------------------------------------------------------------
@@ -342,9 +366,22 @@ class CalendarServiceTest {
     fun theObservedRangeFollowsAWrite() =
         runBlocking<Unit> {
             item("a")
-            assertTrue(planning.calendar.observe(day(0), day(6)).first().days.all { it.lines.isEmpty() })
+            assertTrue(
+                planning.calendar
+                    .observe(day(0), day(6))
+                    .first()
+                    .days
+                    .all { it.lines.isEmpty() },
+            )
             place("a", day(2))
-            assertEquals(1, planning.calendar.observe(day(0), day(6)).first().days[2].lines.size)
+            assertEquals(
+                1,
+                planning.calendar
+                    .observe(day(0), day(6))
+                    .first()
+                    .days[2]
+                    .lines.size,
+            )
         }
 
     // ------------------------------------------ month load on a large database ---------------------------------------

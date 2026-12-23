@@ -84,16 +84,48 @@ fun TodayScreen(
         followed = now
     }
     var dialog by remember { mutableStateOf<TodayDialog?>(null) }
+    var mode by rememberSaveable { mutableStateOf(TodayMode.LIST) }
+    var view by rememberSaveable { mutableStateOf(CalendarView.MONTH) }
+    // the calendar has its own selected day, so that browsing it leaves the list where it was
+    var picked by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf<LocalDate?>(null) }
     val date = shown
     val current = today
     if (date == null || current == null) return
     val host = DayHost(env, LocalActions.current, current, onOpenItem) { dialog = it }
-    DayScaffold(host, date, { shown = it }) { dialog = it }
-    when (val d = dialog) {
+    val calendarDate = picked ?: date
+    val calendar = mode == TodayMode.CALENDAR
+    Column(Modifier.fillMaxSize()) {
+        Switcher(TodayMode.entries, mode, { it.label }, { it.tag }) {
+            if (it == TodayMode.CALENDAR && mode != it) picked = date
+            mode = it
+        }
+        if (calendar) {
+            CalendarScreen(host, view, calendarDate, { view = it }, { picked = it }, dialog != null) {
+                DayScaffold(host, calendarDate, { picked = it }) {
+                    dialog = if (it is TodayDialog.QuickAdd) it.copy(fromPlan = true) else it
+                }
+            }
+        } else {
+            DayScaffold(host, date, { shown = it }) { dialog = it }
+        }
+    }
+    val day = if (calendar) calendarDate else date
+    ShownDialog(host, day, dialog, { if (calendar) picked = it else shown = it }) { dialog = null }
+}
+
+@Composable
+private fun ShownDialog(
+    host: DayHost,
+    date: LocalDate,
+    dialog: TodayDialog?,
+    onShow: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    when (dialog) {
         null -> Unit
         is TodayDialog.MoveTo, is TodayDialog.EditTime, is TodayDialog.CopyTo, is TodayDialog.LogTime ->
-            LineDialogs(host, d) { dialog = null }
-        else -> DayDialogs(host, date, d, { shown = it }) { dialog = null }
+            LineDialogs(host, dialog, onDismiss)
+        else -> DayDialogs(host, date, dialog, onShow, onDismiss)
     }
 }
 
