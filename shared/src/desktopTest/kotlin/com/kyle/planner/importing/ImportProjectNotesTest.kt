@@ -3,6 +3,7 @@ package com.kyle.planner.importing
 import com.kyle.planner.data.TestPlanner
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.planning.Planning
+import com.kyle.planner.planning.PlanningStore
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Commands
 import kotlinx.coroutines.flow.first
@@ -118,10 +119,11 @@ class ImportProjectNotesTest {
             planning.days.setStatus(id, TODAY, OccurrenceStatus.DONE)
             planning.days.setStatus(id, TODAY, OccurrenceStatus.OPEN)
             assertEquals(false, stated())
-            // skipping a ticked line takes its tick away
+            // a skip of a ticked day says nothing about the task: another day may still be ticked
+            planning.days.setStatus(id, TODAY, OccurrenceStatus.DONE)
             planning.days.setStatus(id, TOMORROW, OccurrenceStatus.DONE)
-            assertEquals(true, stated())
             planning.days.setStatus(id, TOMORROW, OccurrenceStatus.SKIPPED)
-            assertEquals(false, stated())
+            assertEquals(true, stated())
+            assertTrue(id in PlanningStore(planner).loadAll().doneItemIds)
         }
 }
