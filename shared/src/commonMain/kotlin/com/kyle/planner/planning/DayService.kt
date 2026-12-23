@@ -67,6 +67,10 @@ class DayService(
             val (from, to) = weekOf(date)
             val data = store.load(from, to)
             val item = requireNotNull(data.itemsById[itemId]) { "no live item $itemId" }
+            // a later tick or untick replaces what an import stated about the task
+            if (item.doneOverride != null && status != OccurrenceStatus.SKIPPED) {
+                write.items.update(itemId) { it.copy(doneOverride = status == OccurrenceStatus.DONE) }
+            }
             DayEdits.status(data, item, date, status, clock.now()).also { write.writeOccurrence(it) }
         }
 

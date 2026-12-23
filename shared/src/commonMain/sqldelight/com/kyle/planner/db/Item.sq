@@ -14,7 +14,11 @@ CREATE TABLE item (
     target_minutes INTEGER,
     sort_key TEXT NOT NULL DEFAULT '',
     archived INTEGER AS Boolean NOT NULL DEFAULT 0,
-    deleted INTEGER AS Boolean NOT NULL DEFAULT 0
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0,
+    -- v3: the row's id in the system it was imported from (NULL for rows made in the app).
+    external_id TEXT,
+    -- v3: "done" as last stated by an import or a later tick; NULL = derived from the occurrences alone.
+    done_override INTEGER AS Boolean
 );
 
 CREATE INDEX item_parent ON item(parent_id);
@@ -29,3 +33,10 @@ SELECT * FROM item WHERE deleted = 0 ORDER BY sort_key, id;
 
 selectChildIds:
 SELECT id, deleted FROM item WHERE parent_id = ?;
+
+-- Trashed rows included (the import must see them).
+selectAll:
+SELECT * FROM item ORDER BY id;
+
+selectByExternalId:
+SELECT id FROM item WHERE external_id = ?;

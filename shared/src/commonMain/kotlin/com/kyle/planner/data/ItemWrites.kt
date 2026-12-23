@@ -20,6 +20,7 @@ class ItemWrites(
     ) {
     override fun create(entity: Item) {
         requireNoCycle(entity.id, entity.parentId)
+        requireFreeExternalId(entity.id, entity.externalId)
         super.create(entity)
     }
 
@@ -28,7 +29,10 @@ class ItemWrites(
         transform: (Item) -> Item,
     ): Item? =
         super.update(id) { current ->
-            transform(current).also { if (it.parentId != current.parentId) requireNoCycle(id, it.parentId) }
+            transform(current).also {
+                if (it.parentId != current.parentId) requireNoCycle(id, it.parentId)
+                if (it.externalId != current.externalId) requireFreeExternalId(id, it.externalId)
+            }
         }
 
     /** Deletes the item and its live descendants, stopping their running timers at the delete instant. */
@@ -38,6 +42,16 @@ class ItemWrites(
             timeEntries.stopRunning(at) { OccurrenceId.parseOrNull(it.occurrenceId)?.first == target }
             super.delete(target)
         }
+    }
+
+    /** `externalId` is unique among items, trashed ones included. Not a database constraint: a merge must not fail. */
+    private fun requireFreeExternalId(
+        id: String,
+        externalId: String?,
+    ) {
+        if (externalId == null) return
+        val taken = queries.selectByExternalId(externalId).executeAsList().any { it != id }
+        require(!taken) { "another item already has the external id $externalId" }
     }
 
     private fun requireNoCycle(

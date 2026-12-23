@@ -1,6 +1,8 @@
 package com.kyle.planner.ui.model
 
 import com.kyle.planner.domain.ProjectContents
+import com.kyle.planner.importing.ImportParseResult
+import com.kyle.planner.importing.ImportSummary
 import com.kyle.planner.planning.MoveResult
 import kotlinx.datetime.LocalDate
 
@@ -34,6 +36,48 @@ object Messages {
         return "It has $tasks$habits (subtasks, scheduled and done ones included). The project and everything in it " +
             "go to the trash. Logged time stays in stats. There is no Restore button yet."
     }
+
+    /** The import preview, one paragraph each; only what applies. */
+    fun importPreview(s: ImportSummary): List<String> =
+        listOfNotNull(
+            "Projects: ${s.projectsAdded} to add, ${s.projectsUpdated} to update",
+            "Tasks and subtasks: ${s.tasksAdded} to add, ${s.tasksUpdated} to update",
+            if (s.unchanged > 0) "${count(s.unchanged, "row")} already match the file" else null,
+            if (s.markedDone + s.reopened > 0) {
+                "The file wins on done: ${s.markedDone} will be marked done, ${s.reopened} reopened. " +
+                    "Ticks on days, history and logged time are not changed."
+            } else {
+                null
+            },
+            trashed(s),
+            if (s.skippedUnderTrash > 0) {
+                "Not added, because their project or parent task is in the trash: ${count(s.skippedUnderTrash, "task")}"
+            } else {
+                null
+            },
+            if (s.projectNotesIgnored > 0) {
+                "Project notes are not stored (${count(s.projectNotesIgnored, "project")} with notes)"
+            } else {
+                null
+            },
+            if (s.changesNothing) null else "Nothing is deleted.",
+        )
+
+    private fun trashed(s: ImportSummary): String? {
+        if (s.trashedProjects + s.trashedTasks == 0) return null
+        return "In the trash here, so left there and not updated: " +
+            count(s.trashedProjects, "project") + ", " + count(s.trashedTasks, "task")
+    }
+
+    fun importErrors(problems: ImportParseResult.Invalid): List<String> {
+        val more = problems.total - problems.errors.size
+        return problems.errors.map { "${it.path}: ${it.message}" } +
+            listOfNotNull(if (more > 0) "…and ${count(more, "more error")}" else null)
+    }
+
+    fun imported(s: ImportSummary): String =
+        "Imported: ${count(s.projectsAdded, "project")} and ${count(s.tasksAdded, "task")} added, " +
+            "${s.projectsUpdated + s.tasksUpdated} updated"
 
     private fun count(
         n: Int,

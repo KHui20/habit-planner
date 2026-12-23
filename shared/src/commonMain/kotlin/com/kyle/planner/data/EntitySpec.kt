@@ -30,7 +30,10 @@ abstract class EntitySpec(
         nullable: Boolean = false,
     ): Column = add(field, ColumnType.INTEGER, nullable) { true }
 
-    protected fun boolean(field: String): Column = add(field, ColumnType.BOOLEAN, false) { true }
+    protected fun boolean(
+        field: String,
+        nullable: Boolean = false,
+    ): Column = add(field, ColumnType.BOOLEAN, nullable) { true }
 
     protected fun json(
         field: String,

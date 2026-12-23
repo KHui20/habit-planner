@@ -3,6 +3,7 @@ package com.kyle.planner.planning
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.Tx
 import com.kyle.planner.domain.Occurrence
+import com.kyle.planner.importing.ImportService
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -17,6 +18,7 @@ class Planning(
     val copy = CopyService(planner, store)
     val stats = StatsService(planner, store)
     val timeLog = TimeLogService(planner, store)
+    val importer = ImportService(planner)
 }
 
 /** Writes [occurrence] over the stored row for its item and day. */

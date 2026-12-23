@@ -31,6 +31,10 @@ object UiTags {
     const val ZONE_DEVICE = "zone_device"
     const val ZONE = "zone"
     const val VERSION = "version"
+    const val IMPORT = "import_projects"
+    const val IMPORT_PREVIEW = "import_preview"
+    const val IMPORT_ERRORS = "import_errors"
+    const val IMPORT_CONFIRM = "import_confirm"
 
     fun projectHandle(projectId: String): String = "project_handle_$projectId"
 

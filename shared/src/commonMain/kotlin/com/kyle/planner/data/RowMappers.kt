@@ -21,7 +21,7 @@ import com.kyle.planner.db.Settings as SettingsRow
 
 // Table row -> domain object. Rows are normalised on read (merged state may be imperfect).
 
-fun ProjectRow.toDomain(): Project = Project(id, name, color, archived, sort_key, deleted)
+fun ProjectRow.toDomain(): Project = Project(id, name, color, archived, sort_key, deleted, external_id)
 
 fun ItemRow.toDomain(): Item =
     Item(
@@ -39,6 +39,8 @@ fun ItemRow.toDomain(): Item =
         sortKey = sort_key,
         archived = archived,
         deleted = deleted,
+        externalId = external_id,
+        doneOverride = done_override,
     )
 
 /** Null when the row is incomplete (a merge can leave a schedule row without item, start or valid rule). */

@@ -17,6 +17,29 @@ class ProjectWrites(
         { null },
         { queries.selectById(it).executeAsOneOrNull()?.toDomain() },
     ) {
+    override fun create(entity: Project) {
+        requireFreeExternalId(entity.id, entity.externalId)
+        super.create(entity)
+    }
+
+    override fun update(
+        id: String,
+        transform: (Project) -> Project,
+    ): Project? =
+        super.update(id) { current ->
+            transform(current).also { if (it.externalId != current.externalId) requireFreeExternalId(id, it.externalId) }
+        }
+
+    /** `externalId` is unique among projects, trashed ones included. Not a database constraint: a merge must not fail. */
+    private fun requireFreeExternalId(
+        id: String,
+        externalId: String?,
+    ) {
+        if (externalId == null) return
+        val taken = queries.selectByExternalId(externalId).executeAsList().any { it != id }
+        require(!taken) { "another project already has the external id $externalId" }
+    }
+
     /**
      * Moves the project and everything in it to the trash (D29): tombstones only, items through the item delete
      * (which stops their running timers). Time entries and occurrences are kept.

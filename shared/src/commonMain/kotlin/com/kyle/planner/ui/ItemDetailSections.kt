@@ -164,6 +164,8 @@ internal suspend fun setDone(
             .filter { it.status == OccurrenceStatus.DONE && (item.kind == ItemKind.TASK || it.date == date) }
             .map { it.date }
     doneDays.forEach { days.setStatus(item.id, it, OccurrenceStatus.OPEN) }
+    // a task that is done only because an import said so has no done day to reopen
+    env.planner.items.update(item.id) { if (it.doneOverride == true) it.copy(doneOverride = false) else it }
 }
 
 /** "Time and streak" and the "Last 14 days" strip. */

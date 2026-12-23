@@ -7,4 +7,6 @@ data class Project(
     val archived: Boolean = false,
     val sortKey: String = "",
     val deleted: Boolean = false,
+    /** The id in the system the project was imported from; unique among projects. */
+    val externalId: String? = null,
 )

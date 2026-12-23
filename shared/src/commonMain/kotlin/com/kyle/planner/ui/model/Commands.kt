@@ -47,7 +47,8 @@ object Commands {
         if (line.item.kind == ItemKind.HABIT) {
             return env.planning.copy.copyOccurrence(line.item.id, line.occurrence.date, date)
         }
-        val copy = line.item.copy(id = p.ids.newId(), sortKey = nextSortKey(p))
+        // a copy is a new task: it is not the imported row, and it starts not done
+        val copy = line.item.copy(id = p.ids.newId(), sortKey = nextSortKey(p), externalId = null, doneOverride = null)
         p.items.create(copy)
         return env.planning.backlog.addToDay(copy.id, date, line.start, line.minutes, line.startDayOffset) != null
     }

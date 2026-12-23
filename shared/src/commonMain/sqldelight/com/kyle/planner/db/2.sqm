@@ -1,0 +1,4 @@
+-- v2 -> v3 (T-017, additive only): import keys, and the done state an import states.
+ALTER TABLE project ADD COLUMN external_id TEXT;
+ALTER TABLE item ADD COLUMN external_id TEXT;
+ALTER TABLE item ADD COLUMN done_override INTEGER;

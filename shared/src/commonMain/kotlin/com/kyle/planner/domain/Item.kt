@@ -18,6 +18,10 @@ data class Item(
     val sortKey: String = "",
     val archived: Boolean = false,
     val deleted: Boolean = false,
+    /** The id in the system the item was imported from; unique among items. */
+    val externalId: String? = null,
+    /** A task's done state as stated by an import (or a later tick); null = derived from its occurrences. */
+    val doneOverride: Boolean? = null,
 ) {
     fun validationError(): String? =
         when {

@@ -64,6 +64,7 @@ fun SettingsScreen(env: AppEnv) {
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             DaySettings(s, { picker = DAY_START_PICKER }, update)
             ZoneSettings(env, s, { picker = ZONE_PICKER }, update)
+            DataSettings(env)
             About(env)
         }
         when (picker) {
@@ -102,6 +103,14 @@ private fun ZoneSettings(
         update { it.copy(timeZoneId = if (on) null else device) }
     }
     s.timeZoneId?.let { SettingRow("Time zone", it, "All dates and times follow this zone", ZONE_PICKER, onPickZone) }
+}
+
+@Composable
+private fun DataSettings(env: AppEnv) {
+    SectionHeader("Data")
+    ImportSettings(env) { pick ->
+        SettingRow("Import projects", "Choose file", "Add or update projects and tasks from a JSON file", UiTags.IMPORT, pick)
+    }
 }
 
 @Composable

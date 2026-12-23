@@ -46,11 +46,7 @@ class PlanningStore(
                 .selectOpen()
                 .executeAsList()
                 .map { it.toDomain() }
-        val done =
-            db.occurrenceQueries
-                .selectDoneItemIds()
-                .executeAsList()
-                .toSet()
+        val done = DoneState.doneItemIds(db.occurrenceQueries.selectDoneItemIds().executeAsList(), items)
         // A deleted item's time leaves the totals, except when it went to the trash with its project (D29).
         val entries =
             (db.timeEntryQueries.selectLive().executeAsList() + db.timeEntryQueries.selectOfTrashedProjects(::Time_entry).executeAsList())
