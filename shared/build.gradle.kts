@@ -81,4 +81,6 @@ tasks.withType<Test>().configureEach {
     val specDir = rootProject.layout.projectDirectory.dir("docs/spec")
     inputs.dir(specDir).withPropertyName("specDir")
     systemProperty("planner.specDir", specDir.asFile.absolutePath)
+    // ImportServiceTest reads the converted Asana export beside it
+    inputs.dir(rootProject.layout.projectDirectory.dir("docs/import")).withPropertyName("importDir")
 }
