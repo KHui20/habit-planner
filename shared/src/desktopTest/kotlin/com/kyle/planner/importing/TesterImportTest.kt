@@ -156,7 +156,7 @@ private class World(
     }
 
     suspend fun step() {
-        val choice = random.nextInt(20)
+        val choice = random.nextInt(21)
         try {
             when (choice) {
                 0 ->
@@ -223,6 +223,11 @@ private class World(
                         planner.projects.delete(it["id"]!!)
                         keptByProject += before - liveItems().map { row -> row["id"]!! }.toSet()
                     }
+                // D49: notes written in the app (Edit project), sometimes cleared
+                17 ->
+                    liveProjects().pick()?.let {
+                        planner.projects.update(it["id"]!!) { p -> p.copy(notes = listOf("", "app a", "app b").random(random)) }
+                    }
                 else -> importAndCheck(randomFile())
             }
         } catch (refused: IllegalStateException) {
@@ -270,6 +275,7 @@ private class World(
                 ImportProject(
                     id,
                     "Name " + random.nextInt(3),
+                    notes = listOf(null, null, "", "pn1", "pn2").random(random),
                     tasks =
                         List(random.nextInt(0, 4)) {
                             it
@@ -379,6 +385,15 @@ private class World(
             val row = newProjects.values.single { it["external_id"] == ext }
             assertEquals("0", row["deleted"], "project $ext")
             assertEquals(project.name, row["name"])
+            // D49 / D50: absent keeps; "" clears what is there but writes nothing where there were none
+            val old = oldProjects[row["id"]]?.get("notes")
+            val notes =
+                when {
+                    project.notes == null -> old
+                    project.notes.isEmpty() && old == null -> null
+                    else -> project.notes
+                }
+            assertEquals(notes, row["notes"], "notes of project $ext (file ${project.notes}, before $old)")
         }
         for ((ext, task) in fileTasks) {
             val row = newItems.values.single { it["external_id"] == ext }
@@ -431,14 +446,14 @@ private class World(
         for ((id, old) in oldProjects) {
             val now = newProjects.getValue(id)
             val row = old["external_id"]?.let { fileProjects[it] }
-            val allowed = if (row == null) setOf("deleted") else setOf("deleted", "name")
+            val allowed = if (row == null) setOf("deleted") else setOf("deleted", "name", "notes")
             assertEquals(old - allowed, now - allowed, "project $id: a column the import must not touch changed")
             if (now["deleted"] != old["deleted"]) {
                 assertEquals("1" to "0", old["deleted"] to now["deleted"], "import deleted project $id")
                 assertTrue(row != null || id in neededProjects, "restored project $id which the file does not need")
             }
             if (row != null && old["deleted"] == "0") {
-                if (old["name"] != now["name"]) projectsUpdated++ else unchanged++
+                if (old["name"] != now["name"] || old["notes"] != now["notes"]) projectsUpdated++ else unchanged++
             }
         }
         val restoredItems = oldItems.keys.count { oldItems.getValue(it)["deleted"] != newItems.getValue(it)["deleted"] }
@@ -584,6 +599,7 @@ class TesterImportTest {
             ImportProject(
                 "P",
                 projectName,
+                notes = "notes $projectName",
                 tasks =
                     listOfNotNull(
                         ImportTask("A", "A $projectName", done = done, subtasks = listOf(ImportTask("A1", "A1", done = done))),
@@ -591,7 +607,7 @@ class TesterImportTest {
                         if (extra) ImportTask("N", "new", done = true) else null,
                     ),
             ),
-            if (extra) ImportProject("Q", "new project", tasks = listOf(ImportTask("N2", "new too"))) else null,
+            if (extra) ImportProject("Q", "new project", notes = "Q notes", tasks = listOf(ImportTask("N2", "new too"))) else null,
         ),
     )
 
@@ -655,6 +671,182 @@ class TesterImportTest {
             println("atomicity: every one of ${n - 1} write statements failed in turn")
             assertTrue(n > 100)
         }
+
+    // ------------------------------------------------ project notes (D49, D50) ---------------------------------------
+
+    @Test
+    fun projectNotesFollowTheFileForEveryCombination() =
+        runBlocking<Unit> {
+            val odd = "  Ä 漢字 \uD83C\uDFAF\n\n\"q\" \\ ' ; -- "
+            // null = the key is absent from the file
+            val stated = listOf(null, "null", "\"\"", JsonPrimitive("new").toString(), JsonPrimitive(odd).toString(), "\"   \"")
+            for (before in listOf(null, "", "old", odd)) {
+                for (value in stated) {
+                    val t = TestPlanner("a")
+                    val importer = Planning(t.planner).importer
+                    t.planner.projects.create(Project("p", "N", externalId = "x", notes = before))
+                    val field = if (value == null) "" else ""","notes":$value"""
+                    val parsed =
+                        ImportParser.parse(
+                            doc("""[{"externalId":"x","name":"N"$field},{"externalId":"y","name":"M"$field}]""").encodeToByteArray(),
+                        )
+                    assertTrue(parsed is ImportParseResult.Valid, "$parsed")
+                    val text = value?.let { (Json.parseToJsonElement(it) as? JsonPrimitive)?.contentOrNull ?: "" }
+                    val expected = if (text == null || (text == "" && before == null)) before else text
+                    val logged =
+                        t.planner.changes
+                            .all()
+                            .size
+                    val summary = importer.apply(parsed.file)
+                    val rows =
+                        t.driver
+                            .table("project")
+                            .values
+                            .associateBy { it["external_id"] }
+                    val case = "before=$before file=$value"
+                    assertEquals(expected, rows.getValue("x")["notes"], case)
+                    assertEquals(text?.ifEmpty { null }, rows.getValue("y")["notes"], "new project, $case")
+                    val changed = expected != before
+                    assertEquals(if (changed) 1 to 0 else 0 to 1, summary.projectsUpdated to summary.unchanged, case)
+                    val notesWrites =
+                        t.planner.changes
+                            .all()
+                            .drop(logged)
+                            .count { it.key.field == "notes" }
+                    assertEquals((if (changed) 1 else 0) + (if (text.isNullOrEmpty()) 0 else 1), notesWrites, case)
+                    assertTrue(importer.apply(parsed.file).changesNothing, case)
+                }
+            }
+            for (wrong in listOf("1", "true", "[]", "{}")) {
+                assertEquals(listOf("\$.projects[0].notes"), invalidPaths(doc("""[{"externalId":"x","name":"N","notes":$wrong}]""")))
+            }
+        }
+
+    // ------------------------------------------------ skip and unskip (N1) -------------------------------------------
+
+    @Test
+    fun skipAndUnskipLeaveAnImportedStateWhileTickAndUntickReplaceIt() =
+        runBlocking<Unit> {
+            for (done in listOf(true, false)) {
+                val t = TestPlanner("a")
+                val p = Planning(t.planner)
+
+                fun file(state: Boolean) = ImportFile(listOf(ImportProject("P", "P", tasks = listOf(ImportTask("A", "A", done = state)))))
+                p.importer.apply(file(done))
+                val id =
+                    t.planner.items
+                        .observeAll()
+                        .first()
+                        .single()
+                        .id
+
+                fun isDone() = id in PlanningStore(t.planner).loadAll().doneItemIds
+                if (!done) {
+                    // a repeating task with a ticked day that a file then reopens: the override says "not done"
+                    t.planner.schedules.create(Schedule("s", id, Recurrence.Daily, day(-3)))
+                    p.days.setStatus(id, day(-1), OccurrenceStatus.DONE)
+                    p.importer.apply(file(false))
+                } else {
+                    p.backlog.addToDay(id, day(0))
+                }
+                assertEquals(done, isDone())
+                repeat(3) {
+                    p.days.setStatus(id, day(0), OccurrenceStatus.SKIPPED)
+                    assertEquals(done, isDone(), "skip of an open day")
+                    p.days.setStatus(id, day(0), OccurrenceStatus.OPEN)
+                    assertEquals(done, isDone(), "unskip")
+                }
+                // the user's own tick and untick still replace what the file said
+                p.days.setStatus(id, day(0), OccurrenceStatus.SKIPPED)
+                p.days.setStatus(id, day(0), OccurrenceStatus.DONE)
+                assertTrue(isDone(), "tick of a skipped day")
+                p.days.setStatus(id, day(0), OccurrenceStatus.OPEN)
+                assertEquals(false, isDone(), "untick")
+            }
+        }
+
+    // ------------------------------------------------ repeated keys ---------------------------------------------------
+
+    /** Random JSON with keys and strings made of the scanner's special characters; [first] is the first repeated key. */
+    private class RandomJson(
+        private val random: Random,
+    ) {
+        var first: String? = null
+        private val words = listOf("a", "b", "notes", "", "{", "}", "[", ",", ":", "\"", "\\", "\":", "é", "\n", "x y", "\uD83C\uDFAF")
+
+        private fun space() = listOf("", "", " ", "\n", "\t", "\r\n  ").random(random)
+
+        /** The word as a JSON string, sometimes with every character escaped (the same key, another spelling). */
+        private fun quoted(word: String) =
+            if (random.nextInt(4) == 0) {
+                word.map { "\\u" + it.code.toString(16).padStart(4, '0') }.joinToString("", "\"", "\"")
+            } else {
+                JsonPrimitive(word).toString()
+            }
+
+        fun value(
+            path: String,
+            depth: Int,
+        ): String =
+            space() +
+                when (if (depth > 3) random.nextInt(2) else random.nextInt(4)) {
+                    0 -> listOf("1", "true", "null", "-2.5e3").random(random)
+                    1 -> quoted(words.random(random))
+                    2 -> (0 until random.nextInt(4)).joinToString(",", "[", space() + "]") { value("$path[$it]", depth + 1) }
+                    else -> obj(path, depth)
+                } + space()
+
+        private fun obj(
+            path: String,
+            depth: Int,
+        ): String {
+            val used = mutableSetOf<String>()
+            return (0 until random.nextInt(6)).joinToString(",", "{", space() + "}") {
+                val key = words.random(random)
+                if (!used.add(key) && first == null) first = "$path.$key"
+                space() + quoted(key) + space() + ":" + value("$path.$key", depth + 1)
+            }
+        }
+    }
+
+    @Test
+    fun aRepeatedKeyIsFoundExactlyWhenOneObjectHasIt() {
+        var with = 0
+        var without = 0
+        for (seed in 0 until 6000) {
+            val json = RandomJson(Random(seed))
+            val text = json.value("$", 0)
+            val result = ImportParser.parse(text.encodeToByteArray())
+            assertTrue(result is ImportParseResult.Invalid)
+            val repeated = result.errors.singleOrNull()?.takeIf { it.message == "appears twice in the same object" }
+            assertEquals(json.first, repeated?.path, "seed $seed: $text")
+            if (json.first == null) without++ else with++
+        }
+        assertTrue(with > 500 && without > 500, "$with / $without")
+    }
+
+    @Test
+    fun mangledFilesNeverThrow() {
+        val good = File("../docs/import/asana-open-tasks.json").readText().take(1500) + "]}]}"
+        val small = """{"format":"planner-import","version":1,"projects":[{"externalId":"p\\\"","name":"n","notes":"{[,:","tasks":[]}]}"""
+        val alphabet = "{}[]\",:\\ a1\n\u0001"
+        val random = Random(20261223)
+        repeat(30_000) {
+            val text = StringBuilder(if (random.nextBoolean()) small else good)
+            repeat(random.nextInt(1, 5)) {
+                val at = random.nextInt(maxOf(1, text.length))
+                if (text.isEmpty()) text.append("{")
+                when (random.nextInt(4)) {
+                    0 -> text.deleteAt(at)
+                    1 -> text.insert(at, alphabet.random(random))
+                    2 -> text.setCharAt(at, alphabet.random(random))
+                    else -> text.setLength(at + 1)
+                }
+            }
+            val outcome = runCatching { ImportParser.parse(text.toString().encodeToByteArray()) }
+            assertTrue(outcome.isSuccess, "threw ${outcome.exceptionOrNull()} for $text")
+        }
+    }
 
     // ------------------------------------------------ the real file -------------------------------------------------
 

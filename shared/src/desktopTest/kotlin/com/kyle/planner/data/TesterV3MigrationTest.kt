@@ -167,6 +167,19 @@ class TesterV3MigrationTest {
     @Test
     fun killedAfterTheCommit() = killedAt("afterCommit")
 
+    @Test
+    fun theGoldenV3FixtureHoldsTheRowsOfV2AndNothingInTheNewColumns() =
+        inTempDir { dir ->
+            val v2 = tables(dir.resolve("v2.db").also { Files.write(it, golden(2)) })
+            val v3 = tables(dir.resolve("v3.db").also { Files.write(it, golden(3)) })
+            assertEquals(v2.keys, v3.keys)
+            for ((table, rows) in v2) {
+                val new = added[table].orEmpty()
+                assertEquals(rows, v3.getValue(table).map { it - new }, table)
+                assertTrue(v3.getValue(table).all { row -> new.all { it in row && row[it] == null } }, table)
+            }
+        }
+
     /**
      * v2 (what Kyle has) must match column for column, order included. A v1 file has `occurrence.pushed` last (1.sqm
      * appended it), so there the order is ignored; SQLDelight writes every column name out, and
