@@ -57,3 +57,6 @@ Format: `D# | date | decision | consequences`.
 | D43 | 2026-12-23 | Tapping the project name in an item's path opens Plan at that project | Added to T-018; closes T-020 finding F-1 |
 | D44 | 2026-12-23 | Deleting a project also trashes the habits that belong to it (counted separately in the confirmation) | T-018 as built; restorable with T-022 |
 | D45 | 2026-12-23 | Deleting a single task or habit keeps its logged time in Stats, as a project delete does (changes 0.1.x behaviour) | Built with T-022, not part of T-018 |
+| D46 | 2026-12-23 | The Tester may update its own tests for schema v3, keeping every check that existing data is unchanged | T-017; Orchestrator reviews the Tester-file diff |
+| D47 | 2026-12-23 | Import: the file's done / not-done state also ticks / unticks the days the task is scheduled on (supersedes T-017's "never touches occurrences" for completion only) | History and Stats change accordingly; times, schedules and timers still untouched; the preview shows how many day ticks change |
+| D48 | 2026-12-23 | Import: a task or project in the file that is in the trash is restored and updated (the file wins) | Import still never deletes |

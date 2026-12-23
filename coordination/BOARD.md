@@ -75,6 +75,8 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Preview shows counts of projects/tasks to add and update; nothing is written until confirmed. One atomic write.
 - Re-import matches on `externalId`: updates title, notes, due date, done; adds new rows; never deletes; never touches times, schedules, timers or occurrences.
 - Schema v3 part 1: additive storage for `externalId` on project and item (unique per type). Migration backs up the DB file first; golden-db v2→v3 test green.
+- (D47) When the file's done state differs from the app's, the task's existing day lines are ticked / unticked to match; only completion changes on an occurrence. Lines that are moved-away or skipped, and repeating tasks' days, are left as they are. The preview shows the number of day ticks and unticks.
+- (D48) A matched project or task that is in the trash is restored (with any parent it needs) and updated; rows deleted with it that are not in the file stay deleted. The preview shows how many are restored.
 - Test with the converted file from Kyle's Asana export (`docs/import/asana-open-tasks.json`, produced by `tools/asana_csv_to_planner.py`).
 
 ### T-016
