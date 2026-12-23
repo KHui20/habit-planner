@@ -55,3 +55,5 @@ Format: `D# | date | decision | consequences`.
 | D41 | 2026-12-23 | Calendar month view on phones shows item titles as chips (up to three, then +N); tapping a date opens that day | T-016 |
 | D42 | 2026-12-23 | T-022 is built after the calendar (order T-018, T-017, T-016, T-022) | Confirms D38 |
 | D43 | 2026-12-23 | Tapping the project name in an item's path opens Plan at that project | Added to T-018; closes T-020 finding F-1 |
+| D44 | 2026-12-23 | Deleting a project also trashes the habits that belong to it (counted separately in the confirmation) | T-018 as built; restorable with T-022 |
+| D45 | 2026-12-23 | Deleting a single task or habit keeps its logged time in Stats, as a project delete does (changes 0.1.x behaviour) | Built with T-022, not part of T-018 |

@@ -67,6 +67,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Delete of task/subtask/project is a soft delete of the whole subtree; Plan, Today and Calendar hide deleted rows unless "Show deleted" is on; shown rows are greyed with Restore, which restores exactly the same subtree.
 - "Moved to …" rows hidden by default; "Show moved" reveals them with Undo move. Both toggles default off (D25).
 - On app start, rows deleted ≥ 30 days ago (deletion time from `field_clock`) are erased with their time entries' links handled so stats and export keep logged minutes; their change-log rows are dropped when every known peer has synced past the delete (single device: immediately).
+- (D45) Deleting a single task or habit keeps its logged minutes in Stats and export, the same as a project delete.
 - No schema change. Golden-db test green.
 
 ### T-017
