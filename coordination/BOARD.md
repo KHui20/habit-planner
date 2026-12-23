@@ -15,7 +15,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | done | kyle | T-020 | needs-kyle | 0 | docs/spec/t021-smoke-script.md |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | done | orch | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-016 | | 0 | |
-| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | in-dev | developer | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
+| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | in-test | tester | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
 | T-016 | v0.2 | Calendar view: month, week, day | backlog | developer | T-017 | | 0 | |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | backlog | developer | T-022 | | 0 | |
 | T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
