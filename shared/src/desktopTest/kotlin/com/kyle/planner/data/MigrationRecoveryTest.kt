@@ -90,7 +90,7 @@ class MigrationRecoveryTest {
 
             val driver = JvmDriverFactory(file).create()
             driver.close()
-            assertEquals("2", scalar(file, "PRAGMA user_version"))
+            assertEquals(PlannerDatabase.Schema.version.toString(), scalar(file, "PRAGMA user_version"))
             assertEquals("50", scalar(file, "SELECT count(*) FROM item"))
             assertContentEquals(original, Files.readAllBytes(dir.resolve("planner.db.bak-v1")), "backup still the original")
             assertEquals(null, fileBackedDatabase(file.toString()).readMarker())

@@ -1,5 +1,6 @@
 import kotlin.Boolean;
 
+-- v3 (2.sqm) appended external_id: the row's id in the system it was imported from; NULL for rows made in the app.
 CREATE TABLE project (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL DEFAULT '',
@@ -7,7 +8,6 @@ CREATE TABLE project (
     archived INTEGER AS Boolean NOT NULL DEFAULT 0,
     sort_key TEXT NOT NULL DEFAULT '',
     deleted INTEGER AS Boolean NOT NULL DEFAULT 0,
-    -- v3: the row's id in the system it was imported from (NULL for rows made in the app).
     external_id TEXT
 );
 

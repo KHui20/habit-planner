@@ -5,17 +5,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * T-019: SQLDelight must generate exactly the schema of 0.1.0 (docs/spec/schema-v2-from-apk.sql):
- * the CREATE statements of a new database plus the v1 -> v2 migration, compared with whitespace normalised.
+ * The schema of 0.1.x (docs/spec/schema-v2-from-apk.sql, extracted from the APK) stays the base of every later one:
+ * a new database is that schema plus the columns of v3, and each migration only adds columns.
  */
 class SchemaFromApkTest {
+    /** What v3 appends to the v2 CREATE statements. */
+    private val v3Columns = listOf(", external_id TEXT", ", done_override INTEGER")
+
     @Test
-    fun schemaVersionIsTwo() {
-        assertEquals(2L, PlannerDatabase.Schema.version)
+    fun schemaVersionIsThree() {
+        assertEquals(3L, PlannerDatabase.Schema.version)
     }
 
     @Test
-    fun generatedStatementsEqualTheApkSchema() {
+    fun generatedStatementsAreTheApkSchemaPlusTheNewColumns() {
         val create = RecordingDriver(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY))
         PlannerDatabase.Schema.create(create)
 
@@ -24,21 +27,42 @@ class SchemaFromApkTest {
         migrate.statements.clear()
         PlannerDatabase.Schema.migrate(migrate, 1, 2)
 
-        val generated = (create.statements + migrate.statements).map(SpecFiles::normalise).sorted()
+        val v2 = create.statements.map { sql -> v3Columns.fold(SpecFiles.normalise(sql)) { text, column -> text.replace(column, "") } }
+        val generated = (v2 + migrate.statements.map(SpecFiles::normalise)).sorted()
         val spec = SpecFiles.schemaStatements().sorted()
         assertEquals(20, spec.size, "11 tables, 8 indexes and 1 migration statement")
         assertEquals(spec.joinToString("\n"), generated.joinToString("\n"))
     }
 
     @Test
-    fun migrationIsOnlyThePushedColumn() {
-        val driver = RecordingDriver(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY))
-        V1Schema.create(driver)
-        driver.statements.clear()
-        PlannerDatabase.Schema.migrate(driver, 1, 2)
+    fun oneToTwoIsOnlyThePushedColumn() {
         assertEquals(
             listOf("ALTER TABLE occurrence ADD COLUMN pushed TEXT NOT NULL DEFAULT '[]'"),
-            driver.statements.map(SpecFiles::normalise),
+            statementsOfMigration(1, 2),
         )
+    }
+
+    @Test
+    fun twoToThreeOnlyAddsNullableColumns() {
+        assertEquals(
+            listOf(
+                "ALTER TABLE project ADD COLUMN external_id TEXT",
+                "ALTER TABLE item ADD COLUMN external_id TEXT",
+                "ALTER TABLE item ADD COLUMN done_override INTEGER",
+            ),
+            statementsOfMigration(2, 3),
+        )
+    }
+
+    private fun statementsOfMigration(
+        from: Long,
+        to: Long,
+    ): List<String> {
+        val driver = RecordingDriver(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY))
+        V1Schema.create(driver)
+        PlannerDatabase.Schema.migrate(driver, 1, from)
+        driver.statements.clear()
+        PlannerDatabase.Schema.migrate(driver, from, to)
+        return driver.statements.map(SpecFiles::normalise)
     }
 }

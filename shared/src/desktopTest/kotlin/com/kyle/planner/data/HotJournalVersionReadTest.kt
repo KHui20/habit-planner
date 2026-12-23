@@ -1,5 +1,6 @@
 package com.kyle.planner.data
 
+import com.kyle.planner.db.PlannerDatabase
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -40,7 +41,7 @@ class HotJournalVersionReadTest {
                 .getInt(1)
         }
 
-    /** A v2 database as a process killed in the middle of a commit leaves it: file plus a hot `-journal` (TRUNCATE mode). */
+    /** A current-schema database as a process killed in the middle of a commit leaves it: file plus a hot `-journal` (TRUNCATE mode). */
     private fun hotJournalState(dir: Path): Path {
         val live = Files.createDirectories(dir.resolve("live")).resolve("planner.db")
         val state = Files.createDirectories(dir.resolve("state")).resolve("planner.db")
@@ -65,7 +66,7 @@ class HotJournalVersionReadTest {
             assertFailsWith<SQLException> { version(readOnly, openMode = 1) }
 
             val readWrite = hotJournalState(dir.resolve("b"))
-            assertEquals(2, version(readWrite, openMode = 2))
+            assertEquals(PlannerDatabase.Schema.version.toInt(), version(readWrite, openMode = 2))
             DriverManager.getConnection("jdbc:sqlite:$readWrite", mode(2)).use {
                 val rows = it.createStatement().executeQuery("SELECT count(*) FROM item")
                 assertEquals(0, rows.getInt(1), "the uncommitted rows were rolled back, not applied")

@@ -4,10 +4,10 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** v1 -> v2 keeps every existing row and gives old occurrences an empty `pushed` list. */
+/** v1 -> current keeps every existing row and gives old occurrences an empty `pushed` list. */
 class MigrationTest {
     @Test
-    fun migrationOneToTwoKeepsRowsAndAddsPushed() {
+    fun migrationFromOneKeepsRowsAndEndsAtTheSchemaOfANewDatabase() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         V1Schema.create(driver)
         driver.execute(null, "INSERT INTO item(id, kind, title) VALUES ('a', 'TASK', 'Write report')", 0)
@@ -18,7 +18,7 @@ class MigrationTest {
             0,
         )
 
-        PlannerDatabase.Schema.migrate(driver, 1, 2)
+        PlannerDatabase.Schema.migrate(driver, 1, PlannerDatabase.Schema.version)
 
         val db = PlannerDatabase(driver)
         val occurrence = db.occurrenceQueries.selectById("a:2026-12-01").executeAsOne()
@@ -33,10 +33,10 @@ class MigrationTest {
                 .executeAsOne()
                 .title,
         )
-        assertEquals(columns(freshV2()), columns(driver))
+        assertEquals(columns(fresh()), columns(driver))
     }
 
-    private fun freshV2() = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { PlannerDatabase.Schema.create(it) }
+    private fun fresh() = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { PlannerDatabase.Schema.create(it) }
 
     /** (table, column, type, notnull, default, pk) for every table; column order is ignored (ALTER appends). */
     private fun columns(driver: JdbcSqliteDriver): Set<List<String?>> =

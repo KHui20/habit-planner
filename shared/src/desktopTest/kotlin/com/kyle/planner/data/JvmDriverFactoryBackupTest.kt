@@ -3,6 +3,7 @@ package com.kyle.planner.data
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.db.V1Schema
 import java.nio.file.Files
 import java.nio.file.Path
@@ -87,7 +88,7 @@ class JvmDriverFactoryBackupTest {
             JvmDriverFactory(file).create().use { it.execute(null, "INSERT INTO item(id, kind, title) VALUES ('a', 'TASK', 'x')", 0) }
             val before = Files.readAllBytes(file)
             val reopen =
-                JvmDriverFactory(file) { _, _, _ -> error("no migration may run for a v2 database") }.create()
+                JvmDriverFactory(file) { _, _, _ -> error("no migration may run for a current database") }.create()
             try {
                 assertEquals(listOf("x"), titles(reopen))
             } finally {
@@ -95,7 +96,7 @@ class JvmDriverFactoryBackupTest {
             }
             assertContentEquals(before, Files.readAllBytes(file))
             assertEquals(listOf("planner.db"), dir.toFile().list()!!.filter { !it.endsWith("-journal") })
-            assertFalse(Files.exists(dir.resolve("planner.db.bak-v2")))
+            assertFalse(Files.exists(dir.resolve("planner.db.bak-v${PlannerDatabase.Schema.version}")))
         }
     }
 

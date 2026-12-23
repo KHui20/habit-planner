@@ -18,6 +18,8 @@ class QueriesFromApkTest {
                 "FROM schedule WHERE item_id",
         )
 
+    private val v3Columns = listOf(", project.external_id", ", item.external_id", ", item.done_override")
+
     /** In the APK too, but not in the spec extract (UPDATEs and a runtime-built query). */
     private val notInSpec =
         setOf(
@@ -61,7 +63,8 @@ class QueriesFromApkTest {
         val db = PlannerDatabase(driver)
         runSyncQueries(db)
         runEntityQueries(db)
-        return driver.statements.map(SpecFiles::normalise).toSet()
+        // SELECT * now names the columns v3 appended; without them these are the 0.1.0 statements
+        return driver.statements.map { sql -> v3Columns.fold(SpecFiles.normalise(sql)) { text, column -> text.replace(column, "") } }.toSet()
     }
 
     private fun runSyncQueries(db: PlannerDatabase) {

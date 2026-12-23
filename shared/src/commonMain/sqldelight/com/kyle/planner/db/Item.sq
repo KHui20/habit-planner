@@ -1,5 +1,7 @@
 import kotlin.Boolean;
 
+-- v3 (2.sqm) appended external_id (the row's id in the system it was imported from; NULL for rows made in the app)
+-- and done_override ("done" as stated by an import or a later tick; NULL = derived from the occurrences alone).
 CREATE TABLE item (
     id TEXT NOT NULL PRIMARY KEY,
     kind TEXT NOT NULL DEFAULT 'TASK',
@@ -15,9 +17,7 @@ CREATE TABLE item (
     sort_key TEXT NOT NULL DEFAULT '',
     archived INTEGER AS Boolean NOT NULL DEFAULT 0,
     deleted INTEGER AS Boolean NOT NULL DEFAULT 0,
-    -- v3: the row's id in the system it was imported from (NULL for rows made in the app).
     external_id TEXT,
-    -- v3: "done" as last stated by an import or a later tick; NULL = derived from the occurrences alone.
     done_override INTEGER AS Boolean
 );
 
