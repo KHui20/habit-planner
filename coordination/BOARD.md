@@ -15,7 +15,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | done | kyle | T-020 | needs-kyle | 0 | docs/spec/t021-smoke-script.md |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | done | orch | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-016 | | 0 | |
-| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | in-dev | developer | T-018 | | 0 | |
+| T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | in-test | tester | T-018 | | 0 | handoffs/T-017-dev.md |
 | T-016 | v0.2 | Calendar view: month, week, day | backlog | developer | T-017 | | 0 | |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | backlog | developer | T-022 | | 0 | |
 | T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
@@ -73,7 +73,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 ### T-017
 - Settings → Import projects; JSON format per white paper "Project import" (`format: planner-import`, `version: 1`). Whole file validated first; any error imports nothing and lists the first errors with JSON paths.
 - Preview shows counts of projects/tasks to add and update; nothing is written until confirmed. One atomic write.
-- Re-import matches on `externalId`: updates title, notes, due date, done; adds new rows; never deletes; never touches times, schedules, timers or occurrences.
+- Re-import matches on `externalId`: updates title, notes, due date, done; adds new rows; never deletes; never touches times, schedules or timers, and touches occurrences only to tick / untick (D47).
 - Schema v3 part 1: additive storage for `externalId` on project and item (unique per type). Migration backs up the DB file first; golden-db v2→v3 test green.
 - (D47) When the file's done state differs from the app's, the task's existing day lines are ticked / unticked to match; only completion changes on an occurrence. Lines that are moved-away or skipped, and repeating tasks' days, are left as they are. The preview shows the number of day ticks and unticks.
 - (D48) A matched project or task that is in the trash is restored (with any parent it needs) and updated; rows deleted with it that are not in the file stay deleted. The preview shows how many are restored.
