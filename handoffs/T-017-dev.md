@@ -2,6 +2,8 @@
 
 Branch: `t-017-import` · Gate: **red**, only because 15 Tester-owned tests expect schema version 2 (listed below).
 
+**Round 2 (D47, D48) is at the end. It replaces what round 1 says about occurrences, trashed rows and the open questions.**
+
 Paths are under `shared/src/`; `…` stands for `kotlin/com/kyle/planner`.
 
 ## Acceptance criteria → implementation
@@ -85,3 +87,60 @@ Each stops at its first such assertion; what follows it in those tests has not b
   value. Is that right, or should the import also tick / untick days?
 - **Trash.** A matched row that is in the trash stays there and is not updated or duplicated; new rows under a trashed project or
   task are skipped. The preview counts all three. Is that right, or should import restore them?
+
+---
+
+# Round 2 — D46, D47, D48
+
+Both round-1 questions are answered. Gate: **red** for the same 15 Tester-owned tests only (D46: the Tester updates them).
+No Tester file is edited. No schema change since round 1.
+
+## Criteria → implementation
+| Criterion | Where (file:line) | Unit test (`ImportDaysAndTrashTest`) |
+|---|---|---|
+| D47: a differing done state ticks / unticks existing day lines; only completion changes | `importing/ImportPlan.kt:147` (which lines), `importing/ImportService.kt:103` (status and completedAt only) | `aTaskTheFileMarksDoneHasItsOpenDaysTickedAndNothingElseChanged`, `aTaskTheFileReopensHasItsDoneDaysUntickedAndTheSecondImportChangesNothing` |
+| D47: moved-away, skipped and repeating tasks' days untouched | `importing/ImportPlan.kt:147`, `importing/ImportService.kt:61` | the same two; `aHabitMadeFromAnImportedTaskKeepsItsDays` |
+| D47: preview shows day ticks and unticks | `importing/ImportPlan.kt:49`, `ui/model/Messages.kt:56` | the same two |
+| Re-importing the same file changes nothing | | `aTaskTheFileReopens…`, `aTrashedProjectIsRestored…` |
+| D48: matched trashed rows restored with the parents they need, and updated; others stay deleted | `importing/ImportPlan.kt:128` | `aTrashedProjectIsRestoredWithTheFileRowsAndTheRestStaysDeletedButKeepsItsTime`, `aRestoredRowGetsTheParentsItNeedsAndTheFilesValues` |
+| D48: preview shows how many are restored | `importing/ImportPlan.kt:47`, `ui/model/Messages.kt:62` | `aTrashedProjectIsRestored…` |
+| One atomic write | `importing/ImportService.kt:29`, `:76` | `aFailureAtAnyPointOfAReImportLeavesNothing` (fails each id in turn) |
+
+## How it reads D47
+- "Differs" compares the file with what the app counts as done (any done day, or the stored override).
+- File done: every **open** line of the task is ticked, past and future ones included. File not done: every **done** line is
+  unticked; a past one then shows as Missed.
+- "Repeating" means the task has a repeat rule that is not deleted, **ended or not** (the backlog's definition). None of its
+  days change; only the item's status does. Habits are done per day, so `done` is ignored for them.
+- `doneOverride` is written only where the lines cannot say what the file says, or where an override already exists.
+
+## D29 fix that D48 needs
+`selectOfTrashedProjects` (`sqldelight/…/db/TimeEntry.sq:50`) kept the time of rows trashed with a project only while the project
+was deleted. Restoring a project would have dropped the time of the rows left in the trash. It now reads, from the change log,
+whether the project was deleted at the moment each item was tombstoned. A query change only.
+
+## What this means for T-022
+- After an import restore, the project's `deleted` clock is the restore time, so "tombstoned after the project's current
+  delete clock" no longer finds the rows left behind. Read the delete window from `change_log`, as the query above does.
+  The `ProjectWrites.delete` comment says so.
+- A restored project or parent can hold rows that stay deleted. "Restore restores exactly the same subtree" needs to cover a
+  subtree that an import has already partly restored.
+- T-022 drops change-log rows of erased entities; it must keep a project's delete rows while time of its items relies on them.
+
+## Files changed
+- `importing/ImportPlan.kt` (new, split from `ImportService.kt`), `ImportService.kt`, `ImportSummary.kt`, `ui/model/Messages.kt`
+- `sqldelight/…/db/TimeEntry.sq`, `data/ProjectWrites.kt` (comment), `planning/DoneState.kt` (comment)
+- `importing/ImportDaysAndTrashTest.kt` (new); `ImportServiceTest.kt` — two round-1 tests replaced by it
+
+## Check results
+- `./gradlew check --continue`: ktlint and detekt clean; Android host tests 160/160; desktop tests 414, 15 failed, 4 skipped.
+- Release build and `check_release_dex.py`: pass, 0 required items missing.
+
+## Known limits
+- The white paper "Project import" and the third T-017 criterion still say occurrences are never touched; D47 supersedes that for
+  completion (orchestrator's files).
+- Rows left in the trash of a restored project cannot be restored until T-022.
+- Not run on a device (as in round 1).
+
+## OPEN QUESTIONS
+- None.
