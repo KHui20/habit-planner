@@ -129,6 +129,8 @@ private fun Phone.handle(id: String) = UiTags.projectHandle(id)
 
 private fun Phone.count(tag: String) = ui.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
 
+private const val ROUNDS = 300
+
 private const val LONG_TITLE =
     "A very long title that certainly has to wrap over several lines on a narrow phone screen because it goes on and on and on " +
         "about the thing that is to be done and then some more words to make sure of it"
@@ -221,6 +223,8 @@ class TesterProjectListUiTest {
 
             drag(RowTags.handle(ids[2]), boundsTop(RowTags.row(ids[0])) - boundsTop(RowTags.row(ids[2])))
             until("Three first: ${checklist()}") { checklist() == listOf(start[2], start[0], start[1]) }
+            until("Three shown first") { boundsTop(RowTags.row(ids[2])) < boundsTop(RowTags.row(ids[0])) }
+            ui.waitForIdle()
             drag(RowTags.handle(ids[2]), boundsBottom(RowTags.row(ids[1])) - boundsBottom(RowTags.row(ids[2])))
             until("back: ${checklist()}") { checklist() == start }
         }
@@ -502,6 +506,23 @@ class TesterProjectListUiTest {
             awaitTag(handle("research"))
             tap(UiTags.BACK)
             awaitTag(UiTags.crumb("research"))
+        }
+
+    // Failed in T-018 round 1: the page's "leave if gone" effect compared the loaded page with a stale detail value, so a
+    // first load that arrived before the effect ran closed the page of a live item. A race, hence the many rounds.
+    @Test
+    fun openingAnItemPageManyTimesNeverClosesItByItself() =
+        onPhone {
+            val paper = research()
+            await(hasTestTag(RowTags.row(paper)))
+            for (round in 1..ROUNDS) {
+                tap(RowTags.row(paper))
+                until("round $round: neither the page nor Today") { count(UiTags.crumb("research")) > 0 || count(UiTags.BACK) == 0 }
+                ui.waitForIdle()
+                assertEquals(1, count(UiTags.BACK), "round $round: the page of a live item closed by itself")
+                tap(UiTags.BACK)
+                await(hasTestTag(RowTags.row(paper)))
+            }
         }
 
     // ------------------------------------------------ keeping one's place (LazyColumn was replaced) ---------------------
