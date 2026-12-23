@@ -21,14 +21,18 @@ object Stats {
         from: LocalDate,
         to: LocalDate,
         today: LocalDate,
+    ): Completion = completionOf(data, from.datesTo(to).flatMap { Entries.on(data, it) }, today)
+
+    /** [completion] of lines already looked up (the calendar has them per day). */
+    fun completionOf(
+        data: PlanningData,
+        entries: List<PlanEntry>,
+        today: LocalDate,
     ): Completion {
         val judged =
-            from.datesTo(to).flatMap { date ->
-                Entries
-                    .on(data, date)
-                    .filter { it.quotaTarget == null && isTopLevel(data, it.item) }
-                    .map { it.occurrence.status to date }
-            }
+            entries
+                .filter { it.quotaTarget == null && isTopLevel(data, it.item) }
+                .map { it.occurrence.status to it.date }
         return Completion(
             done = judged.count { it.first == OccurrenceStatus.DONE },
             missed = judged.count { (status, date) -> status == OccurrenceStatus.OPEN && date < today },

@@ -10,6 +10,7 @@ import com.kyle.planner.domain.DaySetting
 import com.kyle.planner.domain.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -51,11 +52,7 @@ class PlanningStore(
         val entries =
             (db.timeEntryQueries.selectLive().executeAsList() + db.timeEntryQueries.selectOfTrashedProjects(::Time_entry).executeAsList())
                 .mapNotNull { it.toDomainOrNull() }
-        val settings =
-            db.settingsQueries
-                .selectById(SettingsSpec.SINGLETON_ID)
-                .executeAsOneOrNull()
-                ?.toDomain() ?: Settings()
+        val settings = settings()
         val daySettings =
             db.daySettingQueries
                 .selectBetween(from.toString(), to.toString())
@@ -63,6 +60,51 @@ class PlanningStore(
                 .map { DaySetting(LocalDate.parse(it.id), it.cascade_times) }
         return PlanningData(items, projects, schedules, occurrences, open, done, entries, settings, daySettings)
     }
+
+    /**
+     * The calendar's range read: only what decides which lines are on the days `from`..`to` (no timers, open or done
+     * lookups or day settings), so that a month stays quick on a large database.
+     */
+    fun loadRange(
+        from: LocalDate,
+        to: LocalDate,
+    ): PlanningData {
+        val items = planner.items.loadDisplayTree()
+        val schedules =
+            db.scheduleQueries
+                .selectLive()
+                .executeAsList()
+                .mapNotNull { it.toDomainOrNull() }
+        val occurrences =
+            db.occurrenceQueries
+                .selectBetween(from.toString(), to.toString())
+                .executeAsList()
+                .map { it.toDomain() }
+        return PlanningData(items, emptyList(), schedules, occurrences, emptyList(), emptySet(), emptyList(), settings(), emptyList())
+    }
+
+    private fun settings(): Settings =
+        db.settingsQueries
+            .selectById(SettingsSpec.SINGLETON_ID)
+            .executeAsOneOrNull()
+            ?.toDomain() ?: Settings()
+
+    /** A fresh [loadRange] after every change to the items, schedules, occurrences or settings. */
+    fun observeRange(
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<PlanningData> =
+        combine(rangeTriggers()) { }
+            .conflate()
+            .map { withContext(planner.context) { loadRange(from, to) } }
+
+    private fun rangeTriggers(): List<Flow<Any>> =
+        listOf(
+            db.itemQueries.selectLive().asFlow(),
+            db.scheduleQueries.selectLive().asFlow(),
+            db.occurrenceQueries.selectOpen().asFlow(),
+            db.settingsQueries.selectById(SettingsSpec.SINGLETON_ID).asFlow(),
+        )
 
     fun loadAll(): PlanningData = load(FIRST_DATE, LAST_DATE)
 

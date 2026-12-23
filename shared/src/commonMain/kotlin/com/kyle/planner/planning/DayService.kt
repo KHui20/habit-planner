@@ -78,17 +78,19 @@ class DayService(
 
     /**
      * Snooze / move to date: the line becomes MOVED, a copy is placed on [to] (storing the lines it pushed), and a
-     * running timer on the source stops at the move instant. Moving back to the original day is an Undo move.
+     * running timer on the source stops at the move instant. Moving back to the original day is an Undo move. With
+     * [frame] the line arrives at that time instead of its own (after an Undo move it is then given that time).
      */
     suspend fun moveToDate(
         itemId: String,
         from: LocalDate,
         to: LocalDate,
+        frame: TimeFrame? = null,
     ): MoveResult =
         planner.writer.write { write ->
             val (start, end) = windowOf(from, to)
             val data = store.load(start, end)
-            when (val result = DayEdits.move(data, itemId, from, to)) {
+            when (val result = DayEdits.move(data, itemId, from, to, frame)) {
                 is MoveResult.Moved -> {
                     val placement = write.createPlaced(data, to, listOf(result.target))
                     val source = result.source.copy(pushed = Lines.pushedBy(data, placement))
@@ -98,6 +100,11 @@ class DayService(
                 }
                 is MoveResult.Undone -> {
                     write.applyUndo(data, result.undo, clock.now())
+                    if (frame != null) {
+                        Timeline
+                            .setTimeFrame(store.load(start, end), to, itemId, frame.start, frame.minutes)
+                            .forEach { write.writeOccurrence(it) }
+                    }
                     result
                 }
                 else -> result

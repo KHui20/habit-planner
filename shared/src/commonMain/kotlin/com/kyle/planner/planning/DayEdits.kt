@@ -38,12 +38,16 @@ object DayEdits {
         )
     }
 
-    /** Snooze / move to date: the original line becomes MOVED with `moved_to`, and a copy goes to [to]. */
+    /**
+     * Snooze / move to date: the original line becomes MOVED with `moved_to`, and a copy goes to [to], with [frame]
+     * instead of the line's own time frame when one is given (a calendar drag to another time).
+     */
     fun move(
         data: PlanningData,
         itemId: String,
         from: LocalDate,
         to: LocalDate,
+        frame: TimeFrame? = null,
     ): MoveResult {
         val source = Entries.of(data, itemId, from)?.takeIf { it.isPlanned && from != to }
         val onTarget = Entries.of(data, itemId, to)
@@ -57,10 +61,13 @@ object DayEdits {
             else ->
                 MoveResult.Moved(
                     source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to, completedAt = null),
-                    Lines.copyTo(source.occurrence, to),
+                    Lines.copyTo(source.occurrence, to).let { if (frame == null) it else it.at(frame) },
                 )
         }
     }
+
+    private fun Occurrence.at(frame: TimeFrame): Occurrence =
+        copy(plannedStart = frame.start, plannedMinutes = frame.minutes, startDayOffset = frame.startDayOffset)
 
     /**
      * Undo move of the MOVED line of [itemId] on [date]. Refused (null) unless the moved-to line is still untouched
