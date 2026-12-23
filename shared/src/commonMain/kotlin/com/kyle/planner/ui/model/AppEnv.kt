@@ -9,6 +9,7 @@ import com.kyle.planner.planning.Planning
 class AppEnv(
     val planner: Planner,
     val deviceZone: TimeZoneProvider = SystemTimeZoneProvider,
+    val devicePrefs: DevicePrefs = InMemoryDevicePrefs(),
 ) {
     val planning: Planning = Planning(planner)
 }

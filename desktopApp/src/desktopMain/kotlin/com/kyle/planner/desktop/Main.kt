@@ -12,6 +12,7 @@ import com.kyle.planner.data.Planner
 import com.kyle.planner.domain.time.SystemTimeZoneProvider
 import com.kyle.planner.ui.App
 import com.kyle.planner.ui.model.AppEnv
+import com.kyle.planner.ui.model.FileDevicePrefs
 import kotlin.time.Clock
 
 private const val WINDOW_WIDTH = 480
@@ -26,8 +27,12 @@ fun main() =
             state = rememberWindowState(size = DpSize(WINDOW_WIDTH.dp, WINDOW_HEIGHT.dp)),
         ) {
             App(createEnv = {
-                val driver = JvmDriverFactory(DesktopPaths.databaseFile()).create()
-                AppEnv(Planner(driver, Clock.System, SystemTimeZoneProvider))
+                val database = DesktopPaths.databaseFile()
+                val driver = JvmDriverFactory(database).create()
+                AppEnv(
+                    Planner(driver, Clock.System, SystemTimeZoneProvider),
+                    devicePrefs = FileDevicePrefs(database.resolveSibling(FileDevicePrefs.FILE_NAME)),
+                )
             })
         }
     }

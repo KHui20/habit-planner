@@ -32,6 +32,14 @@ object UiTags {
     const val ZONE = "zone"
     const val VERSION = "version"
 
+    fun projectHandle(projectId: String): String = "project_handle_$projectId"
+
+    fun projectArrow(projectId: String): String = "project_arrow_$projectId"
+
+    fun projectMenu(projectId: String): String = "project_menu_$projectId"
+
+    fun projectColor(name: String): String = "project_color_$name"
+
     fun node(itemId: String): String = "node_$itemId"
 
     fun toggle(itemId: String): String = "toggle_$itemId"

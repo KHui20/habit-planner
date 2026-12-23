@@ -9,10 +9,11 @@ import com.kyle.planner.planning.ProjectTree
 sealed interface PlanRow {
     val key: String
 
-    /** A project header ([project] is null for the "inbox" of tasks without a project). */
+    /** A project header ([project] is null for the "inbox" of tasks without a project); [hidden]: its list is folded away. */
     data class Header(
         val project: Project?,
         val empty: Boolean,
+        val hidden: Boolean = false,
     ) : PlanRow {
         override val key: String get() = "project_" + (project?.id ?: "inbox")
     }
@@ -41,7 +42,8 @@ sealed interface PlanRow {
 
 /**
  * Flattens the project [trees] (children only under [expanded] nodes) and then the [habits] into rows. [repeatOf]
- * labels a habit's repeat rule; [titleOf] gives a parent's title for a subtask that is listed at the top level.
+ * labels a habit's repeat rule; [titleOf] gives a parent's title for a subtask that is listed at the top level. The
+ * projects in [hidden] keep their header but none of their tasks.
  */
 fun planRows(
     trees: List<ProjectTree>,
@@ -49,6 +51,7 @@ fun planRows(
     expanded: Set<String>,
     repeatOf: (Item) -> String = { "Habit" },
     titleOf: (String) -> String? = { null },
+    hidden: Set<String> = emptySet(),
 ): List<PlanRow> {
     val rows = mutableListOf<PlanRow>()
 
@@ -65,8 +68,9 @@ fun planRows(
         if (open) node.children.forEach { visit(it, depth + 1) }
     }
     for (tree in trees) {
-        rows.add(PlanRow.Header(tree.project, tree.roots.isEmpty()))
-        tree.roots.forEach { visit(it, 0) }
+        val folded = tree.project?.id in hidden
+        rows.add(PlanRow.Header(tree.project, tree.roots.isEmpty(), folded))
+        if (!folded) tree.roots.forEach { visit(it, 0) }
     }
     if (habits.isNotEmpty()) {
         rows.add(PlanRow.HabitsHeader)

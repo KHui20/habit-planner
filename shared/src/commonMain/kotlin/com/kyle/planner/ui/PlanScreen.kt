@@ -2,6 +2,7 @@
 
 package com.kyle.planner.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -72,17 +76,31 @@ fun PlanScreen(
     val schedules by rememberFlow<List<Schedule>>(emptyList(), env) { env.planner.schedules.observeAll() }
     val today by rememberFlow<LocalDate?>(null, env) { env.planning.days.observeTodayDate() }
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var hidden by remember(env) { mutableStateOf(env.devicePrefs.hiddenProjects) }
     var dialog by remember { mutableStateOf<PlanDialog?>(null) }
     val actions = LocalActions.current
     val day = today ?: return
     val habits = remember(items) { items.filter { it.kind == ItemKind.HABIT && it.parentId == null } }
+    val fold = { ids: Set<String> ->
+        hidden = ids
+        env.devicePrefs.hiddenProjects = ids
+    }
     val host =
         PlanHost(env, actions, day, { onOpenItem(it, day) }) { action ->
             when (action) {
                 is PlanAction.Toggle -> expanded = if (action.id in expanded) expanded - action.id else expanded + action.id
                 is PlanAction.Subtask -> dialog = PlanDialog.AddSubtask(action.item)
                 is PlanAction.ToDate -> dialog = PlanDialog.AddToDate(action.item)
-                is PlanAction.NewTask -> dialog = PlanDialog.NewTask(action.projectId)
+                is PlanAction.NewTask -> {
+                    // a task added to a folded list would be invisible
+                    action.projectId?.takeIf { it in hidden }?.let { fold(hidden - it) }
+                    dialog = PlanDialog.NewTask(action.projectId)
+                }
+                is PlanAction.Fold ->
+                    fold(if (action.projectId in hidden) hidden - action.projectId else hidden + action.projectId)
+                is PlanAction.EditProject -> dialog = PlanDialog.EditProject(action.project)
+                is PlanAction.DeleteProject ->
+                    actions.run { dialog = PlanDialog.DeleteProject(action.project, env.planner.projects.contents(action.project.id)) }
             }
         }
     Scaffold(
@@ -104,49 +122,69 @@ fun PlanScreen(
     ) { padding ->
         val rules = schedules.filter { it.endDate == null || it.endDate >= day }.associate { it.itemId to it.rule }
         val titles = items.associate { it.id to it.title }
-        val rows =
-            trees?.let { planRows(it, habits, expanded.toSet(), { h -> Format.repeat(rules[h.id]) }) { id -> titles[id] } }
-        if (rows != null) {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                items(rows, key = { it.key }) { row -> PlanRowView(host, row) }
-                item { Spacer(Modifier.height(FAB_SPACE.dp)) }
-            }
+        val rowsOf = { shown: List<ProjectTree>, shownHabits: List<Item> ->
+            planRows(shown, shownHabits, expanded.toSet(), { h -> Format.repeat(rules[h.id]) }, { id -> titles[id] }, hidden)
+        }
+        trees?.let { loaded ->
+            PlanList(host, loaded, habits, rowsOf, Modifier.padding(padding))
         }
     }
     dialog?.let { PlanDialogs(env, it, day) { dialog = null } }
 }
 
+/** The scrolling list: the Inbox, the projects (which can be dragged into another order), then the habits. */
 @Composable
-private fun PlanRowView(
+private fun PlanList(
     host: PlanHost,
-    row: PlanRow,
+    trees: List<ProjectTree>,
+    habits: List<Item>,
+    rowsOf: (List<ProjectTree>, List<Item>) -> List<PlanRow>,
+    modifier: Modifier,
 ) {
-    when (row) {
-        is PlanRow.Header -> ProjectHeader(row.project, row.empty) { host.act(PlanAction.NewTask(row.project?.id)) }
-        is PlanRow.Node -> NodeRow(host, row, row.node)
-        PlanRow.HabitsHeader -> SectionHeader("Habits", inset = false)
-        is PlanRow.Habit -> HabitRow(row.item, row.repeat) { host.open(row.item.id) }
+    val scroll = rememberScrollState()
+    var viewport by remember { mutableStateOf(0f..0f) }
+    val projects = trees.filter { it.project != null }
+    Column(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned { viewport = it.boundsInWindow().let { b -> b.top..b.bottom } }
+            .verticalScroll(scroll),
+    ) {
+        PlanRows(host, rowsOf(trees.filter { it.project == null }, emptyList()))
+        ReorderableColumn(
+            projects,
+            { it.project?.id.orEmpty() },
+            { from, to ->
+                val id = projects[from].project?.id.orEmpty()
+                host.actions.run { Commands.moveProject(host.env, id, to) }
+            },
+            DragScroll(scroll) { viewport },
+        ) { tree, handle ->
+            // opaque, so a dragged project covers what it passes over
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                PlanRows(host, rowsOf(listOf(tree), emptyList()), handle)
+            }
+        }
+        PlanRows(host, rowsOf(emptyList(), habits))
+        Spacer(Modifier.height(FAB_SPACE.dp))
     }
 }
 
 @Composable
-private fun ProjectHeader(
-    project: Project?,
-    empty: Boolean,
-    onAdd: () -> Unit,
+private fun PlanRows(
+    host: PlanHost,
+    rows: List<PlanRow>,
+    handle: Modifier = Modifier,
 ) {
-    SectionHeader(project?.name ?: "Inbox", inset = true) {
-        TextButton(onClick = onAdd, modifier = Modifier.testTag(UiTags.option("add_task_" + (project?.id ?: "inbox")))) {
-            Text("+ Task")
+    rows.forEach { row ->
+        key(row.key) {
+            when (row) {
+                is PlanRow.Header -> ProjectHeader(host, row, handle)
+                is PlanRow.Node -> NodeRow(host, row, row.node)
+                PlanRow.HabitsHeader -> SectionHeader("Habits", inset = false)
+                is PlanRow.Habit -> HabitRow(row.item, row.repeat) { host.open(row.item.id) }
+            }
         }
-    }
-    if (empty) {
-        Text(
-            if (project == null) "No unscheduled tasks. New tasks without a day land here." else "No unscheduled tasks",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }
 
@@ -296,6 +334,8 @@ private fun PlanDialogs(
 ) {
     val actions = LocalActions.current
     when (dialog) {
+        is PlanDialog.EditProject -> EditProjectDialog(env, dialog.project, onDismiss)
+        is PlanDialog.DeleteProject -> DeleteProjectDialog(env, dialog, onDismiss)
         PlanDialog.NewProject ->
             TextPromptDialog(PromptSpec("New project", "Name"), { name -> actions.run { Commands.createProject(env, name) } }, onDismiss)
         is PlanDialog.NewTask -> {

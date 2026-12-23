@@ -4,6 +4,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
+import com.kyle.planner.domain.Project
+import com.kyle.planner.domain.ProjectContents
 import com.kyle.planner.planning.DayLine
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Input
@@ -77,6 +79,19 @@ sealed interface PlanAction {
     data class NewTask(
         val projectId: String?,
     ) : PlanAction
+
+    /** The arrow of a project: hide or show its task list. */
+    data class Fold(
+        val projectId: String,
+    ) : PlanAction
+
+    data class EditProject(
+        val project: Project,
+    ) : PlanAction
+
+    data class DeleteProject(
+        val project: Project,
+    ) : PlanAction
 }
 
 internal sealed interface PlanDialog {
@@ -92,6 +107,15 @@ internal sealed interface PlanDialog {
 
     data class AddToDate(
         val item: Item,
+    ) : PlanDialog
+
+    data class EditProject(
+        val project: Project,
+    ) : PlanDialog
+
+    data class DeleteProject(
+        val project: Project,
+        val contents: ProjectContents,
     ) : PlanDialog
 }
 
