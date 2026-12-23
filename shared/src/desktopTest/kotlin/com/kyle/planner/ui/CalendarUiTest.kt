@@ -29,6 +29,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import app.cash.sqldelight.db.QueryResult
 import com.kyle.planner.data.JvmDriverFactory
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.TestClock
@@ -65,8 +66,6 @@ private const val MINUTE = 1.6f
 private const val WIDE = 900
 private const val TALL = 2_800
 
-private val TABLES = listOf("item", "project", "schedule", "occurrence", "time_entry", "settings", "day_setting", "change_log")
-
 /** 2026-12-24 is a Thursday: its week is Mon 21 to Sun 27. */
 private val TODAY = LocalDate(2026, 12, 24)
 
@@ -96,18 +95,23 @@ private class CalendarPhone(
 
     fun <T> data(block: suspend AppEnv.() -> T): T = runBlocking { env.block() }
 
-    fun rows(): Map<String, Long> =
-        data {
-            TABLES.associateWith { table ->
-                driver
-                    .executeQuery(null, "SELECT total(rowid) * 1000 + count(*) FROM $table", { cursor ->
-                        cursor.next()
-                        app.cash.sqldelight.db.QueryResult
-                            .Value(cursor.getLong(0)!!)
-                    }, 0)
-                    .value
-            }
+    /** Every column of every row of every table, so that an update in place is seen too. */
+    fun rows(): Map<String, String> =
+        select("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").associateWith { table ->
+            val row =
+                select("SELECT name FROM pragma_table_info('$table')")
+                    .joinToString(" || ',' || ") { "quote(\"$it\")" }
+            select("SELECT $row FROM \"$table\" ORDER BY rowid").joinToString("\n")
         }
+
+    private fun select(sql: String): List<String> =
+        driver
+            .executeQuery(null, sql, { cursor ->
+                val found = mutableListOf<String>()
+                while (cursor.next().value) found += cursor.getString(0).orEmpty()
+                QueryResult.Value(found.toList())
+            }, 0)
+            .value
 
     fun task(
         id: String,
@@ -283,6 +287,9 @@ class CalendarUiTest {
             tap(CalendarTags.CAL_PREV)
             tap(CalendarTags.CAL_PREV)
             tap(CalendarTags.CAL_TODAY)
+            tap(CalendarTags.monthCell(day(-3)))
+            await(hasTestTag(RowTags.row("run")))
+            tap(CalendarTags.calendarView(CalendarView.MONTH.name))
             tap(CalendarTags.monthCell(day(1)))
             await(hasTestTag(UiTags.DAY_TITLE) and hasText("Tomorrow"))
             tap(CalendarTags.calendarView(CalendarView.WEEK.name))
