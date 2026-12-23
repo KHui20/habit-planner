@@ -7,8 +7,6 @@ import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.domain.Project
-import com.kyle.planner.domain.Recurrence
-import com.kyle.planner.domain.Schedule
 import com.kyle.planner.planning.Planning
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Commands
@@ -29,7 +27,6 @@ import kotlin.test.assertTrue
 
 /** 2026-12-24, the day of [TestPlanner.START_MS]. */
 private val TODAY = LocalDate(2026, 12, 24)
-private val YESTERDAY = LocalDate(2026, 12, 23)
 
 private val TABLES =
     listOf(
@@ -45,23 +42,23 @@ private val TABLES =
         "meta",
     )
 
-/** What an import must never touch. */
-private val DAY_TABLES = listOf("schedule", "occurrence", "time_entry", "day_setting", "settings")
-
-private fun read(json: String): ImportFile {
+internal fun readImport(json: String): ImportFile {
     val result = ImportParser.parse(json.encodeToByteArray())
     return (result as? ImportParseResult.Valid)?.file ?: error("invalid test file: $result")
 }
 
-private fun file(vararg projects: String) = read("""{"format":"planner-import","version":1,"projects":[${projects.joinToString(",")}]}""")
+internal fun importFile(vararg projects: String): ImportFile {
+    val list = projects.joinToString(",")
+    return readImport("""{"format":"planner-import","version":1,"projects":[$list]}""")
+}
 
-private fun project(
+internal fun projectJson(
     key: String,
     name: String,
     vararg tasks: String,
 ) = """{"externalId":"$key","name":"$name","tasks":[${tasks.joinToString(",")}]}"""
 
-private fun task(
+internal fun taskJson(
     key: String,
     title: String,
     extra: String = "",
@@ -97,14 +94,20 @@ class ImportServiceTest {
     private suspend fun id(key: String) = items().getValue(key).id
 
     private val first =
-        file(
-            project(
+        importFile(
+            projectJson(
                 "P",
                 "Research",
-                task("A", "Alpha", """"notes":"line1\nline2","dueDate":"2027-01-15","priority":"high""""),
-                task("B", "Beta", """"done":true""", task("B1", "Beta one", "", task("B11", "Deep")), task("B2", "Beta two")),
+                taskJson("A", "Alpha", """"notes":"line1\nline2","dueDate":"2027-01-15","priority":"high""""),
+                taskJson(
+                    "B",
+                    "Beta",
+                    """"done":true""",
+                    taskJson("B1", "Beta one", "", taskJson("B11", "Deep")),
+                    taskJson("B2", "Beta two"),
+                ),
             ),
-            project("Q", "Home"),
+            projectJson("Q", "Home"),
         )
 
     @Test
@@ -165,13 +168,13 @@ class ImportServiceTest {
             planner.items.update(id("B1")) { it.copy(parentId = null, projectId = homeId) }
 
             val second =
-                file(
-                    project(
+                importFile(
+                    projectJson(
                         "P",
                         "Research 2",
-                        task("A", "Alpha 2", """"notes":"new","dueDate":"2027-02-01","priority":"low","done":true"""),
-                        task("B", "Beta", """"done":false""", task("B1", "Beta one"), task("B3", "Beta three")),
-                        task("C", "Gamma"),
+                        taskJson("A", "Alpha 2", """"notes":"new","dueDate":"2027-02-01","priority":"low","done":true"""),
+                        taskJson("B", "Beta", """"done":false""", taskJson("B1", "Beta one"), taskJson("B3", "Beta three")),
+                        taskJson("C", "Gamma"),
                     ),
                 )
             val summary = apply(second)
@@ -195,61 +198,19 @@ class ImportServiceTest {
     @Test
     fun notMentionedKeepsNotesAndDueDateWhileNullAndEmptyClearThem() =
         runBlocking {
-            apply(file(project("P", "P", task("A", "A", """"notes":"n","dueDate":"2027-01-01""""))))
-            apply(file(project("P", "P", task("A", "A"))))
+            apply(importFile(projectJson("P", "P", taskJson("A", "A", """"notes":"n","dueDate":"2027-01-01""""))))
+            apply(importFile(projectJson("P", "P", taskJson("A", "A"))))
             assertEquals("n" to LocalDate(2027, 1, 1), items().getValue("A").let { it.notes to it.dueDate })
-            apply(file(project("P", "P", task("A", "A", """"notes":"","dueDate":null"""))))
+            apply(importFile(projectJson("P", "P", taskJson("A", "A", """"notes":"","dueDate":null"""))))
             assertEquals("" to null, items().getValue("A").let { it.notes to it.dueDate })
-        }
-
-    @Test
-    fun timesSchedulesTimersAndOccurrencesAreNotTouchedInEitherDirectionOfDone() =
-        runBlocking {
-            apply(
-                file(
-                    project(
-                        "P",
-                        "P",
-                        task("open", "Ticked here"),
-                        task("planned", "Planned"),
-                        task("running", "Running"),
-                        task("weekly", "Weekly"),
-                    ),
-                ),
-            )
-            planning.days.setStatus(id("open"), YESTERDAY, OccurrenceStatus.DONE)
-            planning.backlog.addToDay(id("planned"), YESTERDAY, LocalTime(9, 0), 30)
-            planning.backlog.addToDay(id("running"), TODAY)
-            planning.days.startTimer(id("running"), TODAY)
-            planner.schedules.create(Schedule("s", id("weekly"), Recurrence.Daily, YESTERDAY))
-            planning.timeLog.logTime(id("planned"), YESTERDAY, 20)
-            val days = snapshot(DAY_TABLES)
-
-            val summary =
-                apply(
-                    file(
-                        project(
-                            "P",
-                            "P",
-                            task("open", "Ticked here", """"done":false"""),
-                            task("planned", "Planned 2", """"done":true"""),
-                            task("running", "Running", """"done":true"""),
-                            task("weekly", "Weekly 2"),
-                        ),
-                    ),
-                )
-
-            assertEquals(2 to 1, summary.markedDone to summary.reopened)
-            assertEquals(days, snapshot(DAY_TABLES))
-            assertEquals(listOf("Ticked here"), backlog())
         }
 
     @Test
     fun theNextTickOrUntickReplacesWhatTheImportStated() =
         runBlocking {
             val env = AppEnv(planner, { TimeZone.UTC })
-            val done = file(project("P", "P", task("A", "A", """"done":true""")))
-            val open = file(project("P", "P", task("A", "A")))
+            val done = importFile(projectJson("P", "P", taskJson("A", "A", """"done":true""")))
+            val open = importFile(projectJson("P", "P", taskJson("A", "A")))
             apply(done)
             val id = id("A")
 
@@ -268,12 +229,9 @@ class ImportServiceTest {
             // ticking it again
             setDone(env, items().getValue("A"), TODAY, true)
             assertEquals(true, isDone())
-            // the file wins over that tick, without touching it
-            val occurrences = t.rows("occurrence")
-            assertEquals(1, apply(open).reopened)
+            // the file wins over that tick and unticks the day (D47)
+            assertEquals(1, apply(open).dayUnticks)
             assertEquals(false, isDone())
-            assertEquals(occurrences, t.rows("occurrence"))
-            assertEquals(listOf("A"), backlog())
             // and the next tick on a day line wins over the file
             env.planning.days.setStatus(id, TODAY, OccurrenceStatus.DONE)
             assertEquals(true, isDone())
@@ -289,36 +247,6 @@ class ImportServiceTest {
             planning.days.setStatus("x", TODAY, OccurrenceStatus.OPEN)
             assertNull(planner.items.get("x")?.doneOverride)
             assertTrue(t.rows("change_log").none { "doneOverride" in it || "externalId" in it })
-        }
-
-    @Test
-    fun rowsInTheTrashStayThereAndNothingNewGoesUnderThem() =
-        runBlocking {
-            apply(first)
-            val home = projects().single { it.externalId == "Q" }.id
-            planner.items.delete(id("B1"))
-            planner.projects.delete(home)
-            val trashed = t.rows("item").size
-            val again =
-                file(
-                    project(
-                        "P",
-                        "Research",
-                        task("A", "Alpha"),
-                        task("B", "Beta", """"done":true""", task("B1", "Changed", "", task("B12", "new under trashed"))),
-                    ),
-                    project("Q", "Home renamed", task("N", "new in a trashed project", "", task("N1", "and below it"))),
-                )
-
-            val summary = apply(again)
-
-            assertEquals(
-                ImportSummary(unchanged = 3, trashedProjects = 1, trashedTasks = 1, skippedUnderTrash = 3),
-                summary,
-            )
-            assertEquals(trashed, t.rows("item").size)
-            assertEquals(setOf("A", "B", "B2"), items().keys)
-            assertNull(planner.projects.get(home))
         }
 
     @Test

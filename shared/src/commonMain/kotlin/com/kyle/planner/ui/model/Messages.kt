@@ -43,18 +43,8 @@ object Messages {
             "Projects: ${s.projectsAdded} to add, ${s.projectsUpdated} to update",
             "Tasks and subtasks: ${s.tasksAdded} to add, ${s.tasksUpdated} to update",
             if (s.unchanged > 0) "${count(s.unchanged, "row")} already match the file" else null,
-            if (s.markedDone + s.reopened > 0) {
-                "The file wins on done: ${s.markedDone} will be marked done, ${s.reopened} reopened. " +
-                    "Ticks on days, history and logged time are not changed."
-            } else {
-                null
-            },
-            trashed(s),
-            if (s.skippedUnderTrash > 0) {
-                "Not added, because their project or parent task is in the trash: ${count(s.skippedUnderTrash, "task")}"
-            } else {
-                null
-            },
+            done(s),
+            restored(s),
             if (s.projectNotesIgnored > 0) {
                 "Project notes are not stored (${count(s.projectNotesIgnored, "project")} with notes)"
             } else {
@@ -63,10 +53,17 @@ object Messages {
             if (s.changesNothing) null else "Nothing is deleted.",
         )
 
-    private fun trashed(s: ImportSummary): String? {
-        if (s.trashedProjects + s.trashedTasks == 0) return null
-        return "In the trash here, so left there and not updated: " +
-            count(s.trashedProjects, "project") + ", " + count(s.trashedTasks, "task")
+    private fun done(s: ImportSummary): String? {
+        if (s.markedDone + s.reopened == 0) return null
+        return "The file wins on done: ${s.markedDone} will be marked done, ${s.reopened} reopened. " +
+            "Days: ${s.dayTicks} to tick, ${s.dayUnticks} to untick. Planned times, schedules and logged time are not changed."
+    }
+
+    private fun restored(s: ImportSummary): String? {
+        if (s.projectsRestored + s.tasksRestored == 0) return null
+        return "In the trash here, will be restored and updated: " +
+            count(s.projectsRestored, "project") + ", " + count(s.tasksRestored, "task") +
+            ". Anything else deleted with them stays deleted."
     }
 
     fun importErrors(problems: ImportParseResult.Invalid): List<String> {
@@ -77,7 +74,8 @@ object Messages {
 
     fun imported(s: ImportSummary): String =
         "Imported: ${count(s.projectsAdded, "project")} and ${count(s.tasksAdded, "task")} added, " +
-            "${s.projectsUpdated + s.tasksUpdated} updated"
+            "${s.projectsUpdated + s.tasksUpdated} updated" +
+            (s.projectsRestored + s.tasksRestored).let { if (it > 0) ", $it restored" else "" }
 
     private fun count(
         n: Int,

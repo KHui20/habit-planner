@@ -47,6 +47,8 @@ class ProjectWrites(
      * The order is part of the data: the project is tombstoned first, so every item deleted with it has a later
      * `deleted` clock than the project, and every item that was already in the trash an earlier one (T-022 restores
      * exactly the former). Deleting a project that is already deleted does nothing, to keep that order.
+     * An import can restore a project and leave items in the trash (D48), so "deleted with it" has to be read from the
+     * change log (as `selectOfTrashedProjects` does), not from the project's present `deleted` clock.
      */
     override fun delete(id: String) {
         if (queries.selectById(id).executeAsOneOrNull()?.deleted != false) return

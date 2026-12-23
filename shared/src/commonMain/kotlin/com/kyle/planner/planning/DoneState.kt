@@ -4,7 +4,8 @@ import com.kyle.planner.domain.Item
 
 /**
  * Which tasks are done: those with a done occurrence on any day, except where [Item.doneOverride] states otherwise
- * (set by an import, which never writes occurrences, and replaced by the user's next tick or untick).
+ * (set by an import where the task's day lines cannot say what the file says, and replaced by the user's next tick or
+ * untick).
  */
 object DoneState {
     fun doneItemIds(

@@ -8,16 +8,18 @@ data class ImportSummary(
     val tasksUpdated: Int = 0,
     /** Projects and tasks that already match the file. */
     val unchanged: Int = 0,
-    /** Existing tasks among [tasksUpdated] that the file marks done, and that it reopens. */
+    /** Existing tasks that the file marks done, and that it reopens (restored ones included). */
     val markedDone: Int = 0,
     val reopened: Int = 0,
-    /** Rows of the file that are in the trash here: they stay there and are not updated. */
-    val trashedProjects: Int = 0,
-    val trashedTasks: Int = 0,
-    /** New tasks not added because their project or parent task is in the trash. */
-    val skippedUnderTrash: Int = 0,
+    /** Rows taken out of the trash (D48), the parents they need included; not counted as updated. */
+    val projectsRestored: Int = 0,
+    val tasksRestored: Int = 0,
+    /** Day lines that will be ticked and unticked (D47). */
+    val dayTicks: Int = 0,
+    val dayUnticks: Int = 0,
     /** Projects whose notes the database cannot hold. */
     val projectNotesIgnored: Int = 0,
 ) {
-    val changesNothing: Boolean get() = projectsAdded + projectsUpdated + tasksAdded + tasksUpdated == 0
+    val changesNothing: Boolean
+        get() = projectsAdded + projectsUpdated + projectsRestored + tasksAdded + tasksUpdated + tasksRestored == 0
 }
