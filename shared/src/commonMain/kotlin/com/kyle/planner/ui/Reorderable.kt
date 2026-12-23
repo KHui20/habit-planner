@@ -144,8 +144,10 @@ fun <T> ReorderableColumn(
                                 when (dragged) {
                                     null -> 0f
                                     index -> drag.offset
-                                    else -> Reorder.shift(index, dragged, target ?: dragged, drag.heights[keyOf(current[dragged])] ?: 0)
-                                        .toFloat()
+                                    else ->
+                                        Reorder
+                                            .shift(index, dragged, target ?: dragged, drag.heights[keyOf(current[dragged])] ?: 0)
+                                            .toFloat()
                                 }
                             shadowElevation = if (dragged == index) DRAG_ELEVATION else 0f
                         },

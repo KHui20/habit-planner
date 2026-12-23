@@ -127,7 +127,11 @@ private class ProjectPhone(
     }
 
     /** The y position of each project header's handle, top to bottom. */
-    fun handleTop(projectId: String): Float = ui.onNodeWithTag(UiTags.projectHandle(projectId)).fetchSemanticsNode().positionInRoot.y
+    fun handleTop(projectId: String): Float =
+        ui
+            .onNodeWithTag(UiTags.projectHandle(projectId))
+            .fetchSemanticsNode()
+            .positionInRoot.y
 
     /** Long press on the project's handle and drag it [dy] pixels (screen density is 1), hold, then let go. */
     fun drag(

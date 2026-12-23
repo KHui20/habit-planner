@@ -106,7 +106,13 @@ class ProjectCommandsTest {
             assertEquals(before, t.rows("item").size, "tombstones only: no row is removed")
             assertEquals(listOf("Inbox", "Other"), titles(thu).sorted())
             assertEquals(emptyList(), titles(fri).filter { it == "Habit" })
-            assertEquals(listOf(null, "q"), env.planning.backlog.observeTree().first().map { it.project?.id })
+            assertEquals(
+                listOf(null, "q"),
+                env.planning.backlog
+                    .observeTree()
+                    .first()
+                    .map { it.project?.id },
+            )
             assertEquals(
                 emptyList(),
                 env.planning.stats
@@ -227,8 +233,18 @@ class ProjectCommandsTest {
             env.planner.projects.delete("p")
 
             // exactly what the totals showed before: the subtask's minutes stay, the earlier delete is not undone
-            assertEquals(shown.minutesByDay, env.planning.stats.summary(thu, thu).minutesByDay)
-            assertEquals(mapOf(sub.id to 20L), env.planning.stats.summary(thu, thu).minutesByItem)
+            assertEquals(
+                shown.minutesByDay,
+                env.planning.stats
+                    .summary(thu, thu)
+                    .minutesByDay,
+            )
+            assertEquals(
+                mapOf(sub.id to 20L),
+                env.planning.stats
+                    .summary(thu, thu)
+                    .minutesByItem,
+            )
         }
 
     @Test

@@ -49,7 +49,12 @@ class ProjectRepo(
         withContext(context) {
             val kinds =
                 liveProjectItemIds(db.itemQueries, id)
-                    .mapNotNull { db.itemQueries.selectById(it).executeAsOneOrNull()?.kind }
+                    .mapNotNull {
+                        db.itemQueries
+                            .selectById(it)
+                            .executeAsOneOrNull()
+                            ?.kind
+                    }
             val habits = kinds.count { it == ItemKind.HABIT.name }
             ProjectContents(kinds.size - habits, habits)
         }

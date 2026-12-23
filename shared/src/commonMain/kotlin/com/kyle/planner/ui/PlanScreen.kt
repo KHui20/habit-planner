@@ -55,6 +55,7 @@ import com.kyle.planner.planning.ProjectTree
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.Dates
+import com.kyle.planner.ui.model.DevicePrefs
 import com.kyle.planner.ui.model.Format
 import com.kyle.planner.ui.model.Messages
 import com.kyle.planner.ui.model.PlanRow
@@ -76,28 +77,23 @@ fun PlanScreen(
     val schedules by rememberFlow<List<Schedule>>(emptyList(), env) { env.planner.schedules.observeAll() }
     val today by rememberFlow<LocalDate?>(null, env) { env.planning.days.observeTodayDate() }
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var hidden by remember(env) { mutableStateOf(env.devicePrefs.hiddenProjects) }
     var dialog by remember { mutableStateOf<PlanDialog?>(null) }
+    val folds = remember(env) { ProjectFolds(env.devicePrefs) }
     val actions = LocalActions.current
     val day = today ?: return
     val habits = remember(items) { items.filter { it.kind == ItemKind.HABIT && it.parentId == null } }
-    val fold = { ids: Set<String> ->
-        hidden = ids
-        env.devicePrefs.hiddenProjects = ids
-    }
     val host =
         PlanHost(env, actions, day, { onOpenItem(it, day) }) { action ->
             when (action) {
-                is PlanAction.Toggle -> expanded = if (action.id in expanded) expanded - action.id else expanded + action.id
+                is PlanAction.Toggle -> expanded = expanded.toggled(action.id)
+                is PlanAction.Fold -> folds.toggle(action.projectId)
                 is PlanAction.Subtask -> dialog = PlanDialog.AddSubtask(action.item)
                 is PlanAction.ToDate -> dialog = PlanDialog.AddToDate(action.item)
                 is PlanAction.NewTask -> {
                     // a task added to a folded list would be invisible
-                    action.projectId?.takeIf { it in hidden }?.let { fold(hidden - it) }
+                    action.projectId?.let(folds::show)
                     dialog = PlanDialog.NewTask(action.projectId)
                 }
-                is PlanAction.Fold ->
-                    fold(if (action.projectId in hidden) hidden - action.projectId else hidden + action.projectId)
                 is PlanAction.EditProject -> dialog = PlanDialog.EditProject(action.project)
                 is PlanAction.DeleteProject ->
                     actions.run { dialog = PlanDialog.DeleteProject(action.project, env.planner.projects.contents(action.project.id)) }
@@ -123,13 +119,34 @@ fun PlanScreen(
         val rules = schedules.filter { it.endDate == null || it.endDate >= day }.associate { it.itemId to it.rule }
         val titles = items.associate { it.id to it.title }
         val rowsOf = { shown: List<ProjectTree>, shownHabits: List<Item> ->
-            planRows(shown, shownHabits, expanded.toSet(), { h -> Format.repeat(rules[h.id]) }, { id -> titles[id] }, hidden)
+            planRows(shown, shownHabits, expanded.toSet(), { h -> Format.repeat(rules[h.id]) }, { id -> titles[id] }, folds.hidden)
         }
         trees?.let { loaded ->
             PlanList(host, loaded, habits, rowsOf, Modifier.padding(padding))
         }
     }
     dialog?.let { PlanDialogs(env, it, day) { dialog = null } }
+}
+
+private fun List<String>.toggled(id: String): List<String> = if (id in this) this - id else this + id
+
+/** Which projects' task lists are folded away on this device; saved as soon as it changes. */
+private class ProjectFolds(
+    private val prefs: DevicePrefs,
+) {
+    var hidden by mutableStateOf(prefs.hiddenProjects)
+        private set
+
+    fun toggle(projectId: String) = set(if (projectId in hidden) hidden - projectId else hidden + projectId)
+
+    fun show(projectId: String) {
+        if (projectId in hidden) set(hidden - projectId)
+    }
+
+    private fun set(ids: Set<String>) {
+        hidden = ids
+        prefs.hiddenProjects = ids
+    }
 }
 
 /** The scrolling list: the Inbox, the projects (which can be dragged into another order), then the habits. */
