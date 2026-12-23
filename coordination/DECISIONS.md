@@ -10,7 +10,6 @@ Format: `D# | date | decision | consequences`.
 | D4 | Allow more than one running timer? | No (one at a time) | assumed; Kyle confirmed CP1 default 3 |
 | D6 | Distribution: sideload APK + Windows installer, or store listings later? | Sideload for v1 | assumed, unconfirmed |
 | D19-detail | Calendar: allow creating/dropping items on past dates (backfill)? Month view on phones: dots or chips? | Allow with confirm; dots + count | pending |
-| D20-detail | Import: does the file's done state overwrite a local tick? | Yes | pending |
 
 ## Decided
 | ID | Date | Decision | Consequences |
@@ -51,3 +50,6 @@ Format: `D# | date | decision | consequences`.
 | D35 | 2026-12-22 | Test-only library approved for T-020: Compose UI test (`ui-test-junit4`) | Not shipped in the APK; same class as D10 |
 | D36 | 2026-12-22 | Release builds are minified with R8 from 0.1.1 (Orchestrator advised waiting until a device run; Kyle chose to minify now) | T-028 adds keep rules; the unminified debug APK is handed over beside the release APK as a fallback; each release's R8 mapping file is kept in the repo |
 | D37 | 2026-12-23 | 0.1.1 passed the T-021 smoke script (10/10) on Kyle's phone. Current stats behaviour (pinned by `TesterStatsTest`) stands as the rule for now; Kyle expects to adjust it later | CP1-R passed; merged to `main`. Stats changes need a new task once specified |
+| D38 | 2026-12-23 | Build T-018, then T-017, then T-016 now; T-022 moves to after them | Deleted projects have no in-app restore until T-022; T-016 hides deleted rows but the Show toggles arrive with T-022 |
+| D39 | 2026-12-23 | Calendar (D19-detail): items can be added to past dates; UI behaves like a standard calendar app, where tapping a date opens that day | T-016 |
+| D40 | 2026-12-23 | Import (D20-detail): the imported file takes priority over local values, including done state | T-017; import still never deletes and never touches times, timers or occurrences |
