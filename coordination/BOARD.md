@@ -61,6 +61,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Plan tab: drag projects to reorder (order persists and is a synced change on `project.sort_key`); each project has an arrow that hides/shows its tasks (down = shown, left = hidden), state kept per device and not in the change log.
 - Edit project: rename, change colour. Delete project: confirmation shows the number of tasks; project and all its tasks/subtasks go to the trash together (D29); logged time stays in stats.
 - No schema change. Golden-db test green.
+- (D43) In an item's path, tapping the project name opens the Plan tab scrolled to that project (unfolding it on this device if hidden); Back returns to the item.
 
 ### T-022
 - Delete of task/subtask/project is a soft delete of the whole subtree; Plan, Today and Calendar hide deleted rows unless "Show deleted" is on; shown rows are greyed with Restore, which restores exactly the same subtree.

@@ -9,7 +9,6 @@ Format: `D# | date | decision | consequences`.
 | D2 | Is a Google account on both devices acceptable as the only login? | Yes | assumed, unconfirmed |
 | D4 | Allow more than one running timer? | No (one at a time) | assumed; Kyle confirmed CP1 default 3 |
 | D6 | Distribution: sideload APK + Windows installer, or store listings later? | Sideload for v1 | assumed, unconfirmed |
-| D19-detail | Calendar: allow creating/dropping items on past dates (backfill)? Month view on phones: dots or chips? | Allow with confirm; dots + count | pending |
 
 ## Decided
 | ID | Date | Decision | Consequences |
@@ -53,3 +52,6 @@ Format: `D# | date | decision | consequences`.
 | D38 | 2026-12-23 | Build T-018, then T-017, then T-016 now; T-022 moves to after them | Deleted projects have no in-app restore until T-022; T-016 hides deleted rows but the Show toggles arrive with T-022 |
 | D39 | 2026-12-23 | Calendar (D19-detail): items can be added to past dates; UI behaves like a standard calendar app, where tapping a date opens that day | T-016 |
 | D40 | 2026-12-23 | Import (D20-detail): the imported file takes priority over local values, including done state | T-017; import still never deletes and never touches times, timers or occurrences |
+| D41 | 2026-12-23 | Calendar month view on phones shows item titles as chips (up to three, then +N); tapping a date opens that day | T-016 |
+| D42 | 2026-12-23 | T-022 is built after the calendar (order T-018, T-017, T-016, T-022) | Confirms D38 |
+| D43 | 2026-12-23 | Tapping the project name in an item's path opens Plan at that project | Added to T-018; closes T-020 finding F-1 |
