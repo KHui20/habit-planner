@@ -68,7 +68,8 @@ object TesterV3CrashChild {
 
 /** Tester (T-017, D24): the upgrade of the released database killed at every step, and the schema it ends with. */
 class TesterV3MigrationTest {
-    private fun golden(version: Int): ByteArray = assertNotNull(javaClass.classLoader.getResource("golden/v$version/planner.db")).readBytes()
+    private fun golden(version: Int): ByteArray =
+        assertNotNull(javaClass.classLoader.getResource("golden/v$version/planner.db")).readBytes()
 
     private fun inTempDir(block: (Path) -> Unit) {
         val dir = Files.createTempDirectory("tester-v3-")
@@ -121,8 +122,14 @@ class TesterV3MigrationTest {
             val java = File(System.getProperty("java.home"), "bin/java").path
             val log = dir.resolve("child.log").toFile()
             val process =
-                ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), TesterV3CrashChild::class.java.name, step, file.toString())
-                    .redirectErrorStream(true)
+                ProcessBuilder(
+                    java,
+                    "-cp",
+                    System.getProperty("java.class.path"),
+                    TesterV3CrashChild::class.java.name,
+                    step,
+                    file.toString(),
+                ).redirectErrorStream(true)
                     .redirectOutput(log)
                     .start()
             assertTrue(process.waitFor(90, TimeUnit.SECONDS), "child hung")

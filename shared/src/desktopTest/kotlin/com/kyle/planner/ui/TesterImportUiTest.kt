@@ -49,7 +49,12 @@ private class Importing(
 
     fun close() = driver.close()
 
-    fun changes() = runBlocking { env.planner.changes.all().size }
+    fun changes() =
+        runBlocking {
+            env.planner.changes
+                .all()
+                .size
+        }
 
     fun titles() =
         runBlocking {
