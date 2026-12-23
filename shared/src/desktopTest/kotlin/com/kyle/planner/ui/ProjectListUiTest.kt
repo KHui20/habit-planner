@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -380,6 +381,36 @@ class ProjectListUiTest {
         assertEquals("a|2026-12-24;p|project;b|2026-12-25", text)
         assertEquals(stack, DetailStackSaver.restore(text.orEmpty()))
     }
+
+    @Test
+    fun aTaskAddedFromNewTaskUnfoldsThePickedProjectSoThatItShows() =
+        projectTest {
+            project("Alpha", "a", "Write")
+            project("Beta", "b", "Read")
+            data { devicePrefs.hiddenProjects = setOf("alpha", "beta") }
+            start()
+            openPlan()
+            await(hasContentDescription("Show tasks of Beta"))
+
+            // no project picked: the task goes to the Inbox and nothing is unfolded
+            tap(UiTags.FAB)
+            ui.onNodeWithTag(UiTags.TITLE_FIELD).performTextInput("Loose end")
+            tap(UiTags.SAVE)
+            await(hasText("Loose end"))
+            assertEquals(setOf("alpha", "beta"), env.devicePrefs.hiddenProjects)
+
+            tap(UiTags.FAB)
+            ui.onNodeWithTag(UiTags.TITLE_FIELD).performTextInput("Draft")
+            // the chip is read from the merged tree: its text and its selection are two nodes underneath
+            until("the project chips") { ui.onAllNodes(hasText("Beta") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(hasText("Beta") and isSelectable()).performScrollTo().performClick()
+            tap(UiTags.SAVE)
+
+            await(hasText("Draft"))
+            assertEquals(1, count(hasText("Read")), "the whole list of the picked project is shown")
+            assertEquals(setOf("alpha"), env.devicePrefs.hiddenProjects)
+            assertEquals(0, count(hasText("Write")))
+        }
 
     @Test
     fun draggingAProjectReordersItAndTheOrderStaysAfterARestart() =

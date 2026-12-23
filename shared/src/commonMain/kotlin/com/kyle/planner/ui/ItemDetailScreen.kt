@@ -72,8 +72,11 @@ fun ItemDetailScreen(
     }
     val detail = loaded?.second
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
-    LaunchedEffect(loaded) {
-        if (loaded?.first == ref && detail == null) onBack()
+    // The effect judges exactly the value it is keyed on. Reading the state inside it could mix a load that has just
+    // arrived with an older "no item", and close a page whose item exists.
+    val current = loaded
+    LaunchedEffect(current) {
+        if (current?.first == ref && current.second == null) onBack()
     }
     Scaffold(
         topBar = {

@@ -121,7 +121,7 @@ fun PlanScreen(
             PlanList(host, loaded, habits, rowsOf, focus, Modifier.padding(padding))
         }
     }
-    dialog?.let { PlanDialogs(env, it, day) { dialog = null } }
+    dialog?.let { PlanDialogs(env, it, day, folds::show) { dialog = null } }
 }
 
 @Composable
@@ -361,6 +361,7 @@ private fun PlanDialogs(
     env: AppEnv,
     dialog: PlanDialog,
     today: LocalDate,
+    onAddedTo: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val actions = LocalActions.current
@@ -375,7 +376,11 @@ private fun PlanDialogs(
                 "New task",
                 QuickAddDraft(projectId = dialog.projectId, placeOnDay = false),
                 projects,
-                { draft -> actions.run { Commands.quickAdd(env, draft, today) } },
+                { draft ->
+                    // the project picked in the dialog may be folded away too
+                    draft.projectId?.let(onAddedTo)
+                    actions.run { Commands.quickAdd(env, draft, today) }
+                },
                 onDismiss,
             )
         }
