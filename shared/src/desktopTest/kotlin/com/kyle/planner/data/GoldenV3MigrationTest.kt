@@ -138,7 +138,8 @@ class GoldenV3MigrationTest {
         inCopyOf(3) { file ->
             JvmDriverFactory(file).create().close()
             assertContentEquals(fixture(3), Files.readAllBytes(file))
-            assertEquals(listOf("planner.db"), file.parent.toFile().list()!!.toList())
+            val left = file.parent.toFile().list()!!
+            assertEquals(listOf("planner.db"), left.toList())
         }
 
     @Test

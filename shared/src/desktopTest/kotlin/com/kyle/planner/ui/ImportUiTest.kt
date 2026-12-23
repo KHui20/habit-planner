@@ -30,7 +30,8 @@ private val GOOD =
       "tasks":[{"externalId":"A","title":"Imported task","subtasks":[{"externalId":"A1","title":"Sub"}]}]}]}
     """.trimIndent()
 
-private val BAD = """{"format":"planner-import","version":1,"projects":[{"externalId":"P","name":"Fine","tasks":[{"title":"x"}]}]}"""
+private const val BAD =
+    """{"format":"planner-import","version":1,"projects":[{"externalId":"P","name":"Fine","tasks":[{"title":"x"}]}]}"""
 
 /** The real [App] on a database file, with the system file dialog replaced by [content]. */
 private class ImportPhone(

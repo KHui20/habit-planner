@@ -41,8 +41,9 @@ class ImportParserTest {
 
     @Test
     fun optionalFieldsMayBeAbsentOrNull() {
+        val nulls = """{"externalId":"u","title":"U","notes":null,"dueDate":null,"priority":null}"""
         val tasks =
-            valid(file(project("""{"externalId":"t","title":"T"},{"externalId":"u","title":"U","notes":null,"dueDate":null,"priority":null}""")))
+            valid(file(project("""{"externalId":"t","title":"T"},$nulls""")))
                 .projects
                 .single()
                 .tasks

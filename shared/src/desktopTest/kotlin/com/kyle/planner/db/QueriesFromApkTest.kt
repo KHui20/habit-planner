@@ -64,8 +64,10 @@ class QueriesFromApkTest {
         runSyncQueries(db)
         runEntityQueries(db)
         // SELECT * now names the columns v3 appended; without them these are the 0.1.0 statements
-        return driver.statements.map { sql -> v3Columns.fold(SpecFiles.normalise(sql)) { text, column -> text.replace(column, "") } }.toSet()
+        return driver.statements.map { sql -> withoutV3Columns(SpecFiles.normalise(sql)) }.toSet()
     }
+
+    private fun withoutV3Columns(sql: String) = v3Columns.fold(sql) { text, column -> text.replace(column, "") }
 
     private fun runSyncQueries(db: PlannerDatabase) {
         with(db.changeLogQueries) {

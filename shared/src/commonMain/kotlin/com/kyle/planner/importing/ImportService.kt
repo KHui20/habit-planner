@@ -68,21 +68,19 @@ class ImportService(
     ): Map<String, T> = rows.mapNotNull { row -> key(row)?.let { it to row } }.distinctBy { it.first }.toMap()
 
     private fun ImportPlan.writeTo(write: Tx) {
-        val projectKeys = keysAfter(
+        val lastProject =
             db.projectQueries
                 .selectLive()
                 .executeAsList()
-                .maxOfOrNull { it.sort_key },
-            newProjects.size,
-        )
+                .maxOfOrNull { it.sort_key }
+        val projectKeys = keysAfter(lastProject, newProjects.size)
         newProjects.forEachIndexed { i, project -> write.projects.create(project.copy(sortKey = projectKeys[i])) }
-        val itemKeys = keysAfter(
+        val lastItem =
             db.itemQueries
                 .selectLive()
                 .executeAsList()
-                .maxOfOrNull { it.sort_key },
-            newItems.size,
-        )
+                .maxOfOrNull { it.sort_key }
+        val itemKeys = keysAfter(lastItem, newItems.size)
         // parents come before their subtasks, as they are in the file
         newItems.forEachIndexed { i, item -> write.items.create(item.copy(sortKey = itemKeys[i])) }
         renamedProjects.forEach { (id, name) -> write.projects.update(id) { it.copy(name = name) } }

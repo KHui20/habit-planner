@@ -14,6 +14,7 @@ import kotlinx.serialization.json.longOrNull
 private const val FORMAT = "planner-import"
 private const val VERSION = 1L
 private const val MEDIUM = 2
+private const val MAX_MEGABYTES = 5
 private val PRIORITIES = mapOf("low" to 1, "medium" to MEDIUM, "high" to Item.PRIORITY_HIGHEST)
 
 private val ROOT_KEYS = setOf("format", "version", "projects")
@@ -22,7 +23,7 @@ private val TASK_KEYS = setOf("externalId", "title", "notes", "dueDate", "done",
 
 /** Reads and validates a whole import file; it never writes anything. */
 object ImportParser {
-    const val MAX_BYTES = 5 * 1024 * 1024
+    const val MAX_BYTES = MAX_MEGABYTES * 1024 * 1024
 
     /** Projects and tasks together. */
     const val MAX_ROWS = 10_000
@@ -32,21 +33,27 @@ object ImportParser {
     const val SHOWN_ERRORS = 10
 
     fun parse(bytes: ByteArray): ImportParseResult {
-        if (bytes.size > MAX_BYTES) return invalid("The file is larger than ${MAX_BYTES / (1024 * 1024)} MB")
-        val text =
-            try {
-                bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
-            } catch (_: CharacterCodingException) {
-                return invalid("The file is not UTF-8 text")
-            }
+        if (bytes.size > MAX_BYTES) return invalid("The file is larger than $MAX_MEGABYTES MB")
+        val text = decode(bytes) ?: return invalid("The file is not UTF-8 text")
         // checked before parsing: a very deeply nested file would overflow the stack of the JSON parser
-        if (nesting(text) > MAX_NESTING) return invalid("The file is nested too deeply")
+        return if (nesting(text) > MAX_NESTING) invalid("The file is nested too deeply") else read(text)
+    }
+
+    private fun decode(bytes: ByteArray): String? =
+        try {
+            bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
+        } catch (_: CharacterCodingException) {
+            null
+        }
+
+    private fun read(text: String): ImportParseResult {
         val root =
             try {
                 Json.parseToJsonElement(text)
             } catch (e: IllegalArgumentException) {
                 // SerializationException; its message can quote the whole file, so only the first line is kept
-                return invalid("Not a JSON file: " + e.message.orEmpty().lineSequence().first().take(MAX_REASON))
+                val reason = e.message.orEmpty().substringBefore('\n')
+                return invalid("Not a JSON file: " + reason.take(MAX_REASON))
             }
         return Reader().read(root)
     }
@@ -74,10 +81,8 @@ object ImportParser {
     }
 }
 
-/** Walks the parsed tree and collects every error; the file is only returned if there is none. */
-private class Reader {
-    private val errors = mutableListOf<ImportError>()
-    private var errorCount = 0
+/** Walks the parsed tree; the file is only returned if there is no error. */
+private class Reader : FieldReader() {
     private var rows = 0
 
     /** externalId -> path of the first row that used it, per type. */
@@ -92,14 +97,6 @@ private class Reader {
         } else {
             ImportParseResult.Invalid(errors, errorCount)
         }
-    }
-
-    private fun fail(
-        path: String,
-        message: String,
-    ) {
-        errorCount++
-        if (errors.size < ImportParser.SHOWN_ERRORS) errors += ImportError(path, message)
     }
 
     private fun root(element: JsonElement): List<ImportProject> {
@@ -141,7 +138,33 @@ private class Reader {
         return if (id != null && title != null) ImportTask(id, title, notes, due, priority, done, subtasks) else null
     }
 
-    private fun obj(
+    private fun externalId(
+        row: JsonObject,
+        path: String,
+        seen: MutableMap<String, String>,
+    ): String? {
+        val id = required(row, "externalId", path, trim = false) ?: return null
+        val first = seen.getOrPut(id) { path }
+        if (first != path) fail("$path.externalId", "is the same as in $first")
+        return id
+    }
+}
+
+/** Reads single fields, noting every problem with its JSON path. */
+private abstract class FieldReader {
+    protected val errors = mutableListOf<ImportError>()
+    protected var errorCount = 0
+        private set
+
+    protected fun fail(
+        path: String,
+        message: String,
+    ) {
+        errorCount++
+        if (errors.size < ImportParser.SHOWN_ERRORS) errors += ImportError(path, message)
+    }
+
+    protected fun obj(
         element: JsonElement,
         path: String,
         keys: Set<String>,
@@ -156,7 +179,7 @@ private class Reader {
     }
 
     /** The optional array [name]; absent reads as empty. */
-    private fun <T : Any> list(
+    protected fun <T : Any> list(
         row: JsonObject,
         name: String,
         path: String,
@@ -170,19 +193,8 @@ private class Reader {
         return value.mapIndexedNotNull { index, item -> read(item, "$path.$name[$index]") }
     }
 
-    private fun externalId(
-        row: JsonObject,
-        path: String,
-        seen: MutableMap<String, String>,
-    ): String? {
-        val id = required(row, "externalId", path, trim = false) ?: return null
-        val first = seen.getOrPut(id) { path }
-        if (first != path) fail("$path.externalId", "is the same as in $first")
-        return id
-    }
-
     /** A string that must be there and must not be blank. */
-    private fun required(
+    protected fun required(
         row: JsonObject,
         name: String,
         path: String,
@@ -198,7 +210,7 @@ private class Reader {
     }
 
     /** Null if absent; "" if the file says null. */
-    private fun optionalText(
+    protected fun optionalText(
         row: JsonObject,
         name: String,
         path: String,
@@ -210,7 +222,7 @@ private class Reader {
         return text
     }
 
-    private fun dueDate(
+    protected fun dueDate(
         row: JsonObject,
         path: String,
     ): Stated<LocalDate?>? {
@@ -222,7 +234,7 @@ private class Reader {
         return date?.let { Stated(it) }
     }
 
-    private fun priority(
+    protected fun priority(
         row: JsonObject,
         path: String,
     ): Int {
@@ -233,7 +245,7 @@ private class Reader {
         return level ?: Item.PRIORITY_NONE
     }
 
-    private fun done(
+    protected fun done(
         row: JsonObject,
         path: String,
     ): Boolean {
