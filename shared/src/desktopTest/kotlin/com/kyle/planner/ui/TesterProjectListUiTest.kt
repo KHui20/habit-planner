@@ -26,8 +26,11 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -523,6 +526,118 @@ class TesterProjectListUiTest {
                 tap(UiTags.BACK)
                 await(hasTestTag(RowTags.row(paper)))
             }
+        }
+
+    // ------------------------------------------------ round 2: adding into a folded project ------------------------------
+
+    private fun Phone.folded(): Set<String> = data { devicePrefs.hiddenProjects }
+
+    private fun Phone.twoFoldedProjects() {
+        project("p", "a", "Alpha", "Write")
+        project("q", "b", "Beta", "Read")
+        data { devicePrefs.hiddenProjects = setOf("p", "q") }
+        tap(UiTags.NAV_PLAN)
+        awaitTag(handle("q"))
+    }
+
+    /** A chip of the New task dialog; the project chips come before the priority ones, which also have a "None". */
+    private fun Phone.chip(name: String) {
+        val chip = hasText(name) and isSelectable() and hasAnyAncestor(isDialog())
+        until("chip $name") { ui.onAllNodes(chip).fetchSemanticsNodes().isNotEmpty() }
+        ui.onAllNodes(chip).onFirst().performScrollTo()
+        ui.onAllNodes(chip).onFirst().performClick()
+        ui.waitForIdle()
+    }
+
+    @Test
+    fun theInboxAddButtonUnfoldsOnlyTheProjectPickedInTheDialog() =
+        onPhone {
+            twoFoldedProjects()
+            tap(UiTags.option("add_task_inbox"))
+            assertEquals(setOf("p", "q"), folded(), "opening the Inbox dialog unfolds nothing")
+            type(UiTags.TITLE_FIELD, "Outline")
+            chip("Beta")
+            assertEquals(setOf("p", "q"), folded(), "picking is not adding")
+            tap(UiTags.SAVE)
+            await(hasText("Outline"))
+            assertEquals(setOf("p"), folded())
+            assertTrue(exists(hasText("Read")))
+            assertTrue(!exists(hasText("Write")))
+        }
+
+    @Test
+    fun aCancelledNewTaskDialogOrAChoiceTakenBackUnfoldsNothing() =
+        onPhone {
+            twoFoldedProjects()
+            val changes = data { planner.changes.all() }
+            tap(UiTags.FAB)
+            type(UiTags.TITLE_FIELD, "Never")
+            chip("Alpha")
+            tapText("Cancel")
+            awaitGone(hasTestTag(UiTags.TITLE_FIELD))
+            assertEquals(setOf("p", "q"), folded())
+            assertEquals(changes, data { planner.changes.all() })
+
+            // a project picked and then taken back: the task goes to the Inbox
+            tap(UiTags.FAB)
+            type(UiTags.TITLE_FIELD, "Loose")
+            chip("Alpha")
+            chip("None")
+            tap(UiTags.SAVE)
+            await(hasText("Loose"))
+            assertEquals(setOf("p", "q"), folded())
+        }
+
+    @Test
+    fun aSubtaskAddedFromTheItemPageLeavesTheFoldedProjectsAsTheyAre() =
+        onPhone {
+            val paper = research()
+            project("q", "z", "Beta", "Read")
+            data { devicePrefs.hiddenProjects = setOf("research", "q") }
+            openFromToday(paper)
+            tap("add_subtask")
+            type(UiTags.PROMPT_FIELD, "Figures")
+            tap(UiTags.SAVE)
+            // it shows where it was added
+            await(hasText("Figures"))
+            assertEquals(setOf("research", "q"), folded())
+        }
+
+    // ------------------------------------------------ round 2: the page still leaves when its item is gone --------------
+
+    @Test
+    fun aPageWhoseItemIsDeletedElsewhereAlwaysLeavesEvenWhileStillLoading() =
+        onPhone {
+            val ids = data { (1..40).map { Commands.quickAdd(this, QuickAddDraft(title = "Gone $it"), THU).id } }
+            ids.forEachIndexed { i, id ->
+                await(hasTestTag(RowTags.row(id)))
+                val row = ui.onNodeWithTag(RowTags.row(id))
+                runCatching { row.performScrollTo() }
+                row.performClick()
+                // half the time before the page has loaded, half the time after
+                if (i % 2 == 0) await(hasTestTag(UiTags.TITLE_FIELD))
+                data { planner.items.delete(id) }
+                awaitGone(hasTestTag(UiTags.BACK))
+                awaitGone(hasTestTag(RowTags.row(id)))
+            }
+        }
+
+    @Test
+    fun aDeletedSubtaskPageLeavesAndItsParentPageStays() =
+        onPhone {
+            val paper = research()
+            val sub = data { Commands.addSubtask(this, planner.items.get(paper)!!, "Outline") }
+            openFromToday(paper)
+            click(hasText("Outline"))
+            awaitTag(UiTags.crumb(paper))
+
+            data { planner.items.delete(sub.id) }
+
+            awaitGone(hasTestTag(UiTags.crumb(paper)))
+            awaitTag(UiTags.crumb("research"))
+            ui.waitForIdle()
+            assertEquals(1, count(UiTags.BACK), "one page back, not two")
+            assertTrue(exists(hasTestTag(UiTags.TITLE_FIELD) and hasText(paper)))
         }
 
     // ------------------------------------------------ keeping one's place (LazyColumn was replaced) ---------------------
