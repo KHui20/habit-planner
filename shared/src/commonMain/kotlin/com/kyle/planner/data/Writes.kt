@@ -22,3 +22,18 @@ fun liveDescendantIds(
     }
     return live
 }
+
+/**
+ * Ids of everything that goes with the project: the live items with that `project_id` and all their live descendants
+ * (a subtask usually has no `project_id` of its own). The project confirmation counts exactly what delete tombstones.
+ */
+fun liveProjectItemIds(
+    queries: ItemQueries,
+    projectId: String,
+): List<String> =
+    queries
+        .selectLive()
+        .executeAsList()
+        .filter { it.project_id == projectId }
+        .flatMap { listOf(it.id) + liveDescendantIds(queries, it.id) }
+        .distinct()

@@ -41,3 +41,23 @@ ORDER BY te.started_at, te.id;
 
 selectRunningRaw:
 SELECT * FROM time_entry WHERE ended_at IS NULL AND started_at IS NOT NULL AND deleted = 0 ORDER BY started_at, id;
+
+-- Finished entries of items that went to the trash together with their project (D29): their minutes stay in the stats.
+-- "Together with": the item is under a deleted project and was tombstoned after it (see ProjectWrites.delete), so what
+-- was already in the trash before is not brought back. Added after 0.1.0 (not in docs/spec/queries-from-apk.sql).
+selectOfTrashedProjects:
+WITH RECURSIVE trashed(id, since) AS (
+    SELECT i.id, pc.hlc FROM project p
+    INNER JOIN field_clock pc ON pc.entity = 'project' AND pc.entity_id = p.id AND pc.field = 'deleted'
+    INNER JOIN item i ON i.project_id = p.id
+    WHERE p.deleted = 1
+    UNION
+    SELECT c.id, t.since FROM trashed t INNER JOIN item c ON c.parent_id = t.id
+)
+SELECT te.* FROM time_entry te
+WHERE te.deleted = 0 AND te.ended_at IS NOT NULL AND substr(te.occurrence_id, 1, length(te.occurrence_id) - 11) IN (
+    SELECT t.id FROM trashed t
+    INNER JOIN item i ON i.id = t.id AND i.deleted = 1
+    INNER JOIN field_clock ic ON ic.entity = 'item' AND ic.entity_id = t.id AND ic.field = 'deleted'
+    WHERE ic.hlc > t.since
+);

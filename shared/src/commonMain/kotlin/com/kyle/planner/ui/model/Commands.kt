@@ -87,6 +87,48 @@ object Commands {
         return project
     }
 
+    /** Renames and recolours a project ([color] is ARGB, 0 = none). */
+    suspend fun editProject(
+        env: AppEnv,
+        id: String,
+        name: String,
+        color: Long,
+    ): Project? {
+        require(name.isNotBlank()) { "Enter a project name" }
+        return env.planner.projects.update(id) { it.copy(name = name.trim(), color = color) }
+    }
+
+    /**
+     * Moves a project to position [toIndex] of the Plan list. Only its `sort_key` changes; if no key fits between the
+     * new neighbours (duplicate keys), every project gets a fresh one in the same write.
+     */
+    suspend fun moveProject(
+        env: AppEnv,
+        id: String,
+        toIndex: Int,
+    ) {
+        val p = env.planner
+        val shown =
+            p.projects
+                .observeAll()
+                .first()
+                .filter { !it.archived }
+        val moving = shown.firstOrNull { it.id == id } ?: return
+        val order = shown.filter { it.id != id }.toMutableList()
+        val at = toIndex.coerceIn(0, order.size)
+        val key = SortKeys.between(order.getOrNull(at - 1)?.sortKey, order.getOrNull(at)?.sortKey)
+        order.add(at, moving)
+        val keys =
+            if (key != null) {
+                mapOf(id to key)
+            } else {
+                order.map { it.id }.zip(SortKeys.spread(order.size)).toMap()
+            }
+        p.writer.write { write ->
+            keys.forEach { (projectId, sortKey) -> write.projects.update(projectId) { it.copy(sortKey = sortKey) } }
+        }
+    }
+
     /**
      * Changes the repeat rule of [itemId] from [from] on: schedules that start on or after [from] are deleted, earlier
      * ones are ended the day before, and the new rule (if any) starts on [from].

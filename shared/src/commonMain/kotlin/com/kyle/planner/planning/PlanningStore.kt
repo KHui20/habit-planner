@@ -5,6 +5,7 @@ import com.kyle.planner.data.Planner
 import com.kyle.planner.data.SettingsSpec
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.data.toDomainOrNull
+import com.kyle.planner.db.Time_entry
 import com.kyle.planner.domain.DaySetting
 import com.kyle.planner.domain.Settings
 import kotlinx.coroutines.flow.Flow
@@ -50,10 +51,9 @@ class PlanningStore(
                 .selectDoneItemIds()
                 .executeAsList()
                 .toSet()
+        // A deleted item's time leaves the totals, except when it went to the trash with its project (D29).
         val entries =
-            db.timeEntryQueries
-                .selectLive()
-                .executeAsList()
+            (db.timeEntryQueries.selectLive().executeAsList() + db.timeEntryQueries.selectOfTrashedProjects(::Time_entry).executeAsList())
                 .mapNotNull { it.toDomainOrNull() }
         val settings =
             db.settingsQueries

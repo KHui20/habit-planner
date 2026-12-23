@@ -1,7 +1,6 @@
 package com.kyle.planner.data
 
 import com.kyle.planner.db.PlannerDatabase
-import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.Schedule
 import kotlin.time.Instant
 
@@ -11,22 +10,9 @@ class Tx(
     db: PlannerDatabase,
     now: () -> Instant,
 ) {
-    val projects =
-        EntityWrites(
-            scope,
-            ProjectSpec,
-            Project::id,
-            Project::toFields,
-            { null },
-            {
-                db.projectQueries
-                    .selectById(it)
-                    .executeAsOneOrNull()
-                    ?.toDomain()
-            },
-        )
     val timeEntries = TimeEntryWrites(scope, db.timeEntryQueries)
     val items = ItemWrites(scope, db.itemQueries, timeEntries, now)
+    val projects = ProjectWrites(scope, db.projectQueries, db.itemQueries, items)
     val schedules =
         EntityWrites(
             scope,
