@@ -144,3 +144,44 @@ whether the project was deleted at the moment each item was tombstoned. A query 
 
 ## OPEN QUESTIONS
 - None.
+
+---
+
+# Round 3 — D49, D50, tester findings N1 and N2
+
+Schema v3 is still unreleased, so `project.notes` joins `2.sqm`; the version stays 3. Gate: **red**, only for 8 Tester
+expectations that list the v3 columns without `project.notes` (below). No Tester file is edited.
+
+## Criteria → implementation
+| Criterion | Where (file:line) | Unit test |
+|---|---|---|
+| D49: project notes stored, synced | `sqldelight/…/db/2.sqm:3`, `Project.sq`, `data/ProjectSpec.kt`, `FieldMappers.kt` | `ImportProjectNotesTest.notesEditedInTheAppAreSynced…`, `SchemaFromApkTest.twoToThreeOnlyAddsNullableColumns` |
+| D49: imported and updated on re-import; counted in the preview; "not stored" message removed | `importing/ImportPlan.kt:63-64,79-82` | `projectNotesAreStoredUpdatedKeptWhenAbsentAndCleared` |
+| D50: absent keeps the app's value (`null` or `""` clears) | `importing/ImportPlan.kt:80` | the same; `aProjectWithoutNotesLogsNone` |
+| D49: shown and editable in Edit project | `ui/ProjectSection.kt:202,211`, `ui/model/Commands.kt:92` | `ProjectListUiTest.editShowsAndSavesTheProjectNotes` |
+| Skip then unskip keeps an imported done state (N1) | `planning/DayService.kt:71-72` | `skippingAndUnskippingADayKeepsWhatTheImportStated` |
+| N2: a key repeated in one object is refused | `importing/JsonKeys.kt`, `ImportParser.kt:58` | `ImportParserTest.aKeyRepeatedInOneObjectIsRefused` |
+
+`golden/v3/planner.db` is regenerated with the documented command; `v1` and `v2` are unchanged. A project with no notes
+logs no `notes` change. `SchemaFromApkTest` still compares the v2 CREATE statements with the APK's.
+
+## Tester expectations to update (D46): add `notes` to `project`
+- `TesterV3MigrationTest` (the `added` map): `killedAfterTheBackup`, `killedAfterTheMarker`, `killedAfterTheFirstNewColumn`,
+  `killedAfterAllColumnsBeforeTheCommit`, `killedAfterTheCommit`.
+- `TesterSchemaMigrationTest` (`v3Columns`: `"notes TEXT"` after `external_id TEXT`):
+  `generatedDatabaseEqualsReferenceBuiltFromTheSpecFile`, `schemaVersionIsThreeAndOneToTwoIsOnlyTheAlterFromTheSpec`.
+- `TesterProjectListTest` (`V3_COLUMNS`): `aPopulated011DatabaseIsOpenedAndReadWithoutASingleByteChanging`.
+
+Assertions after the first failing one in these tests have not run against the new column.
+
+## Check results
+- `./gradlew check --continue`: ktlint and detekt clean; Android host tests pass; desktop tests 439, 8 failed, 4 skipped.
+- Release build and `check_release_dex.py`: pass, 0 required items missing.
+
+## Known limits
+- Following the fix for N1, skipping a ticked line clears an imported done state (the line is no longer done).
+- "Remove from day" on a ticked line does not go through that path: a task with a stored override stays done (as in round 2).
+- Not run on a device.
+
+## OPEN QUESTIONS
+- None.
