@@ -55,6 +55,9 @@ object Dates {
 
     fun monthTitle(date: LocalDate): String = "${MONTHS_LONG[date.month.ordinal]} ${date.year}"
 
+    /** "Dec 21". */
+    fun monthDay(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}"
+
     /** "Dec 2026". */
     fun monthShortTitle(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.year}"
 

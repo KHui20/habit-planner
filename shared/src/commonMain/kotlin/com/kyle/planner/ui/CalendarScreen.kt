@@ -238,7 +238,7 @@ private fun PeriodTitle(
         Text(
             when {
                 !month && long -> Dates.weekTitle(date.isoWeekStart())
-                !month -> Dates.shortDate(date.isoWeekStart())
+                !month -> Dates.monthDay(date.isoWeekStart())
                 long -> Dates.monthTitle(date)
                 else -> Dates.monthShortTitle(date)
             },

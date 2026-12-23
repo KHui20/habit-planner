@@ -305,12 +305,12 @@ private fun AllDayChip(
             .fillMaxWidth()
             .heightIn(min = TAP.dp)
             .alpha(if (dragged) FADED else 1f)
-            .padding(1.dp)
-            .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp))
             .onGloballyPositioned { coordinates[0] = it }
             .clickable(onClickLabel = "Open details") { actions.openItem(line.item.id, line.occurrence.date) }
             .calendarDrag(listener, { coordinates[0] }, { listener })
             .testTag(CalendarTags.allDayChip(line.item.id, line.occurrence.date))
+            .padding(1.dp)
+            .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp))
             .padding(horizontal = 3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

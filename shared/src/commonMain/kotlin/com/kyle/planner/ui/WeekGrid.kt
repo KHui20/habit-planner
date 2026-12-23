@@ -196,11 +196,11 @@ private fun BlockBox(
         }
     Box(
         modifier
-            .padding(1.dp)
-            .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp))
             .clickable(onClickLabel = "Open details") { onOpen(block.id, block.date) }
             .testTag(CalendarTags.block(block.id, block.date))
-            .semantics { contentDescription = "${block.line.item.title}, $time$state" },
+            .semantics { contentDescription = "${block.line.item.title}, $time$state" }
+            .padding(1.dp)
+            .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp)),
     ) {
         Column(Modifier.padding(horizontal = 3.dp)) {
             Text(
