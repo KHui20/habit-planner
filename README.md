@@ -47,8 +47,11 @@ From 0.1.1 the release APK is shrunk and obfuscated with R8 (`androidApp/build.g
 `androidApp/proguard-rules.pro`); the debug APK is not. Both are signed with the same key and install over
 each other, so the debug APK is the fallback if the release build misbehaves on a phone.
 
-- Every `assembleRelease` copies the R8 mapping to `release-mappings/<versionName>-mapping.txt` (task
-  `copyReleaseMapping`). Commit it together with the code that produced it; the 0.1.1 file is
+- For the build that is handed out, run `./gradlew :androidApp:assembleRelease -PsaveReleaseMapping`: it copies
+  the R8 mapping to `release-mappings/<versionName>-mapping.txt` (task `copyReleaseMapping`) and refuses to replace a
+  different mapping already saved for that version. An ordinary `assembleRelease` leaves `release-mappings/` alone
+  (its mapping stays in `androidApp/build/outputs/mapping/release/mapping.txt`, which is what to pass to
+  `tools/check_release_dex.py`). Commit the saved file together with the code that produced it; the 0.1.1 file is
   `release-mappings/0.1.1-mapping.txt` (about 40 MB; it compresses to under 3 MB in git).
 - `python3 -I tools/check_release_dex.py <release.apk> <mapping.txt>` checks without a device that the manifest
   classes, the SQLDelight schema, the services loaded by name and the Compose entry points are in the dex.

@@ -63,18 +63,33 @@ android {
     }
 }
 
-// D36: every release build copies its R8 mapping to release-mappings/<versionName>-mapping.txt (committed), so a crash
-// from that exact APK can be decoded later. The file must be committed together with the code that produced it.
+// D36: the R8 mapping of every SHIPPED release APK is committed as release-mappings/<versionName>-mapping.txt, so a
+// crash from that exact APK can be decoded later. Ordinary release builds must not touch those files: saving one is an
+// explicit step, run for the build that is handed out (`assembleRelease -PsaveReleaseMapping`), and it refuses to
+// replace a different mapping already saved for the same version.
+val saveReleaseMapping = providers.gradleProperty("saveReleaseMapping").isPresent
+
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         val versionName = android.defaultConfig.versionName
+        val mapping = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE)
+        val saved = rootProject.layout.projectDirectory.file("release-mappings/$versionName-mapping.txt")
         val copyMapping =
-            tasks.register<Copy>("copyReleaseMapping") {
-                from(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
-                into(rootProject.layout.projectDirectory.dir("release-mappings"))
-                rename { "$versionName-mapping.txt" }
+            tasks.register("copyReleaseMapping") {
+                inputs.file(mapping)
+                doLast {
+                    val from = mapping.get().asFile
+                    val to = saved.asFile
+                    check(!to.exists() || to.readBytes().contentEquals(from.readBytes())) {
+                        "$to holds the mapping of another build of version $versionName; it is not overwritten. " +
+                            "Raise versionName, or delete the file if that build was never handed out."
+                    }
+                    from.copyTo(to, overwrite = true)
+                }
             }
-        tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(copyMapping) }
+        if (saveReleaseMapping) {
+            tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(copyMapping) }
+        }
     }
 }
 
