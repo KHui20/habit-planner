@@ -61,6 +61,9 @@ private fun d(offset: Int) = THU.plus(offset, DateTimeUnit.DAY)
 private val DATA_TABLES = listOf("project", "item", "schedule", "occurrence", "time_entry", "day_setting", "settings")
 private val ALL_TABLES = DATA_TABLES + listOf("change_log", "field_clock", "meta", "peer_cursor")
 
+/** What schema v3 (T-017) added; NULL on every row that was there before. */
+private val V3_COLUMNS = mapOf("project" to setOf("external_id"), "item" to setOf("external_id", "done_override"))
+
 private fun TestPlanner.snapshot(tables: List<String> = ALL_TABLES): Map<String, List<List<String?>>> = tables.associateWith { rows(it) }
 
 /** What a second device would see: the data tables and the per-field winners (not the device's own meta/log order). */
@@ -79,6 +82,24 @@ class TesterProjectListTest {
         return Files.createTempDirectory("tester018").resolve("planner.db").also { Files.write(it, bytes) }
     }
 
+    /** Every row of every table as column -> value, read without going through the app. */
+    private fun rawRows(file: Path): Map<String, List<Map<String, String?>>> =
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->
+            val statement = connection.createStatement()
+            val tables = mutableListOf<String>()
+            statement.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").use {
+                while (it.next()) tables += it.getString(1)
+            }
+            tables.associateWith { table ->
+                statement.executeQuery("SELECT * FROM $table ORDER BY rowid").use { result ->
+                    val names = (1..result.metaData.columnCount).map { result.metaData.getColumnName(it) }
+                    val rows = mutableListOf<Map<String, String?>>()
+                    while (result.next()) rows += names.associateWith { result.getString(it) }
+                    rows
+                }
+            }
+        }
+
     private fun openFile(
         file: Path,
         clock: TestClock = TestClock(TestPlanner.START_MS),
@@ -92,7 +113,21 @@ class TesterProjectListTest {
     @Test
     fun aPopulated011DatabaseIsOpenedAndReadWithoutASingleByteChanging() =
         runBlocking {
+            // the 0.1.1 (v2) file is upgraded once; from then on opening and reading must not write (schema v3)
             val file = goldenCopy()
+            val released = Files.readAllBytes(file)
+            val oldRows = rawRows(file)
+            JvmDriverFactory(file).create().close()
+            val backup = file.resolveSibling("planner.db.bak-v2")
+            assertContentEquals(released, Files.readAllBytes(backup), "the backup is the untouched 0.1.1 file")
+            val upgraded = rawRows(file)
+            assertEquals(oldRows.keys, upgraded.keys)
+            for ((table, rows) in oldRows) {
+                val added = V3_COLUMNS[table].orEmpty()
+                val now = upgraded.getValue(table)
+                assertEquals(rows, now.map { it - added }, "$table: an old row or value changed")
+                assertTrue(now.all { row -> added.all { it in row && row[it] == null } }, "$table: a new column is not NULL")
+            }
             val original = Files.readAllBytes(file)
             val (driver, env) = openFile(file)
             env.planning.days.day(THU)
@@ -108,10 +143,11 @@ class TesterProjectListTest {
             driver.close()
             assertContentEquals(original, Files.readAllBytes(file), "opening and reading must not write")
             assertEquals(
-                listOf("planner.db"),
-                Files.list(file.parent).use { s -> s.map { it.fileName.toString() }.toList() },
-                "no backup, no marker, no journal left behind",
+                listOf("planner.db", "planner.db.bak-v2"),
+                Files.list(file.parent).use { s -> s.map { it.fileName.toString() }.sorted().toList() },
+                "only the upgrade's backup: no second backup, no marker, no journal left behind",
             )
+            assertContentEquals(released, Files.readAllBytes(backup), "the backup is not rewritten by a later open")
         }
 
     @Test

@@ -136,7 +136,7 @@ class TesterRecoveryAttackTest {
     /** The next launch is complete and correct, and later user data is never rolled back by a left-over marker. */
     private fun assertLaunchesCorrectlyAndKeepsLaterData(file: Path) {
         var driver = JvmDriverFactory(file).create()
-        assertEquals(2, userVersionOf(driver))
+        assertEquals(3, userVersionOf(driver))
         assertEquals(expected, titles(driver))
         assertFalse(Files.exists(file.resolveSibling("planner.db.migrating")), "marker left behind")
         driver.execute(null, "INSERT INTO item(id, kind, title) VALUES ('zz', 'TASK', 'added after the upgrade')", 0)
@@ -248,7 +248,7 @@ class TesterRecoveryAttackTest {
             val file = dir.resolve("a/b/planner.db")
             JvmDriverFactory(file).create().close()
             JvmDriverFactory(file).create().let {
-                assertEquals(2, userVersionOf(it))
+                assertEquals(3, userVersionOf(it))
                 it.close()
             }
             val left = requireNotNull(file.parent.toFile().list()).filterNot { it.endsWith("-journal") }

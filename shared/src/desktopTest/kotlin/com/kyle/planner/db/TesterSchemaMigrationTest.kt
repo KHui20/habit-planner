@@ -49,6 +49,27 @@ class TesterSchemaMigrationTest {
             }.sortedBy { if (it.startsWith("CREATE TABLE")) 0 else 1 }
     private val migrationStatements get() = specStatements().filter { it.startsWith("ALTER") }
 
+    // schema v3 (T-017; white paper "Project import"): three nullable columns appended, nothing else
+    private val v3Columns =
+        mapOf(
+            "project" to listOf("external_id TEXT"),
+            "item" to listOf("external_id TEXT", "done_override INTEGER"),
+        )
+    private val v3Alters =
+        v3Columns.flatMap { (table, added) -> added.map { "ALTER TABLE $table ADD COLUMN $it" } }
+
+    /** The spec's v2 CREATE statements with the v3 columns appended (normalised text). */
+    private val v3CreateStatements get() =
+        createStatements.map(::norm).map { statement ->
+            val added = v3Columns.entries.firstOrNull { statement.startsWith("CREATE TABLE ${it.key} ") }?.value
+            if (added == null) {
+                statement
+            } else {
+                assertTrue(statement.endsWith(" )"), statement)
+                statement.removeSuffix(" )") + ", " + added.joinToString(", ") + " )"
+            }
+        }
+
     private fun execAll(
         driver: SqlDriver,
         sql: List<String>,
@@ -96,7 +117,7 @@ class TesterSchemaMigrationTest {
     @Test
     fun generatedDatabaseEqualsReferenceBuiltFromTheSpecFile() {
         val reference = newDriver()
-        execAll(reference, createStatements)
+        execAll(reference, v3CreateStatements)
         val generated = newDriver()
         PlannerDatabase.Schema.create(generated)
 
@@ -107,7 +128,7 @@ class TesterSchemaMigrationTest {
         assertEquals(19, genSql.size)
 
         // 2. the raw spec statements, normalised, equal the generated ones (independent of sqlite_master quirks)
-        assertEquals(createStatements.map(::norm).sorted(), genSql)
+        assertEquals(v3CreateStatements.sorted(), genSql)
 
         // 3. structure: tables, columns in order with type / not-null / default / pk, indexes
         assertEquals(tableNames(reference), tableNames(generated))
@@ -120,8 +141,8 @@ class TesterSchemaMigrationTest {
     }
 
     @Test
-    fun schemaVersionIsTwoAndOneToTwoIsOnlyTheAlterFromTheSpec() {
-        assertEquals(2L, PlannerDatabase.Schema.version)
+    fun schemaVersionIsThreeAndOneToTwoIsOnlyTheAlterFromTheSpec() {
+        assertEquals(3L, PlannerDatabase.Schema.version)
         val d = newDriver()
         execAll(d, v1Statements())
         val seen = mutableListOf<String>()
@@ -139,7 +160,11 @@ class TesterSchemaMigrationTest {
             }
         PlannerDatabase.Schema.migrate(recording, 1, 2)
         assertEquals(migrationStatements.map(::norm), seen.map(::norm))
-        // after migration the v1 database has the same set of columns as a fresh v2 one
+        // 2 -> 3 is exactly the three additive columns
+        seen.clear()
+        PlannerDatabase.Schema.migrate(recording, 2, 3)
+        assertEquals(v3Alters.sorted(), seen.map(::norm).sorted())
+        // after migration the v1 database has the same set of columns as a fresh v3 one
         val fresh = newDriver()
         PlannerDatabase.Schema.create(fresh)
         for (t in tableNames(fresh)) {
@@ -228,11 +253,29 @@ class TesterSchemaMigrationTest {
         execAll(d, sql)
     }
 
-    private fun dump(d: SqlDriver): Map<String, List<List<String?>>> =
+    private fun columnNames(d: SqlDriver): Map<String, List<String>> =
+        tableNames(d).associateWith { t -> columns(d, t).map { it.split('|')[1] }.sorted() }
+
+    /** Every row of every table, read through [only] (the columns of an earlier schema) or all columns. */
+    private fun dump(
+        d: SqlDriver,
+        only: Map<String, List<String>> = columnNames(d),
+    ): Map<String, List<List<String?>>> =
         tableNames(d).associateWith { t ->
-            val cols = columns(d, t).map { it.split('|')[1] }.sorted()
+            val cols = only.getValue(t)
             query(d, "SELECT ${cols.joinToString()} FROM $t ORDER BY ${cols.joinToString()}", cols.size)
         }
+
+    /** The v3 columns exist and are NULL on every row that was there before. */
+    private fun assertV3ColumnsAreNull(d: SqlDriver) {
+        for ((table, added) in v3Columns) {
+            val count = query(d, "SELECT count(*) FROM $table")[0][0]!!.toInt()
+            assertTrue(count > 0, "$table is populated")
+            for (column in added.map { it.substringBefore(' ') }) {
+                assertEquals("0", query(d, "SELECT count(*) FROM $table WHERE $column IS NOT NULL")[0][0], "$table.$column")
+            }
+        }
+    }
 
     private fun sha(f: Path) = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(f)).joinToString("") { "%02x".format(it) }
 
@@ -256,14 +299,17 @@ class TesterSchemaMigrationTest {
         val dir = Files.createTempDirectory("tester-v1-")
         try {
             val file = fileDb(dir, v1Statements(), 1, withPushed = false)
-            val before = JdbcSqliteDriver("jdbc:sqlite:$file").let { d -> dump(d).also { d.close() } }
+            val (oldColumns, before) =
+                JdbcSqliteDriver("jdbc:sqlite:$file").let { d -> (columnNames(d) to dump(d)).also { d.close() } }
             val shaBefore = sha(file)
             assertEquals(5, before.getValue("occurrence").size)
 
             val driver = JvmDriverFactory(file).create()
             try {
-                val after = dump(driver)
+                // `pushed` did not exist in v1; every other table is read through its v1 columns
+                val after = dump(driver, oldColumns + ("occurrence" to columnNames(driver).getValue("occurrence")))
                 assertEquals(before.keys, after.keys)
+                assertV3ColumnsAreNull(driver)
                 for ((t, rows) in before) {
                     if (t != "occurrence") {
                         assertEquals(rows, after.getValue(t), "table $t changed by the migration")
@@ -277,7 +323,7 @@ class TesterSchemaMigrationTest {
                     query(driver, "SELECT ${v1cols.joinToString()} FROM occurrence ORDER BY ${v1cols.joinToString()}", v1cols.size)
                 assertEquals(before.getValue("occurrence"), occAfter)
                 assertEquals(List(5) { "[]" }, query(driver, "SELECT pushed FROM occurrence").map { it[0] })
-                assertEquals("2", query(driver, "PRAGMA user_version")[0][0])
+                assertEquals("3", query(driver, "PRAGMA user_version")[0][0])
             } finally {
                 driver.close()
             }
@@ -290,10 +336,42 @@ class TesterSchemaMigrationTest {
     }
 
     @Test
-    fun v2DatabaseOpensWithoutChangingAnyRowOrMakingABackup() {
+    fun v2DatabaseMigratesToV3KeepsEveryRowAndIsBackedUp() {
         val dir = Files.createTempDirectory("tester-v2-")
         try {
             val file = fileDb(dir, createStatements, 2, withPushed = true)
+            val (oldColumns, before) =
+                JdbcSqliteDriver("jdbc:sqlite:$file").let { d -> (columnNames(d) to dump(d)).also { d.close() } }
+            val shaBefore = sha(file)
+            assertTrue(
+                before.getValue("occurrence").any { row ->
+                    row.any { it?.startsWith("[{\"item\":\"i2\"") == true }
+                },
+                "fixture holds a non-empty pushed JSON",
+            )
+
+            val driver = JvmDriverFactory(file).create()
+            try {
+                assertEquals(before, dump(driver, oldColumns), "migrating a v2 database must not alter any row")
+                assertV3ColumnsAreNull(driver)
+                assertEquals("3", query(driver, "PRAGMA user_version")[0][0])
+            } finally {
+                driver.close()
+            }
+            assertFalse(Files.exists(dir.resolve("planner.db.bak-v1")))
+            val backup = dir.resolve("planner.db.bak-v2")
+            assertTrue(Files.exists(backup), "backup .bak-v2 must exist")
+            assertEquals(shaBefore, sha(backup), "backup must be the untouched v2 file")
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun v3DatabaseOpensWithoutChangingAnyRowOrMakingABackup() {
+        val dir = Files.createTempDirectory("tester-v3-")
+        try {
+            val file = fileDb(dir, v3CreateStatements, 3, withPushed = true)
             val before = JdbcSqliteDriver("jdbc:sqlite:$file").let { d -> dump(d).also { d.close() } }
             val shaBefore = sha(file)
             assertTrue(
@@ -305,12 +383,13 @@ class TesterSchemaMigrationTest {
 
             val driver = JvmDriverFactory(file).create()
             try {
-                assertEquals(before, dump(driver), "opening a v2 database must not alter any row")
+                assertEquals(before, dump(driver), "opening a v3 database must not alter any row")
             } finally {
                 driver.close()
             }
             assertFalse(Files.exists(dir.resolve("planner.db.bak-v1")))
             assertFalse(Files.exists(dir.resolve("planner.db.bak-v2")))
+            assertFalse(Files.exists(dir.resolve("planner.db.bak-v3")))
             assertEquals(shaBefore, sha(file), "opening a same-version database must not rewrite the file")
         } finally {
             dir.toFile().deleteRecursively()
@@ -318,14 +397,14 @@ class TesterSchemaMigrationTest {
     }
 
     @Test
-    fun newDatabaseGetsSchemaV2AndNoBackup() {
+    fun newDatabaseGetsSchemaV3AndNoBackup() {
         val dir = Files.createTempDirectory("tester-new-")
         try {
             val file = dir.resolve("planner.db")
             val d = JvmDriverFactory(file).create()
             try {
                 assertEquals(11, tableNames(d).size)
-                assertEquals("2", query(d, "PRAGMA user_version")[0][0])
+                assertEquals("3", query(d, "PRAGMA user_version")[0][0])
             } finally {
                 d.close()
             }
