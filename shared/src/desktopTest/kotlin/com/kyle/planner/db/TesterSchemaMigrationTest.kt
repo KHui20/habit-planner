@@ -49,10 +49,10 @@ class TesterSchemaMigrationTest {
             }.sortedBy { if (it.startsWith("CREATE TABLE")) 0 else 1 }
     private val migrationStatements get() = specStatements().filter { it.startsWith("ALTER") }
 
-    // schema v3 (T-017; white paper "Project import"): three nullable columns appended, nothing else
+    // schema v3 (T-017; white paper "Project import", D49): four nullable columns appended, nothing else
     private val v3Columns =
         mapOf(
-            "project" to listOf("external_id TEXT"),
+            "project" to listOf("external_id TEXT", "notes TEXT"),
             "item" to listOf("external_id TEXT", "done_override INTEGER"),
         )
     private val v3Alters =
@@ -160,7 +160,7 @@ class TesterSchemaMigrationTest {
             }
         PlannerDatabase.Schema.migrate(recording, 1, 2)
         assertEquals(migrationStatements.map(::norm), seen.map(::norm))
-        // 2 -> 3 is exactly the three additive columns
+        // 2 -> 3 is exactly the four additive columns
         seen.clear()
         PlannerDatabase.Schema.migrate(recording, 2, 3)
         assertEquals(v3Alters.sorted(), seen.map(::norm).sorted())

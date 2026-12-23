@@ -110,7 +110,7 @@ class TesterV3MigrationTest {
             }
         }
 
-    private val added = mapOf("project" to setOf("external_id"), "item" to setOf("external_id", "done_override"))
+    private val added = mapOf("project" to setOf("external_id", "notes"), "item" to setOf("external_id", "done_override"))
 
     private fun killedAt(step: String) =
         inTempDir { dir ->

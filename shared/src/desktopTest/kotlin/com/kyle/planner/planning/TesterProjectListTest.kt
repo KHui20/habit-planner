@@ -62,7 +62,7 @@ private val DATA_TABLES = listOf("project", "item", "schedule", "occurrence", "t
 private val ALL_TABLES = DATA_TABLES + listOf("change_log", "field_clock", "meta", "peer_cursor")
 
 /** What schema v3 (T-017) added; NULL on every row that was there before. */
-private val V3_COLUMNS = mapOf("project" to setOf("external_id"), "item" to setOf("external_id", "done_override"))
+private val V3_COLUMNS = mapOf("project" to setOf("external_id", "notes"), "item" to setOf("external_id", "done_override"))
 
 private fun TestPlanner.snapshot(tables: List<String> = ALL_TABLES): Map<String, List<List<String?>>> = tables.associateWith { rows(it) }
 
