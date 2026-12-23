@@ -13,7 +13,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-028 | R | 0.1.1 hardening: R8 minify (D36), restore tester findings F-1/F-3/F-4, Android pre-migration DB backup + restore on failure | done | orch | T-019 | | 1 | handoffs/T-028-dev.md, handoffs/T-028-test.md |
 | T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | done | orch | T-028 | | 0 | handoffs/T-020-test.md |
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | done | kyle | T-020 | needs-kyle | 0 | docs/spec/t021-smoke-script.md |
-| T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | in-test | tester | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
+| T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | done | orch | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | backlog | developer | T-016 | | 0 | |
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | backlog | developer | T-018 | | 0 | |
 | T-016 | v0.2 | Calendar view: month, week, day | backlog | developer | T-017 | | 0 | |
