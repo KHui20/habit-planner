@@ -60,20 +60,24 @@ import com.kyle.planner.ui.model.Format
 import com.kyle.planner.ui.model.Messages
 import com.kyle.planner.ui.model.PlanRow
 import com.kyle.planner.ui.model.QuickAddDraft
-import com.kyle.planner.ui.model.planRows
 import kotlinx.datetime.LocalDate
 
 private const val FAB_SPACE = 88
 private const val INDENT = 20
 
-/** The Plan tab: the project tree (an "Inbox" of unscheduled tasks first), then habits. */
+/**
+ * The Plan tab: the project tree (an "Inbox" of unscheduled tasks first), then habits. Opened from an item's path it
+ * starts scrolled to the project [focus] and has a back arrow ([onBack]).
+ */
 @Composable
 fun PlanScreen(
     env: AppEnv,
     onOpenItem: (String, LocalDate) -> Unit,
+    focus: String? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val trees by rememberFlow<List<ProjectTree>?>(null, env) { env.planning.backlog.observeTree() }
-    val items by rememberFlow<List<Item>>(emptyList(), env) { env.planner.items.observeAll() }
+    val loadedItems by rememberFlow<List<Item>?>(null, env) { env.planner.items.observeAll() }
     val schedules by rememberFlow<List<Schedule>>(emptyList(), env) { env.planner.schedules.observeAll() }
     val today by rememberFlow<LocalDate?>(null, env) { env.planning.days.observeTodayDate() }
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -81,6 +85,8 @@ fun PlanScreen(
     val folds = remember(env) { ProjectFolds(env.devicePrefs) }
     val actions = LocalActions.current
     val day = today ?: return
+    // waited for, so that no row changes height after the list has scrolled to [focus]
+    val items = loadedItems ?: return
     val habits = remember(items) { items.filter { it.kind == ItemKind.HABIT && it.parentId == null } }
     val host =
         PlanHost(env, actions, day, { onOpenItem(it, day) }) { action ->
@@ -100,13 +106,7 @@ fun PlanScreen(
             }
         }
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Plan") },
-                actions = { TextButton(onClick = { dialog = PlanDialog.NewProject }) { Text("New project") } },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-            )
-        },
+        topBar = { PlanTopBar(onBack) { dialog = PlanDialog.NewProject } },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { dialog = PlanDialog.NewTask(null) },
@@ -116,19 +116,30 @@ fun PlanScreen(
             )
         },
     ) { padding ->
-        val rules = schedules.filter { it.endDate == null || it.endDate >= day }.associate { it.itemId to it.rule }
-        val titles = items.associate { it.id to it.title }
-        val rowsOf = { shown: List<ProjectTree>, shownHabits: List<Item> ->
-            planRows(shown, shownHabits, expanded.toSet(), { h -> Format.repeat(rules[h.id]) }, { id -> titles[id] }, folds.hidden)
-        }
+        val rowsOf = rowBuilder(items, schedules, day, expanded.toSet(), folds.hidden)
         trees?.let { loaded ->
-            PlanList(host, loaded, habits, rowsOf, Modifier.padding(padding))
+            PlanList(host, loaded, habits, rowsOf, focus, Modifier.padding(padding))
         }
     }
     dialog?.let { PlanDialogs(env, it, day) { dialog = null } }
 }
 
-private fun List<String>.toggled(id: String): List<String> = if (id in this) this - id else this + id
+@Composable
+private fun PlanTopBar(
+    onBack: (() -> Unit)?,
+    onNewProject: () -> Unit,
+) {
+    TopAppBar(
+        title = { Text("Plan") },
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.BACK)) { Icon(PlannerIcons.back, "Back") }
+            }
+        },
+        actions = { TextButton(onClick = onNewProject) { Text("New project") } },
+        windowInsets = WindowInsets(0, 0, 0, 0),
+    )
+}
 
 /** Which projects' task lists are folded away on this device; saved as soon as it changes. */
 private class ProjectFolds(
@@ -156,10 +167,12 @@ private fun PlanList(
     trees: List<ProjectTree>,
     habits: List<Item>,
     rowsOf: (List<ProjectTree>, List<Item>) -> List<PlanRow>,
+    focus: String?,
     modifier: Modifier,
 ) {
     val scroll = rememberScrollState()
     var viewport by remember { mutableStateOf(0f..0f) }
+    val focusModifier = scrollToTop(scroll, focus) { viewport.takeIf { it.start < it.endInclusive }?.start }
     val projects = trees.filter { it.project != null }
     Column(
         modifier
@@ -178,7 +191,8 @@ private fun PlanList(
             DragScroll(scroll) { viewport },
         ) { tree, handle ->
             // opaque, so a dragged project covers what it passes over
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+            val focused = if (tree.project?.id == focus) focusModifier else Modifier
+            Column(focused.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 PlanRows(host, rowsOf(listOf(tree), emptyList()), handle)
             }
         }

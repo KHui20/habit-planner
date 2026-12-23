@@ -5,6 +5,7 @@ package com.kyle.planner.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
@@ -43,6 +44,9 @@ import kotlin.test.assertTrue
 
 private const val WAIT_MS = 15_000L
 private const val LONG_PRESS_MS = 1_000L
+
+/** A project header closer to the top than this is the first thing below the Plan top bar. */
+private const val TOP_OF_LIST = 130f
 
 /** The real [App] on a database and a device-preferences file that both survive [restart]. */
 private class ProjectPhone(
@@ -89,6 +93,19 @@ private class ProjectPhone(
         }
     }
 
+    /** Enough projects before (sort keys "a..") that a later one starts below the screen. */
+    fun projectsAbove() {
+        for (i in 1..12) project("Filler%02d".format(i), "a%02d".format(i), "Filler task $i")
+    }
+
+    /** A tall project at the end, so that the list can scroll the one before it up to the top. */
+    fun projectBelow() {
+        project("Zeta", "z")
+        data {
+            for (i in 10..21) planner.items.create(Item("zeta$i", ItemKind.TASK, "Zeta task $i", projectId = "zeta", sortKey = "a$i"))
+        }
+    }
+
     fun order(): List<String> =
         data {
             planner.projects
@@ -132,6 +149,12 @@ private class ProjectPhone(
             .onNodeWithTag(UiTags.projectHandle(projectId))
             .fetchSemanticsNode()
             .positionInRoot.y
+
+    /** Waits until the project's header is the first thing under the Plan top bar. */
+    fun awaitAtTop(projectId: String) {
+        await(hasTestTag(UiTags.projectHandle(projectId)))
+        until("$projectId at the top") { handleTop(projectId) < TOP_OF_LIST }
+    }
 
     /** Long press on the project's handle and drag it [dy] pixels (screen density is 1), hold, then let go. */
     fun drag(
@@ -268,6 +291,74 @@ class ProjectListUiTest {
         await(hasText(text))
         ui.onAllNodes(hasText(text))[0].performClick()
         ui.waitForIdle()
+    }
+
+    @Test
+    fun theProjectNameInAnItemsPathOpensPlanThereUnfoldedAndBackReturnsToTheItem() =
+        projectTest {
+            projectsAbove()
+            project("Research", "m", "Paper")
+            projectBelow()
+            data {
+                planning.backlog.addToDay("paper", THU)
+                devicePrefs.hiddenProjects = setOf("research", "filler01")
+            }
+            start()
+            await(hasTestTag(RowTags.row("paper")))
+            tap(RowTags.row("paper"))
+
+            tap(UiTags.crumb("research"))
+
+            await(hasTestTag(UiTags.projectHandle("research")))
+            assertEquals(setOf("filler01"), env.devicePrefs.hiddenProjects, "only the project asked for is unfolded")
+            // scrolled: the project is the first thing under the top bar
+            awaitAtTop("research")
+            assertTrue(handleTop("research") > 0f)
+            assertEquals(1, count(hasTestTag(UiTags.NAV_PLAN)), "it is the Plan tab, with its bottom bar")
+
+            tap(UiTags.BACK)
+            await(hasTestTag(UiTags.crumb("research")))
+            assertEquals(0, count(hasTestTag(UiTags.projectHandle("research"))))
+            tap(UiTags.BACK)
+            await(hasTestTag(RowTags.row("paper")))
+        }
+
+    @Test
+    fun fromThatPlanViewAnItemOpensOnTopAndABottomTabLeavesTheStack() =
+        projectTest {
+            projectsAbove()
+            project("Research", "m", "Paper", "Review")
+            projectBelow()
+            data { planning.backlog.addToDay("paper", THU) }
+            start()
+            await(hasTestTag(RowTags.row("paper")))
+            tap(RowTags.row("paper"))
+            tap(UiTags.crumb("research"))
+            awaitAtTop("research")
+            val place = handleTop("research")
+
+            tap(UiTags.node("review"))
+            await(hasTestTag(UiTags.crumb("research")))
+            tap(UiTags.BACK)
+            await(hasTestTag(UiTags.projectHandle("research")))
+            ui.waitForIdle()
+            assertEquals(place, handleTop("research"), "the place in the list is kept")
+
+            tap(UiTags.NAV_TODAY)
+            await(hasTestTag(RowTags.row("paper")))
+            assertEquals(0, count(hasTestTag(UiTags.BACK)))
+            // a second visit scrolls to the project again
+            tap(RowTags.row("paper"))
+            tap(UiTags.crumb("research"))
+            awaitAtTop("research")
+        }
+
+    @Test
+    fun thePageStackWithAProjectPageSurvivesRecreation() {
+        val stack = listOf(DetailRef("a", THU), ProjectRef("p"), DetailRef("b", uiDay(1)))
+        val text = with(DetailStackSaver) { SaverScope { true }.save(stack) }
+        assertEquals("a|2026-12-24;p|project;b|2026-12-25", text)
+        assertEquals(stack, DetailStackSaver.restore(text.orEmpty()))
     }
 
     @Test

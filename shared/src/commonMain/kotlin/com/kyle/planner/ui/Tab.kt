@@ -24,8 +24,16 @@ enum class Tab(
             }
 }
 
-/** One item-detail page on the back stack: the item and the day it was opened from (Back returns there). */
+/** One page on the back stack, shown over the tabs; Back leaves the top one. */
+sealed interface Page
+
+/** An item-detail page: the item and the day it was opened from (Back returns there). */
 data class DetailRef(
     val itemId: String,
     val date: LocalDate,
-)
+) : Page
+
+/** The Plan tab scrolled to one project, opened from the project name in an item's path (D43). */
+data class ProjectRef(
+    val projectId: String,
+) : Page

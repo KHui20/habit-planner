@@ -92,40 +92,72 @@ private fun Splash() {
     }
 }
 
-/** Saves the item-page back stack as "id|date;id|date". */
-val DetailStackSaver: Saver<List<DetailRef>, String> =
+private const val PROJECT_PAGE = "project"
+
+/** Saves the back stack as "page;page", a page being "itemId|date" or "projectId|project". */
+val DetailStackSaver: Saver<List<Page>, String> =
     Saver(
-        save = { stack -> stack.joinToString(";") { it.itemId + "|" + it.date } },
+        save = { stack ->
+            stack.joinToString(";") { page ->
+                when (page) {
+                    is DetailRef -> page.itemId + "|" + page.date
+                    is ProjectRef -> page.projectId + "|" + PROJECT_PAGE
+                }
+            }
+        },
         restore = { text ->
             text.split(";").filter { it.isNotEmpty() }.map {
-                val (id, date) = it.split("|")
-                DetailRef(id, LocalDate.parse(date))
+                val (id, second) = it.split("|")
+                if (second == PROJECT_PAGE) ProjectRef(id) else DetailRef(id, LocalDate.parse(second))
             }
         },
     )
 
+/** The key under which a project page at [depth] keeps its scroll position while another page covers it. */
+private fun ProjectRef.stateKey(depth: Int): String = "${PROJECT_PAGE}_${depth}_$projectId"
+
 @Composable
 private fun Shell(env: AppEnv) {
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
-    var stack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(emptyList<DetailRef>()) }
+    var stack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(emptyList<Page>()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val actions = remember { UiActions(scope, snackbar) }
     val tabs = rememberSaveableStateHolder()
-    val back = { stack = stack.dropLast(1) }
+    // A project page that is left forgets its place, so that the next visit scrolls to the project again.
+    val forget = { depth: Int -> (stack[depth - 1] as? ProjectRef)?.let { tabs.removeState(it.stateKey(depth)) } }
+    val back = {
+        if (stack.isNotEmpty()) {
+            forget(stack.size)
+            stack = stack.dropLast(1)
+        }
+    }
     val open = { id: String, date: LocalDate -> stack = stack + DetailRef(id, date) }
+    val openProject = { id: String ->
+        env.devicePrefs.hiddenProjects -= id
+        stack = stack + ProjectRef(id)
+    }
     SystemBackHandler(stack.isNotEmpty(), back)
     CompositionLocalProvider(LocalActions provides actions) {
+        val top = stack.lastOrNull()
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = { if (stack.isEmpty()) BottomBar(tab) { tab = it } },
+            bottomBar = {
+                if (top !is DetailRef) {
+                    BottomBar(if (top is ProjectRef) Tab.PLAN else tab) { chosen ->
+                        for (depth in 1..stack.size) forget(depth)
+                        stack = emptyList()
+                        tab = chosen
+                    }
+                }
+            },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                val top = stack.lastOrNull()
-                if (top != null) {
-                    ItemDetailScreen(env, top, back, open)
-                } else {
-                    tabs.SaveableStateProvider(tab.name) { TabContent(env, tab, open) }
+                when (top) {
+                    is DetailRef -> ItemDetailScreen(env, top, back, open, openProject)
+                    is ProjectRef ->
+                        tabs.SaveableStateProvider(top.stateKey(stack.size)) { PlanScreen(env, open, top.projectId, back) }
+                    null -> tabs.SaveableStateProvider(tab.name) { TabContent(env, tab, open) }
                 }
             }
         }

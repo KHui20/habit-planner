@@ -61,6 +61,7 @@ fun ItemDetailScreen(
     ref: DetailRef,
     onBack: () -> Unit,
     onOpen: (String, LocalDate) -> Unit,
+    onOpenProject: (String) -> Unit,
 ) {
     val detail by rememberFlow<ItemDetail?>(null, env, ref) { env.planning.backlog.observeItem(ref.itemId, ref.date) }
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
@@ -93,7 +94,7 @@ fun ItemDetailScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Breadcrumb(d.breadcrumb) { onOpen(it, ref.date) }
+            Breadcrumb(d.breadcrumb, onOpenProject) { onOpen(it, ref.date) }
             TextFields(env, d)
             DayButtons(env, d, ref.date) { dialog = it }
             Properties(env, d) { dialog = it }
@@ -133,7 +134,8 @@ private fun DetailMenu(
 @Composable
 private fun Breadcrumb(
     crumbs: List<Crumb>,
-    onOpen: (String) -> Unit,
+    onOpenProject: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
 ) {
     if (crumbs.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -141,16 +143,8 @@ private fun Breadcrumb(
             if (index > 0) {
                 Text("›", Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (crumb.isProject) {
-                Text(
-                    crumb.title,
-                    Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            } else {
-                TextButton(onClick = { onOpen(crumb.id) }, modifier = Modifier.testTag(UiTags.crumb(crumb.id))) { Text(crumb.title) }
-            }
+            val open = if (crumb.isProject) onOpenProject else onOpenItem
+            TextButton(onClick = { open(crumb.id) }, modifier = Modifier.testTag(UiTags.crumb(crumb.id))) { Text(crumb.title) }
         }
     }
 }
