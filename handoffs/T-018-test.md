@@ -1,5 +1,7 @@
 # T-018 — Test report (round 1)
 
+**Current verdict: PASS (round 2, at the end). The sections below up to "Round 2" are the round 1 record.**
+
 Verdict: FAIL · Gate: flaky (= red) · Criteria passed: 7/8
 
 Branch `t-018-project-list`, production code at `c196ffc`. One defect (D-1): an item page can close itself right after
@@ -80,6 +82,66 @@ name in an item's path followed by the phone's Back gesture; open the same item 
 ## Settled since the developer handoff
 - D44: habits are trashed with their project (as built; counted in the confirmation).
 - D45: single deletes should also keep logged time. That is T-022, not a T-018 failure.
+
+## OPEN QUESTIONS (spec ambiguity)
+None.
+
+---
+
+# Round 2
+
+Verdict: PASS · Gate: green · Criteria passed: 8/8
+
+Product code at `c7a4135` (handoff `22e560d`), tests at `f70aa91`. Changes since round 1: `ItemDetailScreen.kt` (D-1)
+and `PlanScreen.kt` (unfold the project picked for a new task). No schema, data-layer or build change.
+Not run on a phone or emulator.
+
+## D-1, item page closes itself: fixed
+The effect now keys on one captured value and judges that same value, so a newly arrived load can no longer be paired
+with an older "no item". (D43) "Back returns to the item": **pass**.
+
+| Run on the fixed code | Result |
+|---|---|
+| `openingAnItemPageManyTimes…` alone, `--rerun`, 16 times (4,800 opens) | 16 of 16 green |
+| All screen suites (55 tests) with 4 busy CPU processes on 4 cores, 6 times | 6 of 6 green |
+| `bash scripts/gate.sh` | green |
+| `./gradlew check --rerun-tasks`, 4 times | 4 of 4 green: 380 desktop tests, 4 skipped (T-012), 152 Android host |
+
+The repro still detects the defect: with the two screen files put back to `a84d1cb` (scratch clone) it failed in 1 of 3
+runs (round 1: 3 of 3, and 2 of 4 alone). It is a race, so the repeat count matters more than any single run.
+
+## Leave-when-deleted still works
+| Case | Test | Result |
+|---|---|---|
+| Item deleted elsewhere while its page is open, 40 pages, half deleted before the page had loaded | `aPageWhoseItemIsDeletedElsewhereAlwaysLeaves…` (new) | pass |
+| Deleted subtask page leaves once; its parent page stays | `aDeletedSubtaskPageLeavesAndItsParentPageStays` (new) | pass |
+| Project deleted under a whole stack; delete from the item's own menu | round 1 tests, developer's D43 test | pass |
+
+## Adding into a hidden project
+| Case | Test | Result |
+|---|---|---|
+| Inbox "+ Task", hidden project picked: only that one unfolds, on Add and not on picking | `theInboxAddButtonUnfoldsOnlyTheProjectPicked…` (new) | pass |
+| Cancel after picking; or picking then going back to "None": nothing unfolds | `aCancelledNewTaskDialogOrAChoiceTakenBack…` (new) | pass |
+| "New task" button, other hidden projects untouched | developer's `aTaskAddedFromNewTaskUnfolds…` | pass |
+| Subtask added from an item page into a hidden project: it shows on that page; folds unchanged | `aSubtaskAddedFromTheItemPage…` (new) | pass |
+
+The two unfold tests fail 3 of 3 runs on the old `PlanScreen.kt`. A subtask cannot be added from the Plan list into a
+hidden project, because its parent row is hidden too.
+
+## Release check
+`assembleRelease` 1,828,480 bytes, `check_release_dex.py` 0 missing, signer `2029dbde…`, 0.1.1 (2) unchanged, shipped
+mapping file untouched (`bd0d9c65…`).
+
+## Observations (not failures)
+- A project header's own "+ Task" unfolds as soon as the dialog opens, so cancelling leaves it unfolded (as before).
+- Choosing "Habit" in "New task" with a hidden project also unfolds it, although the habit is listed under Habits.
+- Observations 2 and 3 of round 1 stand ("Deleted item" rows; `versionCode` must rise in T-026).
+
+## Device-only checks
+As in round 1.
+
+## Failures
+None.
 
 ## OPEN QUESTIONS (spec ambiguity)
 None.
