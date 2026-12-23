@@ -33,7 +33,6 @@ import com.kyle.planner.ui.model.RepeatKind
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.json.JsonPrimitive
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -279,10 +278,6 @@ class TesterScriptBUiTest {
             ui.onNodeWithTag(RowTags.check(met)).assertIsOff()
         }
 
-    @Ignore(
-        "T-020 finding F-1: behaviour-rules §7 / B6 say each breadcrumb part opens its page; " +
-            "the project part is plain text (the same as in the 0.1.0 APK). Needs Kyle's ruling.",
-    )
     @Test
     fun section7_theProjectPartOfTheBreadcrumbOpensItsPage() =
         onPhone {
@@ -296,7 +291,12 @@ class TesterScriptBUiTest {
             await(hasTestTag(RowTags.row(item)))
             tap(RowTags.row(item))
             await(hasTestTag(UiTags.BACK))
+            // the page's content arrives after its Back arrow
+            await(hasText("Research"))
             ui.onNode(hasText("Research")).assertHasClickAction()
+            // D43 (closes T-020 finding F-1): it opens Plan at that project
+            tap(UiTags.crumb("research"))
+            await(hasTestTag(UiTags.projectHandle("research")))
         }
 
     @Test

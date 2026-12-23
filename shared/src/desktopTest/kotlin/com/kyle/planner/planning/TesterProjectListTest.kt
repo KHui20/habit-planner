@@ -1,4 +1,14 @@
-@file:Suppress("MaxLineLength", "LargeClass", "LongMethod", "FunctionNaming", "CyclomaticComplexMethod", "TooManyFunctions")
+@file:Suppress(
+    "MaxLineLength",
+    "LargeClass",
+    "LongMethod",
+    "FunctionNaming",
+    "CyclomaticComplexMethod",
+    "TooManyFunctions",
+    "NestedBlockDepth",
+    "SwallowedException",
+    "ForEachOnRange",
+)
 
 package com.kyle.planner.planning
 
@@ -135,7 +145,13 @@ class TesterProjectListTest {
             planner.projects.delete("home")
 
             val after = DATA_TABLES.associateWith { dump(it) }
-            for (table in DATA_TABLES) assertEquals(before.getValue(table).keys, after.getValue(table).keys, "$table: no row added or removed")
+            for (table in DATA_TABLES) {
+                assertEquals(
+                    before.getValue(table).keys,
+                    after.getValue(table).keys,
+                    "$table: no row added or removed",
+                )
+            }
             for (table in DATA_TABLES - "project" - "item") assertEquals(before[table], after[table], "$table is untouched")
             assertEquals(
                 setOf("home"),
@@ -267,7 +283,9 @@ class TesterProjectListTest {
             assertEquals(1, (before["time_entry"]!! - after["time_entry"]!!.toSet()).size, "only the running entry changed")
             assertTrue(after["change_log"]!!.containsAll(before["change_log"]!!), "the change log only grows")
             val written =
-                env.planner.changes.all().takeLast(after["change_log"]!!.size - before["change_log"]!!.size)
+                env.planner.changes
+                    .all()
+                    .takeLast(after["change_log"]!!.size - before["change_log"]!!.size)
             assertEquals(setOf("deleted", "endedAt"), written.map { it.key.field }.toSet())
             assertEquals(1, written.count { it.key.field == "endedAt" })
             assertEquals(1 + 9, written.count { it.key.field == "deleted" }, "the project and each item once")
@@ -412,12 +430,15 @@ class TesterProjectListTest {
         to: Device,
         random: Random,
     ) {
-        val all = from.env.planner.changes.all()
+        val all =
+            from.env.planner.changes
+                .all()
         val shuffled = (all + all.filter { random.nextInt(5) == 0 }).shuffled(random)
         var rest: List<Change> = shuffled
         while (rest.isNotEmpty()) {
             val size = random.nextInt(1, rest.size + 1)
-            to.env.planner.writer.applyRemote(rest.take(size))
+            to.env.planner.writer
+                .applyRemote(rest.take(size))
             rest = rest.drop(size)
         }
     }
@@ -440,7 +461,8 @@ class TesterProjectListTest {
                     // on one device a project delete never changes a logged minute
                     a.clock.nowMs += MINUTE
                     val before = a.summary()
-                    a.env.planner.projects.delete(victim.id)
+                    a.env.planner.projects
+                        .delete(victim.id)
                     val after = a.summary()
                     assertEquals(before.minutesByDay, after.minutesByDay, "seed $seed")
                     assertEquals(before.minutesByItem, after.minutesByItem, "seed $seed")
@@ -518,12 +540,23 @@ class TesterProjectListTest {
     @Test
     fun projectsWithEmptyEqualOrForeignSortKeysCanStillBeReordered() =
         runBlocking {
-            for (keys in listOf(listOf("", "", ""), listOf("a", "a0", "a00"), listOf("0", "00", "000"), listOf("ü", "-", "a b"), listOf("z", "z", "z"))) {
+            for (keys in listOf(
+                listOf("", "", ""),
+                listOf("a", "a0", "a00"),
+                listOf("0", "00", "000"),
+                listOf("ü", "-", "a b"),
+                listOf("z", "z", "z"),
+            )) {
                 val env = AppEnv(TestPlanner("a").planner)
                 keys.forEachIndexed { i, key -> env.planner.projects.create(Project("p$i", "P$i", sortKey = key)) }
                 for (moving in listOf("p0", "p1", "p2")) {
                     for (to in 0..2) {
-                        val expected = env.order().toMutableList().also { it.remove(moving) }.also { it.add(to, moving) }
+                        val expected =
+                            env
+                                .order()
+                                .toMutableList()
+                                .also { it.remove(moving) }
+                                .also { it.add(to, moving) }
                         Commands.moveProject(env, moving, to)
                         assertEquals(expected, env.order(), "keys $keys: $moving to $to")
                     }
@@ -559,11 +592,26 @@ class TesterProjectListTest {
             val names = listOf("x".repeat(20_000), "Étude 漢字 العربية", "👩‍👩‍👧‍👦 🎯 e\u0301", "a|b;c'd\"e%_\\")
             for (name in names) {
                 Commands.editProject(env, "p", name, 0xFFAD1457)
-                assertEquals(name, env.planner.projects.get("p")?.name)
+                assertEquals(
+                    name,
+                    env.planner.projects
+                        .get("p")
+                        ?.name,
+                )
                 val b = TestPlanner("b")
                 b.planner.writer.applyRemote(env.planner.changes.all())
-                assertEquals(name, b.planner.projects.get("p")?.name)
-                assertEquals(0xFFAD1457, b.planner.projects.get("p")?.color)
+                assertEquals(
+                    name,
+                    b.planner.projects
+                        .get("p")
+                        ?.name,
+                )
+                assertEquals(
+                    0xFFAD1457,
+                    b.planner.projects
+                        .get("p")
+                        ?.color,
+                )
             }
             // saving without a change writes nothing
             val settled = a.snapshot()
