@@ -14,9 +14,10 @@ done
 
 # 2. Build, unit tests, lint (once the KMP project exists).
 if [[ -x ./gradlew ]]; then
-  ./gradlew check --console=plain || fail "./gradlew check failed"
+  # --rerun-tasks: a cached or up-to-date test task can hide a failing test (T-016 round 2).
+  ./gradlew check --rerun-tasks --console=plain || fail "./gradlew check failed"
 elif [[ -f ./gradlew.bat ]]; then
-  cmd.exe /c gradlew.bat check || fail "gradlew.bat check failed"
+  cmd.exe /c gradlew.bat check --rerun-tasks || fail "gradlew.bat check failed"
 else
   echo "NOTE: Gradle project not recreated yet (T-019); build checks skipped."
 fi
