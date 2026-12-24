@@ -132,9 +132,12 @@ draggable, so the message is gone and the block moves. The test needs the Tester
 ticked half; the skipped half ("Unskip it first", nothing written) behaves as before.
 
 ## Checks
-- `./gradlew check --continue`: 528 desktop tests, 1 failure (above), 4 skipped; 168 Android host
-  tests, 0 failures; lint, ktlint and detekt report nothing. `bash scripts/gate.sh` is red only
-  through that test.
+- `./gradlew check --rerun-tasks --continue`: 528 desktop tests, 1 failure (above), 4 skipped;
+  nothing else fails (168 Android host tests, lint, ktlint and detekt included).
+- **Do not trust a plain re-run of `scripts/gate.sh`.** It printed GATE GREEN here with that test
+  still failing: after a run that failed at `:shared:allTests`, the next run takes `desktopTest` and
+  `allTests` from Gradle's up-to-date check or build cache (`org.gradle.caching=true`) and reports
+  nothing. The script is unchanged; this affects every task's gate and needs its own fix.
 - Release build passes; `check_release_dex.py`: 0 required items missing (`-PsaveReleaseMapping`
   not passed).
 - Screenshots: `/tmp/claude-0/s/834201870469/scratchpad/shots/` `week-`, `day-` and `month-`
