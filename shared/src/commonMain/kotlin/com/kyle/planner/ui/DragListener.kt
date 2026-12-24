@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 
@@ -52,9 +53,11 @@ internal fun Modifier.calendarDrag(
                 do {
                     // the Initial pass is seen first, so neither a click nor a scroll below takes the drag over
                     val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    // asked before consuming: when the system takes the gesture away, Compose sends an "up"
+                    // that is consumed already, and that must not count as letting go
+                    dropped = change?.changedToUp() == true
                     change?.consume()
                     change?.let { inWindow(it.position) }?.let { drag.move(it) }
-                    dropped = change?.pressed == false
                 } while (change?.pressed == true)
             } finally {
                 if (dropped) drag.drop() else drag.cancel()

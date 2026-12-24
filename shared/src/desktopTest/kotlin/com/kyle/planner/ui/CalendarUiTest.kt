@@ -3,6 +3,7 @@
 package com.kyle.planner.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
@@ -12,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -245,6 +247,13 @@ private class CalendarPhone(
         ui.waitForIdle()
     }
 
+    /** What Android does on ACTION_CANCEL; the test scope's own `cancel()` does nothing on desktop. */
+    @OptIn(InternalComposeUiApi::class)
+    fun systemCancel() {
+        ui.runOnUiThread { (ui as SkikoComposeUiTest).scene.cancelPointerInput() }
+        ui.waitForIdle()
+    }
+
     fun save(title: String) {
         awaitTag(UiTags.TITLE_FIELD)
         ui.onNodeWithTag(UiTags.TITLE_FIELD).performTextInput(title)
@@ -429,6 +438,43 @@ class CalendarUiTest {
             mouseDrag(at(TODAY, 13, 55), at(TODAY, 14, 25))
             until("resized") { line("a", TODAY)?.plannedMinutes == 90 }
             assertEquals(LocalTime(13, 0), line("a", TODAY)?.plannedStart)
+        }
+
+    @Test
+    fun aMouseDragThatTheSystemCancelsWritesNothing() =
+        calendarTest(WIDE, TALL) {
+            task("a", TODAY, LocalTime(9, 0), 60)
+            week(CalendarTags.block("a", TODAY))
+            val before = rows()
+
+            ui.onNodeWithTag(CalendarTags.WEEK_GRID).performMouseInput {
+                moveTo(at(TODAY, 9, 10))
+                press()
+                moveTo(at(day(1), 11, 10))
+            }
+            systemCancel()
+
+            assertEquals(before, rows())
+        }
+
+    @Test
+    fun aCancelledReorderInTheListWritesNothing() =
+        calendarTest(420, 900) {
+            task("a", TODAY)
+            task("b", TODAY)
+            awaitTag(RowTags.row("b"))
+            val before = rows()
+            val gap = bounds(RowTags.row("b")).top - bounds(RowTags.row("a")).top
+
+            ui.onNodeWithTag(RowTags.handle("a"), useUnmergedTree = true).performTouchInput {
+                down(center)
+                advanceEventTime(LONG_PRESS_MS)
+                move()
+                repeat(8) { moveBy(Offset(0f, gap / 4)) }
+            }
+            systemCancel()
+
+            assertEquals(before, rows())
         }
 
     @Test
