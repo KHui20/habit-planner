@@ -75,8 +75,8 @@ Gate: green. Release build passes; dex check reports 0 required items missing
 - None (round 1).
 
 ## Known limits / follow-ups
-- A ticked or skipped line is not dragged to another day (message shown). It can still be re-timed or
-  resized on its own day, and "Move to date…" in Day view behaves as before.
+- A skipped line is not dragged to another day (message shown). It can still be re-timed or resized
+  on its own day. (Round 1 also refused ticked lines; see Round 2.)
 - Re-timing and resizing on the same day have no Undo (T-025).
 - "Moved to …" lines are not drawn in Month and Week; Day view shows them as before until T-022.
 - Dragging a timed block onto the all-day row changes only its day; it keeps its time.
@@ -91,9 +91,57 @@ Gate: green. Release build passes; dex check reports 0 required items missing
   `/tmp/claude-0/s/834201870469/scratchpad/shots/` `month`, `week`, `day` `.png` and `-dark-2x.png`.
 
 ## OPEN QUESTIONS
-- Should a ticked or skipped item be draggable to another day? It is refused for now, because Undo
-  move reopens the original line as not done, so the tick would be lost.
-- Related, existing behaviour not changed here: behaviour-rules §5 says "Undo move restores the line
-  exactly unless it was ticked on the new day", but `planning/DayEdits.kt:85` always reopens it as
-  OPEN. So "Move to date…" then Undo on an already-ticked line in Day view loses the tick. Should
-  Undo restore the tick (a fix in a separate task), or should moving a ticked line be refused?
+- Both round 1 questions are answered by D51 (see Round 2).
+
+---
+
+# Round 2
+
+Gate: **red, on one Tester test that asserts behaviour D51 removes** (below). Branch
+`t-016-calendar`. No schema change, no new dependency, no version change, no `Tester*` file edited.
+
+## Addressed from the test report (round 1) and D51
+| Item | Fix (file:line) | Tests | Commit |
+|---|---|---|---|
+| 1. A cancelled drag was committed | `ui/DragListener.kt:58`: a release is `changedToUp()`, asked before `consume()` | Tester's four `aCancelled…`; UiT `aMouseDragThatTheSystemCancelsWritesNothing`, `aCancelledReorderInTheListWritesNothing` | ffceecf |
+| 2. Week and Day unusable in landscape | `ui/CalendarLayout.kt:15`, `:31`; `ui/CalendarScreen.kt:185`; `ui/CalendarPane.kt`; `ui/WeekView.kt:253`, `:278` | Tester's `inLandscape…`; UiT `onItsSideWithAStatusBarAndDoubleFontTheWeekAndDayStayUsable`, `inAShortNarrowWindowTheSwitchesShareARowAndTheGridShows` | 8170547 |
+| 3. "+1 day" line dragged down moved earlier | `ui/model/CalendarGrid.kt:81` | Tester's `draggingAPlusOneDay…`; `CalendarGridTest.aBlockPastTheEndOfTheDayNeverMovesEarlierWhenDraggedDown` | e4d8cab |
+| D51. Undo move gives the tick back; ticked lines drag | `planning/DayEdits.kt:63` (MOVED row keeps `completed_at`), `:87` (reopened DONE when it is set); `planning/CalendarService.kt:94` (only skipped lines are refused) | SvcT `aTickedLineArrivesUntickedAndUndoMoveGivesTheTickAndItsTimeBack`, `movingATickedLineBackGivesTheTickBackAndMoveToDateDoesTheSame`, `aTickOnTheNewDayStillRefusesUndoAndAnUntickedOrEarlierMoveReopensAsOpen`, `skippedLinesAreNotDraggedToAnotherDay`; UiT `aTickedBlockIsDraggedAwayUntickedAndUndoTicksItAgain` | e10d3b2 |
+
+**Drag users checked.** Move, resize, all-day chip and drag-to-create all go through
+`calendarDrag`. Plan and Today reorder use Compose's `detectDragGesturesAfterLongPress`, which
+already treats a cancel as a cancel (test above).
+
+**Short screens.** Under 480 dp of content height the calendar puts both switches and the title (or
+the day's title and menu) on one row when the window is at least 600 dp wide, else the switches
+share a row; week day headers are one line and the all-day row is one chip high (the rest scroll).
+At 780 x 360 the grid shows 130 dp. Taller layouts are unchanged: six portrait screenshots are
+byte-identical to round 1. List mode is unchanged. Month in landscape shows about two weeks and
+scrolls.
+
+**Why `completed_at` on the MOVED row is safe.** Stats, streaks, dots, plan views, backlog, item
+history and import all decide by `status` (import flips only OPEN and DONE lines). `completed_at`
+is otherwise only mapped to the row and the change log; no validator or constraint ties it to the
+status. Copies drop it. Rows moved by earlier builds have it empty and reopen as before. The time
+log export (T-024) does not exist yet.
+
+## The Tester test that now fails
+`TesterCalendarUiTest.tickedAndSkippedBlocksAreNotDraggedToAnotherDay` waits for "Untick it first"
+after dragging a ticked block. D51 (decided after that test was written) makes ticked lines
+draggable, so the message is gone and the block moves. The test needs the Tester to change its
+ticked half; the skipped half ("Unskip it first", nothing written) behaves as before.
+
+## Checks
+- `./gradlew check --continue`: 528 desktop tests, 1 failure (above), 4 skipped; 168 Android host
+  tests, 0 failures; lint, ktlint and detekt report nothing. `bash scripts/gate.sh` is red only
+  through that test.
+- Release build passes; `check_release_dex.py`: 0 required items missing (`-PsaveReleaseMapping`
+  not passed).
+- Screenshots: `/tmp/claude-0/s/834201870469/scratchpad/shots/` `week-`, `day-` and `month-`
+  `landscape.png`, `landscape-336-2x.png`, `split-2x.png`.
+
+## Known limits
+- A task that an import marked not done, with a ticked line that had been moved before the import:
+  Undo move still brings the tick back (the import does not touch MOVED rows).
+- Not run on a phone or emulator. The cancel was reproduced with the scene's `cancelPointerInput()`,
+  which is what Android's ACTION_CANCEL calls.
