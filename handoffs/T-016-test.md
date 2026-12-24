@@ -91,3 +91,85 @@ calendar refuses to drag ticked lines, but dragging a moved copy back after such
 ## OPEN QUESTIONS (spec ambiguity)
 - Skip and then unskip the only ticked day of an imported done task: it stays marked done with no ticked day (the
   board's wording, carried fix). Intended?
+
+---
+
+# Round 2
+
+Verdict: **PASS** · Acceptance passed: **6/6** · Tested `e059fe1` + the Tester tests in `f45797d`
+
+Checks on `f45797d`: `./gradlew check --rerun-tasks --continue` twice, both green (541 desktop tests, 4 skipped;
+168 Android host tests; lint, ktlint, detekt). `scripts/gate.sh` green, but see the gate finding below. No flakes.
+No production file, script or build file edited. Not run on a phone or emulator.
+
+## The four fixes
+| Fix | Result | How checked |
+|---|---|---|
+| `ffceecf` a cancelled drag writes nothing | pass | the four round 1 `aCancelled...` tests and the control; new: cancelled drag of a ticked block |
+| `8170547` landscape | pass | round 1 test (130 dp of grid at 780x360); 640x360, 915x412, 560x336, 640x336 at 2x: switches, arrows, header, chip and FAB at least 48 dp and on screen, a finger drag moves a block; own screenshots |
+| `e4d8cab` "+1 day" drag | pass | round 1 test; new: mouse and finger drag down write nothing; sideways with a slip keeps 00:00 +1 |
+| `e10d3b2` D51 | pass | below |
+
+## D51 attacks (`planning/TesterUndoMoveTickTest.kt`)
+- 160 random histories of 70 steps (tick, untick, skip, move, calendar drop, Undo move, move back, remove, add,
+  copy item/day/week, import, project delete): 952 moves, 274 of ticked lines, 188 ticked undos, 443 refusals.
+  Every MOVED row holds the completion time it had; the arriving line is unticked; every Undo gives back exactly
+  that; a refused Undo writes nothing.
+- Differential: with `completed_at` blanked on every MOVED row, stats, minutes, streaks, quota, day plans, calendar
+  range, backlog, project tree, history, item detail, done ids and import preview are identical. Nothing treats a
+  MOVED line as done.
+- Exact counts before, while and after moving ticked habit, quota, task and subtask lines.
+- Chain A->B->C, C back to A refused, undo from the end; tick or skip on the new day refuses every way back
+  (snackbar Undo "Can't undo" and drag back, in the UI).
+- Copies from and onto a moved ticked day carry no tick. Running timer and logged time unchanged. Import (D47)
+  neither counts nor flips the MOVED row. A MOVED row without a completion time (0.1.1) reopens as open; the golden
+  databases hold such a row.
+- Two replicas: the kept completion time arrives in any order with duplicates, Undo on the second replica ticks
+  again and converges back; 300 concurrent histories converge.
+
+## Outdated test changed (D51)
+`ui/TesterCalendarUiTest.tickedAndSkippedBlocksAreNotDraggedToAnotherDay`, renamed
+`aSkippedBlockStaysAndATickedOneMovesUntickedAndUndoTicksItAgain`.
+
+| Old | New |
+|---|---|
+| Drag ticked block, await "Untick it first" | Skipped drag first: same drag, same "Unskip it first", same `assertEquals(before, files())` |
+| Drag skipped block, await "Unskip it first" | Then drag the ticked block: it moves, arrives unticked with the same start and length; old line is MOVED and keeps the completion time; other tables and other items' rows unchanged |
+| `assertEquals(before, files())` for both | Snackbar Undo: the line equals the ticked one (all fields); every row of item, project, schedule, settings, day_setting, occurrence, time_entry is as before, plus only the tombstone of the dragged-away copy |
+
+No other existing test line was removed or changed. Added: `tables()` on the harness and three UI tests.
+
+## Gate finding: a false GATE GREEN is possible (not part of T-016; affects every task)
+Reproduced with one failing test (the outdated one, before changing it):
+1. `bash scripts/gate.sh`: RED, five times in a row here, also after `check --rerun-tasks --continue`.
+2. `./gradlew clean`, then `bash scripts/gate.sh`: **GATE GREEN in 2 s**. `:shared:desktopTest FROM-CACHE`,
+   `:shared:allTests` passed, while the restored XML says 528 tests, 1 failure.
+3. `bash scripts/gate.sh` again: **GATE GREEN** (`desktopTest UP-TO-DATE`).
+
+Cause (seen with `--info`): with `allTests` in the graph the Kotlin plugin lets `desktopTest` succeed with failures,
+so Gradle stores it in the build cache ("Stored cache entry"). Only the plugin's marker in
+`shared/build/test-results/kotlin-test-tasks-state.bin` ("has failed previously") forces a rerun. Without that file
+(clean, new build directory) the cached run is restored, no test listener fires and `allTests` passes. The
+orchestrator's two RED runs had the marker. Until fixed, trust only `check --rerun-tasks`. Possible fix (not tried):
+in `gate.sh` run `check --rerun-tasks`, or switch off caching and up-to-date checks for the test tasks.
+
+## Release
+`assembleRelease --rerun-tasks` passes; `check_release_dex.py`: 0 required items missing.
+`release-mappings/0.1.1-mapping.txt` is the same blob as on `main`. The APK certificate SHA-256 `2029dbde...acae74`
+matches README. No change since round 1 to signing, version (2 / 0.1.1), schema, scripts or build files.
+
+## Notes, not counted
+- **For T-012 (sync):** a merge of two devices can leave an open line that still has a completion time (13 of 300
+  concurrent histories). Seen directly: B ticks, A later skips and unskips, merge: open with `completed_at`; move,
+  Undo move: DONE. No sync transport exists, so the app cannot reach this today. A guard in `DayEdits.move` (keep
+  `completed_at` only when the status is DONE) would close it.
+- A skipped line moved by menu comes back open after Undo move, not skipped. Same as before D51.
+- Month view on its side at 640 dp: the title is cut ("Decembe..."), and it opens on the first weeks, so late-month
+  days (today on 24 Dec) need a scroll. A 560x336 split window shows 58 dp of the week grid.
+- By reading `CalendarGrid.movedStart`, not tested: dragging a line at 02:00 "+1 day" up a little lands at 23:45.
+
+## OPEN QUESTIONS (spec ambiguity)
+- D51 says Undo move brings a line back "exactly as it was". Should a skipped line that was moved by menu come back
+  skipped rather than open?
+- Round 1's question stands: skip then unskip of the only ticked day of an imported done task leaves it done with no
+  ticked day. Intended?
