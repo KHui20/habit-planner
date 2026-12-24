@@ -62,3 +62,4 @@ Format: `D# | date | decision | consequences`.
 | D48 | 2026-12-23 | Import: a task or project in the file that is in the trash is restored and updated (the file wins) | Import still never deletes |
 | D49 | 2026-12-23 | Store project notes (white paper says they are copied): one more additive column in the unreleased schema v3 | T-017; shown and editable in Edit project |
 | D50 | 2026-12-23 | Import: a field absent from the file (notes, due date) keeps the app's value | T-017 as built; the converter omits empty fields |
+| D51 | 2026-12-24 | Undo move brings a line back exactly as it was, including its tick; a ticked line moved to another day arrives there unticked | Ticked lines can be moved by menu or calendar drag; resolves the behaviour-rules §5 vs code disagreement in the rules' favour |
