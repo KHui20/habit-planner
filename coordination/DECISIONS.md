@@ -63,3 +63,4 @@ Format: `D# | date | decision | consequences`.
 | D49 | 2026-12-23 | Store project notes (white paper says they are copied): one more additive column in the unreleased schema v3 | T-017; shown and editable in Edit project |
 | D50 | 2026-12-23 | Import: a field absent from the file (notes, due date) keeps the app's value | T-017 as built; the converter omits empty fields |
 | D51 | 2026-12-24 | Undo move brings a line back exactly as it was, including its tick; a ticked line moved to another day arrives there unticked | Ticked lines can be moved by menu or calendar drag; resolves the behaviour-rules §5 vs code disagreement in the rules' favour |
+| D52 | 2026-12-24 | `scripts/gate.sh` runs `check --rerun-tasks` | A cached `desktopTest` could report a false GATE GREEN with a failing test (T-016 round 2); gate now takes about 9 minutes |
