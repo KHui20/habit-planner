@@ -150,7 +150,7 @@ Cause (seen with `--info`): with `allTests` in the graph the Kotlin plugin lets 
 so Gradle stores it in the build cache ("Stored cache entry"). Only the plugin's marker in
 `shared/build/test-results/kotlin-test-tasks-state.bin` ("has failed previously") forces a rerun. Without that file
 (clean, new build directory) the cached run is restored, no test listener fires and `allTests` passes. The
-orchestrator's two RED runs had the marker. Until fixed, trust only `check --rerun-tasks`. Possible fix (not tried):
+orchestrator's two RED runs presumably had the marker. Until fixed, trust only `check --rerun-tasks`. Possible fix (not tried):
 in `gate.sh` run `check --rerun-tasks`, or switch off caching and up-to-date checks for the test tasks.
 
 ## Release
