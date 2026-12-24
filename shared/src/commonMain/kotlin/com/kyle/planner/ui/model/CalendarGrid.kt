@@ -74,17 +74,19 @@ object CalendarGrid {
 
     private const val SLACK = 0.5f
 
-    /** The new start of a block dragged by [delta] minutes; less than half a step leaves it as it is. */
+    /**
+     * The new start of a block dragged by [delta] minutes; less than half a step leaves it as it is. A start is
+     * set within the logical day, but dragging down never makes it earlier: a "+1 day" block stays where it is.
+     */
     fun movedStart(
         start: Int,
         delta: Float,
         dayStart: LocalTime,
-    ): Int =
-        if ((delta / SNAP).roundToInt() == 0) {
-            start
-        } else {
-            nearest(start + delta, dayStart).coerceIn(0, TimeMath.MINUTES_PER_DAY - SNAP)
-        }
+    ): Int {
+        if ((delta / SNAP).roundToInt() == 0) return start
+        val moved = nearest(start + delta, dayStart).coerceIn(0, TimeMath.MINUTES_PER_DAY - SNAP)
+        return if (delta > 0) maxOf(moved, start) else moved
+    }
 
     /** The new length of a block starting at [start] whose bottom edge was dragged by [delta] minutes. */
     fun resized(

@@ -60,6 +60,15 @@ class CalendarGridTest {
     }
 
     @Test
+    fun aBlockPastTheEndOfTheDayNeverMovesEarlierWhenDraggedDown() {
+        assertEquals(min(24), CalendarGrid.movedStart(min(24), 30f, MIDNIGHT))
+        assertEquals(min(25, 10), CalendarGrid.movedStart(min(25, 10), 300f, MIDNIGHT))
+        // up: the latest time that can be set on the day
+        assertEquals(min(23, 30), CalendarGrid.movedStart(min(24), -30f, MIDNIGHT))
+        assertEquals(min(23, 45), CalendarGrid.movedStart(min(25), -30f, MIDNIGHT))
+    }
+
+    @Test
     fun overlappingBlocksShareTheWidthAndOthersDoNot() {
         val lanes = CalendarGrid.lanes(listOf(0 to 60, 30 to 90, 60 to 120, 200 to 230, 230 to 260))
         assertEquals(listOf(Lane(0, 2), Lane(1, 2), Lane(0, 2), Lane(0, 1), Lane(0, 1)), lanes)
