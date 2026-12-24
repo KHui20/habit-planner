@@ -92,6 +92,7 @@ internal fun WeekView(
     range: CalendarRange,
     selected: LocalDate,
     actions: WeekActions,
+    short: Boolean,
 ) {
     val model = remember(range) { WeekModel(range) }
     val density = LocalDensity.current
@@ -128,11 +129,13 @@ internal fun WeekView(
             Row {
                 Box(Modifier.width(gutter))
                 Row(Modifier.horizontalScroll(sideways)) {
-                    range.days.forEachIndexed { i, day -> Header(day, widths[i], day.date == range.today, i == column, actions.openDay) }
+                    range.days.forEachIndexed { i, day ->
+                        Header(day, widths[i], day.date == range.today, i == column, short, actions.openDay)
+                    }
                 }
             }
             HorizontalDivider()
-            AllDayRow(range, gutter, widths, sideways, drag, actions)
+            AllDayRow(range, gutter, widths, sideways, drag, actions, short)
             HorizontalDivider()
             Row(Modifier.weight(1f).verticalScroll(down)) {
                 Hours(model, gutter)
@@ -220,10 +223,11 @@ private fun Header(
     width: Dp,
     isToday: Boolean,
     isSelected: Boolean,
+    short: Boolean,
     onOpen: (LocalDate) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
+    val header =
         Modifier
             .width(width)
             .heightIn(min = TAP.dp)
@@ -233,17 +237,28 @@ private fun Header(
             .semantics {
                 contentDescription = Dates.longDate(day.date)
                 selected = isSelected
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+            }
+    val name: @Composable () -> Unit = {
         Text(Dates.dayShort(day.date.dayOfWeek), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+    }
+    val number: @Composable () -> Unit = {
         Box(if (isToday) Modifier.background(colors.primary, CircleShape).padding(horizontal = 8.dp) else Modifier) {
             Text(
                 "${day.date.day}",
                 color = if (isToday) colors.onPrimary else colors.onSurface,
                 style = MaterialTheme.typography.titleSmall,
             )
+        }
+    }
+    if (short) {
+        Row(header, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            name()
+            number()
+        }
+    } else {
+        Column(header, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            name()
+            number()
         }
     }
 }
@@ -256,9 +271,11 @@ private fun AllDayRow(
     sideways: androidx.compose.foundation.ScrollState,
     drag: WeekDrag,
     actions: WeekActions,
+    short: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.heightIn(max = ALL_DAY_MAX.dp).verticalScroll(rememberScrollState())) {
+    // on a short screen one chip shows at a time and the rest scroll
+    Row(Modifier.heightIn(max = if (short) TAP.dp else ALL_DAY_MAX.dp).verticalScroll(rememberScrollState())) {
         Text(
             "all-day",
             Modifier.width(gutter).padding(start = 2.dp, top = 4.dp),
@@ -279,7 +296,7 @@ private fun AllDayRow(
                         .clickable(onClickLabel = "Add an all-day item") { actions.add(day.date, null, null) }
                         .testTag(CalendarTags.weekAllDay(day.date)),
                 ) {
-                    day.untimed.forEach { line -> key(line.item.id) { AllDayChip(line, index, drag, actions) } }
+                    day.untimed.forEach { line -> key(line.item.id) { AllDayChip(line, index, drag, actions, short) } }
                 }
             }
         }
@@ -292,6 +309,7 @@ private fun AllDayChip(
     day: Int,
     drag: WeekDrag,
     actions: WeekActions,
+    short: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -316,7 +334,7 @@ private fun AllDayChip(
     ) {
         Text(
             line.item.title,
-            maxLines = 2,
+            maxLines = if (short) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             textDecoration = if (done) TextDecoration.LineThrough else null,
             color = if (faded) colors.onSurfaceVariant else colors.onPrimaryContainer,

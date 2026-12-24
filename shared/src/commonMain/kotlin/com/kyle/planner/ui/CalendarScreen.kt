@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -44,6 +45,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.planning.CalendarLine
 import com.kyle.planner.planning.CalendarMove
@@ -84,6 +87,12 @@ internal enum class CalendarView(
 private const val WEEK = 7
 private const val LONG_TITLE_MAX_SCALE = 1.3f
 
+/** The switches in a row that they share with the title, and their shares of a row of their own. */
+private val MODE_WIDTH = 176.dp
+private val VIEW_WIDTH = 204.dp
+private const val MODE_SHARE = 17f
+private const val VIEW_SHARE = 19f
+
 /** A segmented switch without the check marks, so that the labels keep their room at large fonts. */
 @Composable
 internal fun <T> Switcher(
@@ -91,10 +100,12 @@ internal fun <T> Switcher(
     selected: T,
     label: (T) -> String,
     tag: (T) -> String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    margin: Dp = 16.dp,
     onSelect: (T) -> Unit,
 ) {
     val size = cappedLabelSize()
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+    SingleChoiceSegmentedButtonRow(modifier.padding(horizontal = margin, vertical = 2.dp)) {
         options.forEachIndexed { i, option ->
             SegmentedButton(
                 selected = option == selected,
@@ -120,6 +131,7 @@ internal fun CalendarScreen(
     onView: (CalendarView) -> Unit,
     onDate: (LocalDate) -> Unit,
     dialogOpen: Boolean,
+    frame: CalendarFrame,
     dayView: @Composable () -> Unit,
 ) {
     var cameFrom by rememberSaveable { mutableStateOf<CalendarView?>(null) }
@@ -142,15 +154,54 @@ internal fun CalendarScreen(
             .focusRequester(focus)
             .focusable(),
     ) {
-        Switcher(CalendarView.entries, view, { it.label }, { CalendarTags.calendarView(it.name) }) {
-            cameFrom = null
-            onView(it)
-        }
+        val short = frame.layout.short
+        Controls(
+            frame,
+            day = view == CalendarView.DAY,
+            viewSwitch = { modifier ->
+                Switcher(
+                    CalendarView.entries,
+                    view,
+                    { it.label },
+                    { CalendarTags.calendarView(it.name) },
+                    modifier,
+                    frame.layout.switchMargin,
+                ) {
+                    cameFrom = null
+                    onView(it)
+                }
+            },
+            title = { PeriodTitle(view, date, host.today, onDate, short, it) },
+        )
         when (view) {
             CalendarView.DAY -> dayView()
-            else -> Grid(host, view, date, onDate, openDay)
+            else -> Grid(host, view, date, openDay, short)
         }
     }
+}
+
+/** The rows above the month, week or day: stacked when there is height for that, else shared. */
+@Composable
+private fun Controls(
+    frame: CalendarFrame,
+    day: Boolean,
+    viewSwitch: @Composable (Modifier) -> Unit,
+    title: @Composable (Modifier) -> Unit,
+) {
+    if (!frame.layout.short) {
+        viewSwitch(Modifier.fillMaxWidth())
+        if (!day) title(Modifier)
+        return
+    }
+    val wide = frame.layout == CalendarLayout.SHORT_WIDE
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        frame.modeSwitch(if (wide) Modifier.width(MODE_WIDTH) else Modifier.weight(MODE_SHARE))
+        viewSwitch(if (wide) Modifier.width(VIEW_WIDTH) else Modifier.weight(VIEW_SHARE))
+        if (wide) {
+            if (day) frame.dayBar(Modifier.weight(1f)) else title(Modifier.weight(1f))
+        }
+    }
+    if (!wide && !day) title(Modifier)
 }
 
 /** Left and right step a day, up and down a week, T goes to today. */
@@ -180,8 +231,8 @@ private fun Grid(
     host: DayHost,
     view: CalendarView,
     date: LocalDate,
-    onDate: (LocalDate) -> Unit,
     openDay: (LocalDate) -> Unit,
+    short: Boolean,
 ) {
     val month = view == CalendarView.MONTH
     val (from, to) = if (month) CalendarGrid.monthRange(date) else weekOf(date)
@@ -190,22 +241,19 @@ private fun Grid(
             .observe(from, to)
     }
     val add = { day: LocalDate, start: LocalTime?, minutes: Int? -> host.dialog(addDialog(day, start, minutes)) }
-    Column(Modifier.fillMaxSize()) {
-        PeriodTitle(view, date, host.today, onDate)
-        Box(Modifier.fillMaxSize()) {
-            range?.let { shown ->
-                if (month) {
-                    // a range still loading for another month is not drawn as this one
-                    if (shown.days.size > WEEK) MonthView(shown, date, openDay) { add(it, null, null) }
-                } else if (shown.days.size == WEEK) {
-                    WeekView(shown, date, weekActions(host, openDay, add))
-                }
+    Box(Modifier.fillMaxSize()) {
+        range?.let { shown ->
+            if (month) {
+                // a range still loading for another month is not drawn as this one
+                if (shown.days.size > WEEK) MonthView(shown, date, openDay) { add(it, null, null) }
+            } else if (shown.days.size == WEEK) {
+                WeekView(shown, date, weekActions(host, openDay, add), short)
             }
-            FloatingActionButton(
-                onClick = { add(date, null, null) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag(UiTags.FAB),
-            ) { Icon(PlannerIcons.add, "Add on ${Dates.longDate(date)}") }
         }
+        FloatingActionButton(
+            onClick = { add(date, null, null) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag(UiTags.FAB),
+        ) { Icon(PlannerIcons.add, "Add on ${Dates.longDate(date)}") }
     }
 }
 
@@ -227,11 +275,16 @@ private fun PeriodTitle(
     date: LocalDate,
     today: LocalDate,
     onDate: (LocalDate) -> Unit,
+    short: Boolean,
+    modifier: Modifier,
 ) {
     val month = view == CalendarView.MONTH
     val long = LocalDensity.current.fontScale <= LONG_TITLE_MAX_SCALE
     val step = { by: Int -> onDate(date.plus(by, if (month) DateTimeUnit.MONTH else DateTimeUnit.WEEK)) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val style = MaterialTheme.typography.titleMedium
+    // in a shared row neither text may push the row taller
+    val todaySize = if (short) cappedSize(MaterialTheme.typography.labelLarge.fontSize) else TextUnit.Unspecified
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { step(-1) }, modifier = Modifier.testTag(CalendarTags.CAL_PREV)) {
             Icon(PlannerIcons.chevronLeft, if (month) "Previous month" else "Previous week")
         }
@@ -246,12 +299,14 @@ private fun PeriodTitle(
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (short) style.copy(fontSize = cappedSize(style.fontSize), lineHeight = TextUnit.Unspecified) else style,
         )
         IconButton(onClick = { step(1) }, modifier = Modifier.testTag(CalendarTags.CAL_NEXT)) {
             Icon(PlannerIcons.chevronRight, if (month) "Next month" else "Next week")
         }
-        TextButton(onClick = { onDate(today) }, modifier = Modifier.testTag(CalendarTags.CAL_TODAY)) { Text("Today", maxLines = 1) }
+        TextButton(onClick = { onDate(today) }, modifier = Modifier.testTag(CalendarTags.CAL_TODAY)) {
+            Text("Today", maxLines = 1, fontSize = todaySize)
+        }
     }
 }
 

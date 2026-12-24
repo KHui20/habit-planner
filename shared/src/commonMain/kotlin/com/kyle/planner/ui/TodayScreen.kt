@@ -3,7 +3,9 @@
 package com.kyle.planner.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.planning.DayLine
@@ -94,19 +99,22 @@ fun TodayScreen(
     val host = DayHost(env, LocalActions.current, current, onOpenItem) { dialog = it }
     val calendarDate = picked ?: date
     val calendar = mode == TodayMode.CALENDAR
-    Column(Modifier.fillMaxSize()) {
-        Switcher(TodayMode.entries, mode, { it.label }, { it.tag }) {
-            if (it == TodayMode.CALENDAR && mode != it) picked = date
-            mode = it
-        }
-        if (calendar) {
-            CalendarScreen(host, view, calendarDate, { view = it }, { picked = it }, dialog != null) {
-                DayScaffold(host, calendarDate, { picked = it }) {
-                    dialog = if (it is TodayDialog.QuickAdd) it.copy(fromPlan = true) else it
-                }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = if (calendar) CalendarLayout.of(maxWidth, maxHeight) else CalendarLayout.TALL
+        val modeSwitch: @Composable (Modifier) -> Unit = { modifier ->
+            Switcher(TodayMode.entries, mode, { it.label }, { it.tag }, modifier, layout.switchMargin) {
+                if (it == TodayMode.CALENDAR && mode != it) picked = date
+                mode = it
             }
-        } else {
-            DayScaffold(host, date, { shown = it }) { dialog = it }
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (!layout.short) modeSwitch(Modifier.fillMaxWidth())
+            if (calendar) {
+                val frame = CalendarFrame(layout, modeSwitch, calendarDayBar(host, calendarDate) { picked = it })
+                CalendarPane(host, view, calendarDate, { view = it }, { picked = it }, dialog != null, frame)
+            } else {
+                DayScaffold(host, date, { shown = it }) { dialog = it }
+            }
         }
     }
     val day = if (calendar) calendarDate else date
@@ -130,10 +138,11 @@ private fun ShownDialog(
 }
 
 @Composable
-private fun DayScaffold(
+internal fun DayScaffold(
     host: DayHost,
     date: LocalDate,
     onShow: (LocalDate) -> Unit,
+    bar: Boolean = true,
     onDialog: (TodayDialog) -> Unit,
 ) {
     val env = host.env
@@ -141,12 +150,16 @@ private fun DayScaffold(
     val anyItems by rememberFlow<List<com.kyle.planner.domain.Item>?>(null, env) { env.planner.items.observeAll() }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { DayTitle(date, host.today, onShow) { onDialog(TodayDialog.PickDay) } },
-                actions = { DayMenu(date, host.today, onShow, onDialog) },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-            )
+            if (bar) {
+                TopAppBar(
+                    title = { DayTitle(date, host.today, onShow) { onDialog(TodayDialog.PickDay) } },
+                    actions = { DayMenu(date, host.today, onShow, onDialog) },
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                )
+            }
         },
+        // without a bar the insets would be added a second time; the app has already made room for them
+        contentWindowInsets = if (bar) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onDialog(TodayDialog.QuickAdd(QuickAddDraft())) },
@@ -182,31 +195,38 @@ private fun DayScaffold(
 }
 
 @Composable
-private fun DayTitle(
+internal fun DayTitle(
     date: LocalDate,
     today: LocalDate,
     onShow: (LocalDate) -> Unit,
+    short: Boolean = false,
     onPick: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onShow(date.minus(1, DateTimeUnit.DAY)) }, modifier = Modifier.testTag(UiTags.DAY_PREV)) {
             Icon(PlannerIcons.chevronLeft, "Previous day")
         }
-        Column(Modifier.weight(1f).clickable(onClickLabel = "Pick a date", onClick = onPick).padding(vertical = 4.dp)) {
+        val pick = Modifier.weight(1f).clickable(onClickLabel = "Pick a date", onClick = onPick)
+        val title = MaterialTheme.typography.titleLarge
+        // a short screen has room for one line only, and the text must not push its row taller
+        val shortTitle = title.copy(fontSize = cappedSize(title.fontSize), lineHeight = TextUnit.Unspecified)
+        Column(if (short) pick.heightIn(min = TAP.dp) else pick.padding(vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             Text(
                 Dates.dayTitle(date, today),
                 modifier = Modifier.testTag(UiTags.DAY_TITLE),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
-                style = MaterialTheme.typography.titleLarge,
+                style = if (short) shortTitle else title,
             )
-            Text(
-                if (LocalDensity.current.fontScale > LONG_DATE_MAX_SCALE) Dates.shortDate(date) else Dates.longDate(date),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            if (!short) {
+                Text(
+                    if (LocalDensity.current.fontScale > LONG_DATE_MAX_SCALE) Dates.shortDate(date) else Dates.longDate(date),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         IconButton(onClick = { onShow(date.plus(1, DateTimeUnit.DAY)) }, modifier = Modifier.testTag(UiTags.DAY_NEXT)) {
             Icon(PlannerIcons.chevronRight, "Next day")
@@ -215,7 +235,7 @@ private fun DayTitle(
 }
 
 @Composable
-private fun DayMenu(
+internal fun DayMenu(
     date: LocalDate,
     today: LocalDate,
     onShow: (LocalDate) -> Unit,

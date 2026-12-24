@@ -655,6 +655,58 @@ class CalendarUiTest {
         }
 
     @Test
+    fun onItsSideWithAStatusBarAndDoubleFontTheWeekAndDayStayUsable() =
+        calendarTest(780, 336, fontScale = 2f) {
+            task("a", TODAY, LocalTime(9, 0), 60)
+            task("mail", TODAY)
+
+            fun assertTarget(tag: String) {
+                val size =
+                    ui
+                        .onNodeWithTag(tag)
+                        .fetchSemanticsNode()
+                        .touchBoundsInRoot.size
+                assertTrue(size.width >= 48 && size.height >= 48, "$tag is $size")
+            }
+            week(CalendarTags.allDayChip("mail", TODAY))
+
+            val grid = bounds(CalendarTags.WEEK_GRID).height
+            assertTrue(grid >= 96f, "only $grid dp of the grid show")
+            listOf(
+                CalendarTags.MODE_LIST,
+                CalendarTags.calendarView("DAY"),
+                CalendarTags.CAL_PREV,
+                CalendarTags.CAL_TODAY,
+                CalendarTags.weekHeader(TODAY),
+                CalendarTags.allDayChip("mail", TODAY),
+            ).forEach(::assertTarget)
+
+            // the day's title and actions are in the shared row, and the lines below scroll into reach
+            tap(CalendarTags.calendarView(CalendarView.DAY.name))
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText("Today"))
+            tap(UiTags.DAY_NEXT)
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText("Tomorrow"))
+            tap(UiTags.DAY_PREV)
+            await(hasTestTag(RowTags.row("mail")))
+            listOf(UiTags.DAY_PREV, UiTags.DAY_NEXT, UiTags.DAY_MENU).forEach(::assertTarget)
+            val bar = bounds(CalendarTags.MODE_LIST)
+            val title = ui.onNodeWithTag(UiTags.DAY_TITLE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue(title.center.y in bar.top..bar.bottom, "one row")
+            ui.onNodeWithTag(RowTags.row("mail")).performScrollTo()
+            tap(CalendarTags.MODE_LIST)
+            await(hasTestTag(RowTags.row("mail")))
+        }
+
+    @Test
+    fun inAShortNarrowWindowTheSwitchesShareARowAndTheGridShows() =
+        calendarTest(360, 420) {
+            week()
+            val list = bounds(CalendarTags.MODE_LIST)
+            assertEquals(list.top, bounds(CalendarTags.calendarView("MONTH")).top, 1f)
+            assertTrue(bounds(CalendarTags.WEEK_GRID).height >= 48f)
+        }
+
+    @Test
     fun inDarkModeWithDoubleFontEveryTargetIsAtLeast48() =
         calendarTest(360, 780, fontScale = 2f, dark = true) {
             habit("run", day(-10), LocalTime(9, 0), 15)
