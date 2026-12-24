@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import app.cash.sqldelight.db.QueryResult
 import com.kyle.planner.data.JvmDriverFactory
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.TestClock
@@ -123,6 +124,26 @@ private class Cal(
     }
 
     fun close() = driver.close()
+
+    /** Every row of the tables that hold the user's data, column by column. */
+    fun tables(): Map<String, List<Map<String, String?>>> =
+        listOf("item", "project", "schedule", "settings", "day_setting", "occurrence", "time_entry").associateWith { table ->
+            val columns =
+                driver
+                    .executeQuery(null, "PRAGMA table_info($table)", { c ->
+                        val names = mutableListOf<String>()
+                        while (c.next().value) names += c.getString(1)!!
+                        QueryResult.Value(names)
+                    }, 0)
+                    .value
+            driver
+                .executeQuery(null, "SELECT ${columns.joinToString()} FROM $table ORDER BY ${columns.first()}", { c ->
+                    val rows = mutableListOf<Map<String, String?>>()
+                    while (c.next().value) rows += columns.indices.associate { columns[it] to c.getString(it) }
+                    QueryResult.Value(rows)
+                }, 0)
+                .value
+        }
 
     fun <T> data(block: suspend AppEnv.() -> T): T = runBlocking { env.block() }
 
@@ -738,8 +759,9 @@ class TesterCalendarUiTest {
             assertEquals(LocalTime(end / 60, end % 60), line("b", NOW)?.plannedStart, "b follows with cascade on")
         }
 
+    /** D51 (round 2): ticked lines are dragged, arrive unticked and Undo ticks them again; skipped lines still stay. */
     @Test
-    fun tickedAndSkippedBlocksAreNotDraggedToAnotherDay() =
+    fun aSkippedBlockStaysAndATickedOneMovesUntickedAndUndoTicksItAgain() =
         cal {
             task("a", NOW, LocalTime(9, 0), 60)
             habit("s", d(-3), LocalTime(13, 0), 30)
@@ -750,11 +772,75 @@ class TesterCalendarUiTest {
             week(CalendarTags.block("a", NOW), CalendarTags.block("s", NOW))
             val before = files()
 
-            touchDrag(at(NOW, 9, 10), at(d(2), 9, 10))
-            await(hasText("Untick it first", substring = true))
             touchDrag(at(NOW, 13, 10), at(d(2), 13, 10))
             await(hasText("Unskip it first", substring = true))
             assertEquals(before, files())
+
+            val tables = tables()
+            val ticked = line("a", NOW)!!
+            assertEquals(OccurrenceStatus.DONE, ticked.status)
+            assertTrue(ticked.completedAt != null)
+
+            touchDrag(at(NOW, 9, 10), at(d(2), 9, 10))
+            awaitTag(CalendarTags.block("a", d(2)))
+            awaitNoTag(CalendarTags.block("a", NOW))
+            val arrived = line("a", d(2))!!
+            assertEquals(OccurrenceStatus.OPEN to null, arrived.status to arrived.completedAt, "arrives unticked")
+            assertEquals(ticked.plannedStart to ticked.plannedMinutes, arrived.plannedStart to arrived.plannedMinutes)
+            val left = line("a", NOW)!!
+            assertEquals(OccurrenceStatus.MOVED, left.status)
+            assertEquals(d(2), left.movedTo)
+            assertEquals(ticked.completedAt, left.completedAt, "the tick is remembered")
+            // only the two rows of the moved item are written
+            val whileMoved = tables()
+            assertEquals(tables - "occurrence", whileMoved - "occurrence")
+            val others = { t: Map<String, List<Map<String, String?>>> -> t.getValue("occurrence").filter { it["item_id"] != "a" } }
+            assertEquals(others(tables), others(whileMoved))
+
+            tapText("Undo")
+            awaitTag(CalendarTags.block("a", NOW))
+            until("copy gone") { line("a", d(2)) == null }
+            assertEquals(ticked, line("a", NOW), "tick, completion time and everything else are back")
+
+            // the database is as before the drag, except for the tombstone of the line that was dragged away again
+            val after = tables()
+            assertEquals(tables - "occurrence", after - "occurrence")
+            val (tombstones, rows) = after.getValue("occurrence").partition { it["id"] == "a:${d(2)}" }
+            assertEquals(tables.getValue("occurrence"), rows)
+            assertEquals(listOf("1"), tombstones.map { it["deleted"] })
+        }
+
+    @Test
+    fun aTickedBlockDraggedBackIsTickedAgainAndACancelledOrTouchedOneIsNot() =
+        cal {
+            task("a", NOW, LocalTime(9, 0), 60)
+            data { planning.days.setStatus("a", NOW, OccurrenceStatus.DONE) }
+            week(CalendarTags.block("a", NOW))
+            val ticked = line("a", NOW)!!
+            val before = files()
+
+            touchDrag(at(NOW, 9, 10), at(d(2), 9, 10), cancel = true)
+            assertEquals(before, files(), "a cancelled drag of a ticked block writes nothing")
+
+            mouseDrag(at(NOW, 9, 10), at(d(1), 9, 10))
+            awaitTag(CalendarTags.block("a", d(1)))
+            mouseDrag(at(d(1), 9, 10), at(NOW, 9, 10))
+            awaitTag(CalendarTags.block("a", NOW))
+            until("back") { line("a", d(1)) == null }
+            assertEquals(ticked, line("a", NOW))
+
+            // ticked on the new day: the snackbar's Undo and a drag back are both refused
+            mouseDrag(at(NOW, 9, 10), at(d(2), 9, 10))
+            awaitTag(CalendarTags.block("a", d(2)))
+            await(hasText("Undo"))
+            data { planning.days.setStatus("a", d(2), OccurrenceStatus.DONE) }
+            ui.waitForIdle()
+            val moved = files()
+            tapText("Undo")
+            await(hasText("Can't undo"))
+            mouseDrag(at(d(2), 9, 10), at(NOW, 9, 10))
+            await(hasText("It was moved away from", substring = true))
+            assertEquals(moved, files())
         }
 
     @Test
@@ -1030,6 +1116,82 @@ class TesterCalendarUiTest {
             val grid = if (exists(CalendarTags.WEEK_GRID)) bounds(CalendarTags.WEEK_GRID).height else 0f
             println("landscape 780x360: $grid dp of the time grid are visible")
             assertTrue(grid >= 96f, "only $grid dp of the time grid are visible in landscape (an hour is 96 dp)")
+        }
+
+    /** Round 2: other phones on their side, with a finger: everything is in reach and a drag still works. */
+    @Test
+    fun otherLandscapeSizesKeepTargetsAndDragging() {
+        listOf(Triple(640 to 360, 1f, false), Triple(915 to 412, 1f, true), Triple(560 to 336, 1f, false), Triple(640 to 336, 2f, true))
+            .forEach { (size, font, dark) ->
+                cal(size.first, size.second, font, dark) {
+                    task("a", NOW, LocalTime(7, 0), 60)
+                    task("mail", NOW)
+                    week(CalendarTags.allDayChip("mail", NOW))
+                    val grid = bounds(CalendarTags.WEEK_GRID)
+                    val rowHeight =
+                        ui
+                            .onNodeWithTag(CalendarTags.WEEK_GRID)
+                            .fetchSemanticsNode()
+                            .boundsInRoot.height
+                    println("landscape ${size.first}x${size.second} at ${font}x: $rowHeight dp of the grid show")
+                    assertTrue(grid.height >= 48f, "$size $font: only ${grid.height} dp of the grid show")
+                    listOf(
+                        CalendarTags.MODE_LIST,
+                        CalendarTags.MODE_CALENDAR,
+                        CalendarTags.calendarView("MONTH"),
+                        CalendarTags.calendarView("WEEK"),
+                        CalendarTags.calendarView("DAY"),
+                        CalendarTags.CAL_PREV,
+                        CalendarTags.CAL_NEXT,
+                        CalendarTags.CAL_TODAY,
+                        CalendarTags.weekHeader(NOW),
+                        CalendarTags.allDayChip("mail", NOW),
+                        UiTags.FAB,
+                    ).forEach { tag ->
+                        val node = ui.onNodeWithTag(tag).fetchSemanticsNode()
+                        val touch = node.touchBoundsInRoot
+                        assertTrue(touch.width >= 48f && touch.height >= 48f, "$size $font: $tag is ${touch.size}")
+                        assertTrue(
+                            touch.left >= -1f && touch.right <= size.first + 1f && touch.top >= -1f && touch.bottom <= size.second + 1f,
+                            "$size $font: $tag is off screen at $touch",
+                        )
+                    }
+                    // the grid opens at 07:00 (injection is relative to what is visible): a finger picks the block up there
+                    val x = at(NOW, 0).x
+                    touchDrag(Offset(x, 4f), Offset(x, 28f))
+                    until("moved") { line("a", NOW)!!.plannedStart!! > LocalTime(7, 0) }
+                    println("landscape ${size.first}x${size.second}: 07:00 dragged to ${line("a", NOW)!!.plannedStart}")
+                    tap(CalendarTags.calendarView(CalendarView.MONTH.name))
+                    awaitTag(CalendarTags.monthCell(NOW))
+                    tap(CalendarTags.calendarView(CalendarView.DAY.name))
+                    awaitTag(RowTags.row("mail"))
+                    tap(CalendarTags.MODE_LIST)
+                    awaitTag(RowTags.row("mail"))
+                }
+            }
+    }
+
+    /** Round 2: a "+1 day" line keeps its time when it goes sideways, and a drag down on it writes nothing. */
+    @Test
+    fun aPlusOneDayLineKeepsItsTimeSidewaysAndIsNotRewrittenByADragDown() =
+        cal {
+            task("x", NOW, LocalTime(23, 0), 60)
+            task("late", NOW, LocalTime(23, 0), 30)
+            data { planning.timeline.setCascade(NOW, false) }
+            week(CalendarTags.block("late", NOW))
+            val before = files()
+
+            touchDrag(at(NOW, 24, 10), at(NOW, 25, 40))
+            mouseDrag(at(NOW, 24, 10), at(NOW, 25, 40))
+            Thread.sleep(500)
+            ui.waitForIdle()
+            assertEquals(before, files())
+
+            // to the next day, with the hand slipping 20 minutes down
+            mouseDrag(at(NOW, 24, 10), at(d(1), 24, 30))
+            until("moved") { line("late", d(1)) != null }
+            val arrived = line("late", d(1))!!
+            assertEquals(LocalTime(0, 0) to 1, arrived.plannedStart to arrived.startDayOffset)
         }
 
     // ------------------------------------------------------------------ load
