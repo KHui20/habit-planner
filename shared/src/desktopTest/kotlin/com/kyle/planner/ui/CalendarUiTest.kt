@@ -426,6 +426,23 @@ class CalendarUiTest {
         }
 
     @Test
+    fun aTickedBlockIsDraggedAwayUntickedAndUndoTicksItAgain() =
+        calendarTest(WIDE, TALL) {
+            task("a", TODAY, LocalTime(9, 0), 60)
+            data { planning.days.setStatus("a", TODAY, OccurrenceStatus.DONE) }
+            week(CalendarTags.block("a", TODAY))
+
+            touchDrag(at(TODAY, 9, 20), at(day(1), 9, 20))
+
+            awaitTag(CalendarTags.block("a", day(1)))
+            assertEquals(OccurrenceStatus.OPEN, line("a", day(1))?.status)
+            await(hasText("Undo"))
+            ui.onAllNodes(hasText("Undo"))[0].performClick()
+            until("ticked again") { line("a", TODAY)?.status == OccurrenceStatus.DONE }
+            awaitTag(CalendarTags.block("a", TODAY))
+        }
+
+    @Test
     fun aMouseDragMovesABlockAndItsBottomEdgeResizesIt() =
         calendarTest(WIDE, TALL) {
             task("a", TODAY, LocalTime(9, 0), 60)

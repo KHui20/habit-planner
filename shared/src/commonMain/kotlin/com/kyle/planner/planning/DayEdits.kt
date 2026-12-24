@@ -60,7 +60,8 @@ object DayEdits {
             onTarget != null -> MoveResult.AlreadyOnTarget
             else ->
                 MoveResult.Moved(
-                    source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to, completedAt = null),
+                    // completed_at stays on a ticked line: it is how Undo move knows to tick it again (D51)
+                    source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to),
                     Lines.copyTo(source.occurrence, to).let { if (frame == null) it else it.at(frame) },
                 )
         }
@@ -71,7 +72,8 @@ object DayEdits {
 
     /**
      * Undo move of the MOVED line of [itemId] on [date]. Refused (null) unless the moved-to line is still untouched
-     * (not ticked or skipped). The line is reopened through the placement function and pushed lines settle back.
+     * (not ticked or skipped). The line comes back ticked if it was (with its completion time), else open, through
+     * the placement function, and pushed lines settle back.
      */
     fun undoMove(
         data: PlanningData,
@@ -82,7 +84,8 @@ object DayEdits {
         val target = source?.occurrence?.movedTo?.let { Entries.of(data, itemId, it) }
         val targetUntouched = target == null || target.occurrence.status == OccurrenceStatus.OPEN
         if (source == null || !targetUntouched) return null
-        val reopened = source.occurrence.copy(status = OccurrenceStatus.OPEN, movedTo = null, pushed = emptyList())
+        val was = if (source.occurrence.completedAt == null) OccurrenceStatus.OPEN else OccurrenceStatus.DONE
+        val reopened = source.occurrence.copy(status = was, movedTo = null, pushed = emptyList())
         val back = Timeline.placeLines(data, date, listOf(reopened))
         val restores = target?.let { Timeline.restore(data, it.date, itemId, source.occurrence.pushed) } ?: emptyList()
         return UndoMove(back.created.single(), target?.let { removal(data, itemId, it.date) }, back.shifted + restores)

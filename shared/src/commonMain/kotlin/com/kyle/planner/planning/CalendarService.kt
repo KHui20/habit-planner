@@ -22,10 +22,8 @@ sealed interface CalendarMove {
         val result: MoveResult,
     ) : CalendarMove
 
-    /** Only open lines are dragged to another day: a move starts unticked, and Undo move cannot give a tick back. */
-    data class NotOpen(
-        val status: OccurrenceStatus,
-    ) : CalendarMove
+    /** A skipped line is not dragged to another day. */
+    data object Skipped : CalendarMove
 }
 
 /** The month and week views: one range read, and the drag that moves a line to another day or time. */
@@ -92,8 +90,8 @@ class CalendarService(
                 .lines
                 .firstOrNull { it.item.id == itemId }
                 ?.status
-        return if (status == OccurrenceStatus.DONE || status == OccurrenceStatus.SKIPPED) {
-            CalendarMove.NotOpen(status)
+        return if (status == OccurrenceStatus.SKIPPED) {
+            CalendarMove.Skipped
         } else {
             CalendarMove.ToDay(days.moveToDate(itemId, from, to, frame))
         }

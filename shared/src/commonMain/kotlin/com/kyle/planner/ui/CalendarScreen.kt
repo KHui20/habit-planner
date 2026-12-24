@@ -340,7 +340,7 @@ private suspend fun drop(
     val planning = host.env.planning
     when (val outcome = planning.calendar.drop(line.item.id, from, to, start, minutes)) {
         CalendarMove.Unchanged, CalendarMove.Retimed -> Unit
-        is CalendarMove.NotOpen -> host.actions.say(CalendarMessages.notOpen(outcome.status))
+        CalendarMove.Skipped -> host.actions.say(CalendarMessages.SKIPPED)
         is CalendarMove.ToDay ->
             when (outcome.result) {
                 is MoveResult.Moved ->

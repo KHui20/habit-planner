@@ -23,6 +23,7 @@ import kotlinx.datetime.plus
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -296,19 +297,90 @@ class CalendarServiceTest {
         }
 
     @Test
-    fun tickedAndSkippedLinesAreNotDraggedToAnotherDay() =
+    fun skippedLinesAreNotDraggedToAnotherDay() =
         runBlocking<Unit> {
             twoDays(true)
-            planning.days.setStatus("a", day(1), OccurrenceStatus.DONE)
             planning.days.setStatus("b", day(2), OccurrenceStatus.SKIPPED)
             val before = rows()
 
-            val done = planning.calendar.drop("a", day(1), day(3))
-            val skipped = planning.calendar.drop("b", day(2), day(3), at(8), 60)
-
-            assertEquals(CalendarMove.NotOpen(OccurrenceStatus.DONE), done)
-            assertEquals(CalendarMove.NotOpen(OccurrenceStatus.SKIPPED), skipped)
+            assertEquals(CalendarMove.Skipped, planning.calendar.drop("b", day(2), day(3), at(8), 60))
             assertEquals(before, rows())
+        }
+
+    // ------------------------------------------ D51: Undo move gives a tick back --------------------------------------
+
+    private suspend fun row(
+        id: String,
+        date: LocalDate,
+    ) = planner.occurrences.get(id, date)!!
+
+    private suspend fun doneDays(date: LocalDate) =
+        planning.calendar
+            .range(date, date)
+            .days
+            .single()
+            .completion.done
+
+    @Test
+    fun aTickedLineArrivesUntickedAndUndoMoveGivesTheTickAndItsTimeBack() =
+        runBlocking<Unit> {
+            item("a")
+            place("a", day(-1), at(9), 60)
+            planning.days.setStatus("a", day(-1), OccurrenceStatus.DONE)
+            val ticked = row("a", day(-1))
+
+            val moved = planning.calendar.drop("a", day(-1), day(2))
+
+            assertTrue(moved is CalendarMove.ToDay && moved.result is MoveResult.Moved, "$moved")
+            assertEquals(OccurrenceStatus.OPEN to null, row("a", day(2)).status to row("a", day(2)).completedAt)
+            assertEquals(OccurrenceStatus.MOVED to ticked.completedAt, row("a", day(-1)).status to row("a", day(-1)).completedAt)
+            // while it is moved it counts as done nowhere
+            assertEquals(0, doneDays(day(-1)))
+
+            assertTrue(planning.days.undoMove("a", day(-1)))
+
+            assertEquals(ticked, row("a", day(-1)))
+            assertEquals(1, doneDays(day(-1)))
+            assertNull(line("a", day(2)))
+        }
+
+    @Test
+    fun movingATickedLineBackGivesTheTickBackAndMoveToDateDoesTheSame() =
+        runBlocking<Unit> {
+            twoDays(true)
+            planning.days.setStatus("a", day(1), OccurrenceStatus.DONE)
+            val ticked = row("a", day(1))
+
+            planning.calendar.drop("a", day(1), day(3))
+            planning.calendar.drop("a", day(3), day(1), at(11), 60)
+            assertEquals(OccurrenceStatus.DONE to ticked.completedAt, row("a", day(1)).status to row("a", day(1)).completedAt)
+            assertEquals(at(11), row("a", day(1)).plannedStart)
+
+            planning.days.moveToTomorrow("a", day(1))
+            planning.days.moveToDate("a", day(2), day(1))
+            assertEquals(OccurrenceStatus.DONE to ticked.completedAt, row("a", day(1)).status to row("a", day(1)).completedAt)
+        }
+
+    @Test
+    fun aTickOnTheNewDayStillRefusesUndoAndAnUntickedOrEarlierMoveReopensAsOpen() =
+        runBlocking<Unit> {
+            item("a")
+            item("old")
+            place("a", day(0))
+            planning.days.setStatus("a", day(0), OccurrenceStatus.DONE)
+            planning.days.moveToTomorrow("a", day(0))
+            planning.days.setStatus("a", day(1), OccurrenceStatus.DONE)
+            assertFalse(planning.days.undoMove("a", day(0)))
+
+            // unticked before the move: nothing to give back
+            place("old", day(0))
+            planning.days.setStatus("old", day(0), OccurrenceStatus.DONE)
+            planning.days.setStatus("old", day(0), OccurrenceStatus.OPEN)
+            planning.days.moveToTomorrow("old", day(0))
+            // which is also what a MOVED row written by an earlier version looks like
+            assertNull(row("old", day(0)).completedAt)
+            assertTrue(planning.days.undoMove("old", day(0)))
+            assertEquals(OccurrenceStatus.OPEN to null, row("old", day(0)).status to row("old", day(0)).completedAt)
         }
 
     // ------------------------------------------ acceptance 4: one copy of a habit per day ----------------------------
