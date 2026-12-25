@@ -168,6 +168,77 @@ class TesterTrashUiTest {
             assertNotNull(data { planner.items.get(id) })
         }
 
+    /** D57 on the phone: what the purge leaves of erased rows with logged time is named in Stats and nowhere else. */
+    @Test
+    fun whatIsErasedWithLoggedTimeIsNamedInStatsAndNowhereElse() =
+        onPhone(keepPrefs = true) {
+            val later = uiDay(31)
+            val live =
+                data {
+                    planner.projects.create(Project("gp", "ghostproject", sortKey = "V"))
+                    val alive = Commands.quickAdd(this, QuickAddDraft(title = "Alive"), THU)
+                    Commands.quickAdd(this, QuickAddDraft(title = "ghostloose", projectId = "gp"), THU)
+                    val parent = Commands.quickAdd(this, QuickAddDraft(title = "ghostparent", projectId = "gp"), THU)
+                    val sub = Commands.addSubtask(this, parent, "ghostsub")
+                    planning.backlog.addToDay(sub.id, THU)
+                    val daily = RepeatDraft(RepeatKind.DAILY)
+                    val habit =
+                        Commands.quickAdd(
+                            this,
+                            QuickAddDraft(title = "ghosthabit", kind = ItemKind.HABIT, projectId = "gp", repeat = daily),
+                            THU,
+                        )
+                    val moved = Commands.quickAdd(this, QuickAddDraft(title = "ghostmoved", start = "14:00"), THU)
+                    for (id in listOf(sub.id, habit.id, moved.id)) planning.timeLog.logTime(id, THU, 11)
+                    // dates that Stats' last seven days will still cover once the rows are erased
+                    for (id in listOf(sub.id, habit.id)) planning.timeLog.logTime(id, later, 13)
+                    planning.days.moveToDate(moved.id, THU, uiDay(1))
+                    planner.items.delete(moved.id)
+                    planner.projects.delete("gp")
+                    alive.id
+                }
+            awaitTag(RowTags.row(live))
+            toggle(UiTags.SHOW_DELETED)
+            toggle(UiTags.SHOW_MOVED)
+            // control: before the purge the same look does find them
+            await(ghost, "the deleted rows before the purge")
+            clock.nowMs += 31 * DAY_MS
+            restart()
+            awaitTag(UiTags.NAV_TODAY)
+            assertEquals(emptyList(), data { planner.trash.index().groups() })
+
+            assertNoGhost("Today")
+            tap(UiTags.FAB)
+            assertNoGhost("quick add")
+            restart()
+            awaitTag(UiTags.NAV_TODAY)
+            tap(UiTags.NAV_PLAN)
+            awaitTag(UiTags.FAB)
+            assertNoGhost("Plan")
+            assertFalse(exists(hasText("Deleted", substring = true)), "Plan still has a deleted section")
+            tap(UiTags.NAV_STATS)
+            awaitText("ghostsub")
+            awaitText("ghosthabit")
+            for (gone in listOf("ghostloose", "ghostparent", "ghostmoved", "ghostproject", "Deleted item")) {
+                assertFalse(exists(hasText(gone, substring = true)), "Stats names $gone")
+            }
+            tap(UiTags.NAV_TODAY)
+            tap(CalendarTags.MODE_CALENDAR)
+            tap(CalendarTags.calendarView("MONTH"))
+            awaitTag(CalendarTags.monthCell(later))
+            assertNoGhost("the month")
+            tap(CalendarTags.calendarView("WEEK"))
+            awaitTag(CalendarTags.weekAllDay(later))
+            assertNoGhost("the week")
+            tap(CalendarTags.calendarView("DAY"))
+            assertNoGhost("the day view")
+            // back to the day one was moved to, and the day the erased rows had their lines
+            repeat(30) { previousDay() }
+            assertNoGhost("the day view of the move's target")
+            previousDay()
+            assertNoGhost("the day view of the erased lines")
+        }
+
     /**
      * D55 as it happens on the phone: a released v2 database (one device) with an old delete is upgraded at first start;
      * the backup taken before the upgrade still holds the row, the upgraded database does not.
