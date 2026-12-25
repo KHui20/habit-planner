@@ -66,3 +66,4 @@ Format: `D# | date | decision | consequences`.
 | D52 | 2026-12-24 | `scripts/gate.sh` runs `check --rerun-tasks` | A cached `desktopTest` could report a false GATE GREEN with a failing test (T-016 round 2); gate now takes about 9 minutes |
 | D53 | 2026-12-25 | A skipped line moved by menu comes back open (not skipped) on Undo move | Current behaviour kept; narrows D51 to ticks |
 | D54 | 2026-12-25 | Build all remaining v0.2 features (T-022 to T-025) and release 0.2.0 (T-026); no interim build | Order as on the board, one task at a time |
+| D55 | 2026-12-25 | The 30-day purge applies strictly to items already deleted before 0.2.0: anything older than 30 days is erased at first start | Kyle chose this after being told it happens before he can see them; logged time stays in Stats |
