@@ -53,7 +53,7 @@ class TesterSchemaMigrationTest {
     private val v3Columns =
         mapOf(
             "project" to listOf("external_id TEXT", "notes TEXT"),
-            "item" to listOf("external_id TEXT", "done_override INTEGER"),
+            "item" to listOf("external_id TEXT", "done_override INTEGER", "reminder_minutes_before INTEGER"),
         )
     private val v3Alters =
         v3Columns.flatMap { (table, added) -> added.map { "ALTER TABLE $table ADD COLUMN $it" } }

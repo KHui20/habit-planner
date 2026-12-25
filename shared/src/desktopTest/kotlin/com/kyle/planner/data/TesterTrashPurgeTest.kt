@@ -129,6 +129,7 @@ private val SCRUBBED_ITEM: RawRow =
         "archived" to "0",
         "external_id" to null,
         "done_override" to null,
+        "reminder_minutes_before" to null,
     )
 private val SCRUBBED_PROJECT: RawRow =
     mapOf("color" to "0", "archived" to "0", "sort_key" to "", "external_id" to null, "notes" to null)
