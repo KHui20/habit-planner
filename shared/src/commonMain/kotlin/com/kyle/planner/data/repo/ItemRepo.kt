@@ -1,6 +1,7 @@
 package com.kyle.planner.data.repo
 
 import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import com.kyle.planner.data.ItemSpec
 import com.kyle.planner.data.Writer
 import com.kyle.planner.data.liveDescendantIds
@@ -25,6 +26,17 @@ class ItemRepo(
             .selectLive()
             .asFlow()
             .map { withContext(context) { loadDisplayTree() } }
+
+    /**
+     * The title of every item there is a row of, deleted ones and purge stubs included: logged time stays in Stats
+     * after its item is gone (D45), and is shown under its name (D57).
+     */
+    fun observeTitles(): Flow<Map<String, String>> =
+        db.itemQueries
+            .selectAll()
+            .asFlow()
+            .mapToList(context)
+            .map { rows -> rows.associate { it.id to it.title } }
 
     fun observeChildren(parentId: String): Flow<List<Item>> = observeAll().map { all -> all.filter { it.parentId == parentId } }
 

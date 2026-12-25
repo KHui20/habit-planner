@@ -8,6 +8,9 @@ import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.TimeEntry
+import com.kyle.planner.importing.ImportFile
+import com.kyle.planner.importing.ImportProject
+import com.kyle.planner.importing.ImportTask
 import com.kyle.planner.sync.Change
 import com.kyle.planner.sync.FieldKey
 import com.kyle.planner.sync.Hlc
@@ -16,6 +19,7 @@ import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.QuickAddDraft
 import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.RepeatKind
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonPrimitive
@@ -324,8 +328,167 @@ class TrashTest {
             assertEquals(before, totals(), "D45: deleting keeps the minutes")
 
             later(30)
-            assertEquals(4, trash.purge().items.size)
+            val purged = trash.purge()
+            assertEquals(4, purged.stubbedItems.size, "D57: all of them have logged time")
+            assertEquals(none.items, purged.items)
             assertEquals(before, totals())
+        }
+
+    // ---------------- stubs (D57) ----------------
+
+    @Test
+    fun anItemWithLoggedTimeKeepsNameKindProjectAndParentAndNothingElse() =
+        setup {
+            env.planner.projects.create(Project("p", "Project", color = 7, sortKey = "c", externalId = "P1", notes = "n"))
+            val parent = task("Parent", "p")
+            val child = sub(parent, "Child")
+            val untimed = task("Untimed", "p", thu)
+            env.planner.items.update(parent.id) {
+                it.copy(notes = "private", priority = 2, dueDate = thu, externalId = "T1", defaultMinutes = 30)
+            }
+            env.planner.items.update(child.id) { it.copy(notes = "private too", externalId = "T2", targetMinutes = 9) }
+            env.planning.backlog.addToDay(child.id, thu)
+            env.planning.timeLog.logTime(child.id, thu, 8)
+            env.planner.projects.delete("p")
+            later(30)
+            val entries = t.rows("time_entry")
+
+            val erased = trash.purge()
+
+            assertEquals(setOf(untimed.id), erased.items)
+            assertEquals(setOf(parent.id, child.id), erased.stubbedItems, "the parent is kept for its name")
+            assertEquals(setOf("p"), erased.stubbedProjects)
+            assertEquals(entries, t.rows("time_entry"))
+            assertEquals(
+                setOf(
+                    Item(parent.id, ItemKind.TASK, "Parent", projectId = "p", deleted = true),
+                    Item(child.id, ItemKind.TASK, "Child", projectId = child.projectId, parentId = parent.id, deleted = true),
+                ),
+                t.planner.db.itemQueries
+                    .selectAll()
+                    .executeAsList()
+                    .map { it.toDomain() }
+                    .toSet(),
+            )
+            assertEquals(
+                listOf(Project("p", "Project", deleted = true)),
+                t.planner.db.projectQueries
+                    .selectAll()
+                    .executeAsList()
+                    .map { it.toDomain() },
+            )
+            assertEquals(emptyList(), t.rows("occurrence"))
+            val kept = setOf(parent.id, child.id, "p")
+            assertTrue(t.rows("change_log").none { row -> row.any { it in kept } }, "the history held what was scrubbed")
+            assertEquals(
+                listOf("deleted", "deleted", "deleted", "erased", "erased", "erased"),
+                t.planner.db.fieldClockQueries
+                    .let { q -> kept.flatMap { q.selectForEntity(if (it == "p") "project" else "item", it).executeAsList() } }
+                    .map { it.field_ }
+                    .sorted(),
+            )
+            assertNoOrphans(erased)
+
+            val after = everything()
+            later(60)
+            assertEquals(none, trash.purge(), "a later start does nothing more")
+            assertEquals(after, everything())
+        }
+
+    @Test
+    fun aStubIsNotInTheTrashCannotBeRestoredAndIsStillNamed() =
+        setup {
+            project("p")
+            val task = task("Task", "p", thu)
+            env.planning.timeLog.logTime(task.id, thu, 5)
+            env.planner.projects.delete("p")
+            later(30)
+            trash.purge()
+            val after = everything()
+
+            assertEquals(emptyList(), trash.index().groups())
+            assertNull(trash.index().rootOf(TrashRef(task.id)))
+            assertEquals(RestoreResult.Gone, trash.restore(TrashRef(task.id)))
+            assertEquals(RestoreResult.Gone, trash.restore(TrashRef("p", true)))
+            assertEquals(after, everything())
+            assertNull(env.planner.items.get(task.id))
+            assertEquals(
+                "Task",
+                env.planner.items
+                    .observeTitles()
+                    .first()[task.id],
+            )
+        }
+
+    @Test
+    fun aLiveParentOfAStubBecomesAStubOnlyOnceItIsDeletedAndOld() =
+        setup {
+            project("p")
+            val parent = task("Parent", "p")
+            val child = sub(parent, "Child")
+            env.planning.timeLog.logTime(child.id, thu, 5)
+            env.planner.items.delete(child.id)
+            later(30)
+
+            assertEquals(setOf(child.id), trash.purge().stubbedItems)
+            assertNotNull(env.planner.items.get(parent.id))
+            assertNotNull(env.planner.projects.get("p"))
+
+            env.planner.projects.delete("p")
+            later(29)
+            assertEquals(none, trash.purge())
+            later(1)
+            val erased = trash.purge()
+
+            assertEquals(setOf(parent.id), erased.stubbedItems)
+            assertEquals(setOf("p"), erased.stubbedProjects)
+            assertEquals(setOf(parent.id, child.id), itemIds())
+            assertNoOrphans(erased)
+        }
+
+    @Test
+    fun anImportWithTheExternalIdOfAStubAddsANewRowAndLeavesTheStub() =
+        setup {
+            val file =
+                ImportFile(listOf(ImportProject("P1", "Project", tasks = listOf(ImportTask("T1", "Task")))))
+            env.planning.importer.apply(file)
+            val project =
+                env.planner.projects
+                    .observeAll()
+                    .first()
+                    .single()
+            val old =
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .single()
+            env.planning.timeLog.logTime(old.id, thu, 5)
+            env.planner.projects.delete(project.id)
+            later(30)
+            trash.purge()
+            val stub =
+                t.planner.db.itemQueries
+                    .selectById(old.id)
+                    .executeAsOne()
+
+            val summary = env.planning.importer.preview(file)
+            assertEquals(summary, env.planning.importer.apply(file))
+
+            assertEquals(1, summary.projectsAdded)
+            assertEquals(1, summary.tasksAdded)
+            assertEquals(0, summary.projectsRestored + summary.tasksRestored + summary.unchanged)
+            val new =
+                env.planner.items
+                    .observeAll()
+                    .first()
+                    .single()
+            assertTrue(new.id != old.id)
+            assertEquals(
+                stub,
+                t.planner.db.itemQueries
+                    .selectById(old.id)
+                    .executeAsOne(),
+            )
         }
 
     @Test

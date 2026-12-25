@@ -42,6 +42,11 @@ ORDER BY te.started_at, te.id;
 selectRunningRaw:
 SELECT * FROM time_entry WHERE ended_at IS NULL AND started_at IS NOT NULL AND deleted = 0 ORDER BY started_at, id;
 
+-- Trash purge only: the items that have logged time, the id being what precedes ":yyyy-MM-dd".
+selectLoggedItemIds:
+SELECT DISTINCT substr(occurrence_id, 1, length(occurrence_id) - 11) FROM time_entry
+WHERE deleted = 0 AND occurrence_id IS NOT NULL;
+
 -- What Stats (and the export) total: every entry not deleted on its own. The minutes of a deleted task or habit stay
 -- (D45, D29), also after the trash purge has erased its rows (T-022): only the entry itself is needed, its day is
 -- in occurrence_id. A timer still running on a deleted item (only a sync could leave one) does not count.

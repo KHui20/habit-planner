@@ -8,6 +8,7 @@ import com.kyle.planner.data.TrashIndex
 import com.kyle.planner.data.TrashPurge
 import com.kyle.planner.data.TrashRef
 import com.kyle.planner.data.Writer
+import com.kyle.planner.data.stubs
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.sync.DELETED_FIELD
@@ -35,7 +36,10 @@ sealed interface RestoreResult {
     data object Gone : RestoreResult
 }
 
-/** The trash: deleted projects and items, Restore, and the purge of what is older than 30 days. */
+/**
+ * The trash: deleted projects and items, Restore, and the purge of what is older than 30 days. What the purge left as a
+ * stub (see [TrashPurge]) is no longer part of it.
+ */
 class TrashRepo(
     private val db: PlannerDatabase,
     private val writer: Writer,
@@ -81,14 +85,18 @@ class TrashRepo(
                 .executeAsList()
                 .filter { it.entity == ItemSpec.entity || it.entity == ProjectSpec.entity }
                 .associate { TrashRef(it.entity_id, it.entity == ProjectSpec.entity) to it.hlc }
+        // a purged stub is not in the trash (D57)
+        val stubs = db.stubs()
         return TrashIndex(
             db.itemQueries
                 .selectAll()
                 .executeAsList()
+                .filter { it.id !in stubs.items }
                 .map { it.toDomain() },
             db.projectQueries
                 .selectAll()
                 .executeAsList()
+                .filter { it.id !in stubs.projects }
                 .map { it.toDomain() },
             clocks,
         )

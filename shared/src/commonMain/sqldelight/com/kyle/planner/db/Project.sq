@@ -29,3 +29,7 @@ SELECT id FROM project WHERE external_id = ?;
 -- Trash purge only (data/TrashPurge).
 purge:
 DELETE FROM project WHERE id = ?;
+
+-- The stub a purge leaves of a project that such an item stub belongs to (D57): the name, nothing else.
+scrub:
+UPDATE project SET color = 0, archived = 0, sort_key = '', external_id = NULL, notes = NULL WHERE id = ?;

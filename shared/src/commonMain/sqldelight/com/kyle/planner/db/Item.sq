@@ -44,3 +44,9 @@ SELECT id FROM item WHERE external_id = ?;
 -- Trash purge only (data/TrashPurge): the one place a row is really erased.
 purge:
 DELETE FROM item WHERE id = ?;
+
+-- The stub a purge leaves of an item with logged time (D57): name, kind, project and parent, nothing else.
+scrub:
+UPDATE item SET notes = '', priority = 0, due_date = NULL, default_start_time = NULL, default_minutes = NULL,
+    target_minutes = NULL, sort_key = '', archived = 0, external_id = NULL, done_override = NULL
+WHERE id = ?;

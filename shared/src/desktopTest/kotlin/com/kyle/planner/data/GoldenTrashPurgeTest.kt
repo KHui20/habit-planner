@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.planning.Planning
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -110,13 +111,15 @@ class GoldenTrashPurgeTest {
         }
 
     @Test
-    fun aDeletedProjectAndTasksWithLoggedTimeGoAndTheTotalsStay() =
+    fun aDeletedProjectGoesButWhatHasLoggedTimeKeepsItsName() =
         runBlocking {
             for (version in versions) {
                 val golden = Golden(version).apply { forgetTheOtherDevice() }
                 val planner = golden.planner
                 // the golden timer on "read" still runs: stop it, so that the totals stand still
                 planner.timeEntries.stop("g-0367", golden.clock.now())
+                // time on the bottom of the tree "move" > "boxes" > "tape"
+                Planning(planner).timeLog.logTime("tape", LocalDate(2026, 12, 24), 5)
                 val minutes = golden.minutes()
                 planner.projects.delete("home")
                 planner.items.delete("report")
@@ -126,8 +129,14 @@ class GoldenTrashPurgeTest {
 
                 val erased = planner.trash.purge()
 
-                assertEquals(setOf("binned", "move", "boxes", "tape", "report", "stretch"), erased.items, "v$version")
-                assertEquals(setOf("home"), erased.projects, "v$version")
+                assertEquals(setOf("binned", "report"), erased.items, "v$version")
+                assertEquals(setOf("move", "boxes", "tape", "stretch"), erased.stubbedItems, "v$version")
+                assertEquals(emptySet(), erased.projects, "v$version")
+                assertEquals(setOf("home"), erased.stubbedProjects, "v$version")
+                val titles = planner.items.observeTitles().first()
+                assertEquals("Pack boxes", titles["boxes"], "v$version")
+                assertEquals("Buy tape", titles["tape"], "v$version")
+                assertEquals(PurgeResult(), planner.trash.purge(), "v$version: again")
                 assertEquals(setOf("s-stretch"), erased.schedules, "v$version")
                 assertEquals(entries, golden.rows("time_entry"), "v$version")
                 assertEquals(minutes, golden.minutes(), "v$version")

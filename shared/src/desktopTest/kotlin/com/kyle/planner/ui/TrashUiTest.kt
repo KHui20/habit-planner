@@ -17,7 +17,9 @@ import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.FileDevicePrefs
 import com.kyle.planner.ui.model.QuickAddDraft
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -147,6 +149,8 @@ class TrashUiTest {
             val task = add("Old")
             data {
                 planning.timeLog.logTime(task.id, THU, 12)
+                // a day that is still within Stats' last seven after the erase
+                planning.timeLog.logTime(task.id, THU.plus(31, DateTimeUnit.DAY), 3)
                 planner.items.delete(task.id)
             }
             clock.nowMs += 29 * DAY_MS
@@ -159,6 +163,9 @@ class TrashUiTest {
             awaitTag(UiTags.NAV_TODAY)
             assertNull(data { planner.trash.index().rootOf(TrashRef(task.id)) })
             assertEquals(12, data { planning.stats.summary(THU, THU).minutes })
+            // D57: what was erased with time logged is still named in Stats
+            tap(UiTags.NAV_STATS)
+            awaitText("Old")
         }
 
     @Test

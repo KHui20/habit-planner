@@ -161,7 +161,7 @@ private fun LastSevenDays(
 ) {
     val from = today.minus(WEEK - 1, DateTimeUnit.DAY)
     val summary by rememberFlow<StatsSummary?>(null, env, today) { env.planning.stats.observeSummary(from, today) }
-    val items by rememberFlow<List<Item>>(emptyList(), env) { env.planner.items.observeAll() }
+    val titles by rememberFlow<Map<String, String>>(emptyMap(), env) { env.planner.items.observeTitles() }
     val s = summary ?: return
     SectionHeader("Minutes, last 7 days", inset = false)
     val days = (0 until WEEK).map { from.plus(it, DateTimeUnit.DAY) }
@@ -182,15 +182,14 @@ private fun LastSevenDays(
             }
         }
     }
-    ItemMinutes(s.minutesByItem, items)
+    ItemMinutes(s.minutesByItem, titles)
 }
 
 @Composable
 private fun ItemMinutes(
     minutes: Map<String, Long>,
-    items: List<Item>,
+    titles: Map<String, String>,
 ) {
-    val titles = items.associate { it.id to it.title }
     val rows = minutes.filterValues { it > 0 }.toList().sortedByDescending { it.second }
     SectionHeader("Minutes by item, last 7 days", inset = false)
     if (rows.isEmpty()) {
