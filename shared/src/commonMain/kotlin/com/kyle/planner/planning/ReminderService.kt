@@ -1,0 +1,109 @@
+package com.kyle.planner.planning
+
+import com.kyle.planner.data.Planner
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+/** The platform's alarms. Setting a line's alarm again replaces it. */
+interface AlarmPort {
+    fun set(reminder: Reminder)
+
+    fun cancel(key: String)
+
+    /** The alarm that shows nothing and only makes the app schedule again. */
+    fun setTopUp(at: Instant)
+
+    fun cancelTopUp()
+}
+
+/** What the platform remembers of the alarms it has set, so that stale ones can be cancelled. */
+interface ReminderRegistry {
+    fun load(): List<Reminder>
+
+    fun save(reminders: List<Reminder>)
+}
+
+/** What a notification says. */
+data class ReminderNotice(
+    val reminder: Reminder,
+    val title: String,
+    val start: LocalTime,
+    val minutesBefore: Int,
+)
+
+/** Keeps the platform's alarms in step with the database. Reads only: scheduling never writes a row. */
+class ReminderService(
+    private val planner: Planner,
+    private val store: PlanningStore,
+) {
+    private val clock = planner.dayClock
+    private val mutex = Mutex()
+
+    /** Emits at the start and after every change to what reminders depend on (items, rules, lines, settings). */
+    fun observeChanges(): Flow<Unit> = store.observeChanges()
+
+    /** Makes [alarms] what [Reminders.plan] says they should be now. Safe to call at any time and more than once. */
+    suspend fun reschedule(
+        alarms: AlarmPort,
+        registry: ReminderRegistry,
+    ) = mutex.withLock {
+        withContext(planner.context) {
+            val now = clock.now()
+            val data = load(now)
+            val previous = registry.load()
+            val plan = Reminders.plan(previous, data, now, clock.zone(data.settings))
+            // remembered before it is set, so that a process killed in between leaves no alarm that nothing knows of
+            registry.save((plan.set + previous).distinctBy { it.key })
+            plan.cancel.forEach(alarms::cancel)
+            plan.set.forEach(alarms::set)
+            registry.save(plan.set + plan.keep)
+            // with no reminder switched on there is nothing to wake up for
+            if (data.items.any { it.reminderMinutesBefore != null }) alarms.setTopUp(now + TOP_UP) else alarms.cancelTopUp()
+        }
+    }
+
+    /**
+     * What to show for the alarm of [itemId] on [date] that was set for [fireAt]; null when it no longer stands (the
+     * line was ticked, skipped, moved, re-timed or deleted, its reminder changed, or it arrives far too late).
+     */
+    suspend fun notice(
+        itemId: String,
+        date: LocalDate,
+        fireAt: Instant,
+    ): ReminderNotice? =
+        withContext(planner.context) {
+            val now = clock.now()
+            val data = store.loadRange(date, date)
+            val reminder = Reminders.on(data, itemId, date, clock.zone(data.settings))
+            val due = reminder?.fireAt == fireAt && now >= fireAt - EARLY && now - fireAt <= Reminders.MAX_LATE
+            val item = data.itemsById[itemId]
+            val start = Entries.of(data, itemId, date)?.start
+            val before = item?.reminderMinutesBefore
+            if (!due || item == null || start == null || before == null) {
+                null
+            } else {
+                ReminderNotice(checkNotNull(reminder), item.title, start, before)
+            }
+        }
+
+    private fun load(now: Instant): PlanningData {
+        val settings = store.settings()
+        val (from, to) = Reminders.window(settings, now, clock.zone(settings))
+        return store.loadRange(from, to)
+    }
+
+    private companion object {
+        /** The alarm that keeps the window filled when the app is not opened and nothing rings. */
+        val TOP_UP = 1.days
+
+        /** A platform may deliver a moment early. */
+        val EARLY = 1.minutes
+    }
+}

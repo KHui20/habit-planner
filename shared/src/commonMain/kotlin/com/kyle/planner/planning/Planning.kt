@@ -20,6 +20,7 @@ class Planning(
     val timeLog = TimeLogService(planner, store)
     val importer = ImportService(planner)
     val calendar = CalendarService(planner, store, days, timeline)
+    val reminders = ReminderService(planner, store)
 }
 
 /** Writes [occurrence] over the stored row for its item and day. */

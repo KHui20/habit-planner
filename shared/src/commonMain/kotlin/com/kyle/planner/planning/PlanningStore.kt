@@ -90,6 +90,13 @@ class PlanningStore(
         return PlanningData(items, emptyList(), schedules, occurrences, emptyList(), emptySet(), emptyList(), settings(), emptyList())
     }
 
+    /** The settings alone. */
+    fun settings(): Settings =
+        db.settingsQueries
+            .selectById(SettingsSpec.SINGLETON_ID)
+            .executeAsOneOrNull()
+            ?.toDomain() ?: Settings()
+
     /** The lines and rules of the items in the trash on `from`..`to`, for "Show deleted". */
     fun loadDeleted(
         from: LocalDate,
@@ -127,12 +134,6 @@ class PlanningStore(
         return DeletedRows(data, deletedOn)
     }
 
-    private fun settings(): Settings =
-        db.settingsQueries
-            .selectById(SettingsSpec.SINGLETON_ID)
-            .executeAsOneOrNull()
-            ?.toDomain() ?: Settings()
-
     /** A fresh [loadRange] after every change to the items, schedules, occurrences or settings. */
     fun observeRange(
         from: LocalDate,
@@ -141,6 +142,9 @@ class PlanningStore(
         combine(rangeTriggers()) { }
             .conflate()
             .map { withContext(planner.context) { loadRange(from, to) } }
+
+    /** Emits at the start and after every change to what [loadRange] reads. */
+    fun observeChanges(): Flow<Unit> = combine(rangeTriggers()) { }.conflate()
 
     private fun rangeTriggers(): List<Flow<Any>> =
         listOf(
