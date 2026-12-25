@@ -24,6 +24,7 @@ import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.QuickAddDraft
 import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.RepeatKind
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import java.nio.file.Files
 import java.sql.DriverManager
@@ -168,35 +169,41 @@ class TesterTrashUiTest {
             assertNotNull(data { planner.items.get(id) })
         }
 
+    /**
+     * Rows titled "ghost…" with logged time and without, deleted (the sub-task, habit and loose task with their project,
+     * the moved one alone), plus a live task whose id is returned.
+     */
+    private fun Phone.loggedGhosts(later: LocalDate): String =
+        data {
+            planner.projects.create(Project("gp", "ghostproject", sortKey = "V"))
+            val alive = Commands.quickAdd(this, QuickAddDraft(title = "Alive"), THU)
+            Commands.quickAdd(this, QuickAddDraft(title = "ghostloose", projectId = "gp"), THU)
+            val parent = Commands.quickAdd(this, QuickAddDraft(title = "ghostparent", projectId = "gp"), THU)
+            val sub = Commands.addSubtask(this, parent, "ghostsub")
+            planning.backlog.addToDay(sub.id, THU)
+            val daily = RepeatDraft(RepeatKind.DAILY)
+            val habit =
+                Commands.quickAdd(
+                    this,
+                    QuickAddDraft(title = "ghosthabit", kind = ItemKind.HABIT, projectId = "gp", repeat = daily),
+                    THU,
+                )
+            val moved = Commands.quickAdd(this, QuickAddDraft(title = "ghostmoved", start = "14:00"), THU)
+            for (id in listOf(sub.id, habit.id, moved.id)) planning.timeLog.logTime(id, THU, 11)
+            // dates that Stats' last seven days will still cover once the rows are erased
+            for (id in listOf(sub.id, habit.id)) planning.timeLog.logTime(id, later, 13)
+            planning.days.moveToDate(moved.id, THU, uiDay(1))
+            planner.items.delete(moved.id)
+            planner.projects.delete("gp")
+            alive.id
+        }
+
     /** D57 on the phone: what the purge leaves of erased rows with logged time is named in Stats and nowhere else. */
     @Test
     fun whatIsErasedWithLoggedTimeIsNamedInStatsAndNowhereElse() =
         onPhone(keepPrefs = true) {
             val later = uiDay(31)
-            val live =
-                data {
-                    planner.projects.create(Project("gp", "ghostproject", sortKey = "V"))
-                    val alive = Commands.quickAdd(this, QuickAddDraft(title = "Alive"), THU)
-                    Commands.quickAdd(this, QuickAddDraft(title = "ghostloose", projectId = "gp"), THU)
-                    val parent = Commands.quickAdd(this, QuickAddDraft(title = "ghostparent", projectId = "gp"), THU)
-                    val sub = Commands.addSubtask(this, parent, "ghostsub")
-                    planning.backlog.addToDay(sub.id, THU)
-                    val daily = RepeatDraft(RepeatKind.DAILY)
-                    val habit =
-                        Commands.quickAdd(
-                            this,
-                            QuickAddDraft(title = "ghosthabit", kind = ItemKind.HABIT, projectId = "gp", repeat = daily),
-                            THU,
-                        )
-                    val moved = Commands.quickAdd(this, QuickAddDraft(title = "ghostmoved", start = "14:00"), THU)
-                    for (id in listOf(sub.id, habit.id, moved.id)) planning.timeLog.logTime(id, THU, 11)
-                    // dates that Stats' last seven days will still cover once the rows are erased
-                    for (id in listOf(sub.id, habit.id)) planning.timeLog.logTime(id, later, 13)
-                    planning.days.moveToDate(moved.id, THU, uiDay(1))
-                    planner.items.delete(moved.id)
-                    planner.projects.delete("gp")
-                    alive.id
-                }
+            val live = loggedGhosts(later)
             awaitTag(RowTags.row(live))
             toggle(UiTags.SHOW_DELETED)
             toggle(UiTags.SHOW_MOVED)
