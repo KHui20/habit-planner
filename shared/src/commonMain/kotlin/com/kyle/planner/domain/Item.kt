@@ -22,16 +22,23 @@ data class Item(
     val externalId: String? = null,
     /** A task's done state as stated by an import (or a later tick); null = derived from its occurrences. */
     val doneOverride: Boolean? = null,
+    /** Reminder for every timed line of the item: null = off, 0 = at the start time, N = N minutes before it. */
+    val reminderMinutesBefore: Int? = null,
 ) {
     fun validationError(): String? =
         when {
             priority !in PRIORITY_NONE..PRIORITY_HIGHEST -> "priority must be 0..3, was $priority"
             parentId == id -> "an item cannot be its own parent"
+            reminderMinutesBefore != null && reminderMinutesBefore !in 0..MAX_REMINDER_MINUTES ->
+                "reminder must be 0..$MAX_REMINDER_MINUTES minutes, was $reminderMinutesBefore"
             else -> null
         }
 
     companion object {
         const val PRIORITY_NONE = 0
         const val PRIORITY_HIGHEST = 3
+
+        /** A reminder is at most one day ahead of its start. */
+        const val MAX_REMINDER_MINUTES = 1440
     }
 }

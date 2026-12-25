@@ -25,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
@@ -172,7 +173,10 @@ class Writer(
             }
         }
 
-        /** Writes only the fields of [next] that differ from what is stored (or, if never stored, from [shown]). */
+        /**
+         * Writes only the fields of [next] that differ from what is stored (or, if never stored, from [shown]). A field
+         * that [shown] has and [next] no longer mentions has been cleared and is written as null.
+         */
         internal fun putChanged(
             spec: EntitySpec,
             entityId: String,
@@ -180,7 +184,8 @@ class Writer(
             next: Fields,
         ) {
             val stored = applier.storedValues(spec.entity, entityId)
-            put(spec, entityId, next.filter { (column, value) -> (stored[column.field] ?: shown[column]) != value })
+            val cleared = (shown.keys - next.keys).associateWith { JsonNull }
+            put(spec, entityId, (next + cleared).filter { (column, value) -> (stored[column.field] ?: shown[column]) != value })
         }
     }
 

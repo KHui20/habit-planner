@@ -13,7 +13,7 @@ class SchemaFromApkTest {
     private val v3Columns =
         mapOf(
             "project" to ", external_id TEXT, notes TEXT",
-            "item" to ", external_id TEXT, done_override INTEGER",
+            "item" to ", external_id TEXT, done_override INTEGER, reminder_minutes_before INTEGER",
         )
 
     private fun withoutV3Columns(statement: String): String {
@@ -59,6 +59,7 @@ class SchemaFromApkTest {
                 "ALTER TABLE project ADD COLUMN notes TEXT",
                 "ALTER TABLE item ADD COLUMN external_id TEXT",
                 "ALTER TABLE item ADD COLUMN done_override INTEGER",
+                "ALTER TABLE item ADD COLUMN reminder_minutes_before INTEGER",
             ),
             statementsOfMigration(2, 3),
         )

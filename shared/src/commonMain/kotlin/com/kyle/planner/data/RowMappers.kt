@@ -41,6 +41,7 @@ fun ItemRow.toDomain(): Item =
         deleted = deleted,
         externalId = external_id,
         doneOverride = done_override,
+        reminderMinutesBefore = reminder_minutes_before?.coerceIn(0L, Item.MAX_REMINDER_MINUTES.toLong())?.toInt(),
     )
 
 /** Null when the row is incomplete (a merge can leave a schedule row without item, start or valid rule). */

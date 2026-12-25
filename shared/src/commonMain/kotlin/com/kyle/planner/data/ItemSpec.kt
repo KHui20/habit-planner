@@ -19,4 +19,5 @@ object ItemSpec : EntitySpec("item", "item") {
     val deleted = boolean(DELETED_FIELD)
     val externalId = text("externalId", nullable = true)
     val doneOverride = boolean("doneOverride", nullable = true)
+    val reminderMinutesBefore = integer("reminderMinutesBefore", true)
 }

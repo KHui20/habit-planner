@@ -35,7 +35,7 @@ private typealias Rows = List<Map<String, String?>>
  * the real driver factory with every row unchanged in every old column, the new columns NULL, and a backup made.
  */
 class GoldenV3MigrationTest {
-    private val added = mapOf("project" to setOf("external_id", "notes"), "item" to setOf("external_id", "done_override"))
+    private val added = mapOf("project" to setOf("external_id", "notes"), "item" to setOf("external_id", "done_override", "reminder_minutes_before"))
 
     private fun fixture(version: Int): ByteArray =
         assertNotNull(javaClass.classLoader.getResource("golden/v$version/planner.db")).readBytes()

@@ -1,5 +1,6 @@
--- v2 -> v3 (T-017, additive only): import keys, project notes, and the done state an import states.
+-- v2 -> v3 (T-017, T-023, additive only): import keys, project notes, the done state an import states, reminders.
 ALTER TABLE project ADD COLUMN external_id TEXT;
 ALTER TABLE project ADD COLUMN notes TEXT;
 ALTER TABLE item ADD COLUMN external_id TEXT;
 ALTER TABLE item ADD COLUMN done_override INTEGER;
+ALTER TABLE item ADD COLUMN reminder_minutes_before INTEGER;

@@ -1,7 +1,8 @@
 import kotlin.Boolean;
 
 -- v3 (2.sqm) appended external_id (the row's id in the system it was imported from; NULL for rows made in the app)
--- and done_override ("done" as stated by an import or a later tick; NULL = derived from the occurrences alone).
+-- and done_override ("done" as stated by an import or a later tick; NULL = derived from the occurrences alone),
+-- then reminder_minutes_before (NULL = no reminder, 0 = at the start time, N = N minutes before it).
 CREATE TABLE item (
     id TEXT NOT NULL PRIMARY KEY,
     kind TEXT NOT NULL DEFAULT 'TASK',
@@ -18,7 +19,8 @@ CREATE TABLE item (
     archived INTEGER AS Boolean NOT NULL DEFAULT 0,
     deleted INTEGER AS Boolean NOT NULL DEFAULT 0,
     external_id TEXT,
-    done_override INTEGER AS Boolean
+    done_override INTEGER AS Boolean,
+    reminder_minutes_before INTEGER
 );
 
 CREATE INDEX item_parent ON item(parent_id);
@@ -48,5 +50,6 @@ DELETE FROM item WHERE id = ?;
 -- The stub a purge leaves of an item with logged time (D57): name, kind, project and parent, nothing else.
 scrub:
 UPDATE item SET notes = '', priority = 0, due_date = NULL, default_start_time = NULL, default_minutes = NULL,
-    target_minutes = NULL, sort_key = '', archived = 0, external_id = NULL, done_override = NULL
+    target_minutes = NULL, sort_key = '', archived = 0, external_id = NULL, done_override = NULL,
+    reminder_minutes_before = NULL
 WHERE id = ?;

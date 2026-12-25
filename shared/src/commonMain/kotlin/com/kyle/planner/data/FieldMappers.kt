@@ -12,7 +12,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Synced fields of one entity: column -> JSON value, in column order. */
 typealias Fields = Map<Column, JsonElement>
 
-// The v3 import fields are written only once they hold a value: a row that never had one is logged as before.
+// The v3 fields are written only once they hold a value: a row that never had one is logged as before.
+// (Clearing one of them again is logged: see Writer.WriteScope.putChanged.)
 
 fun Project.toFields(): Fields =
     linkedMapOf(
@@ -46,6 +47,7 @@ fun Item.toFields(): Fields =
         listOfNotNull(
             externalId?.let { ItemSpec.externalId to JsonPrimitive(it) },
             doneOverride?.let { ItemSpec.doneOverride to JsonPrimitive(it) },
+            reminderMinutesBefore?.let { ItemSpec.reminderMinutesBefore to JsonPrimitive(it) },
         )
 
 fun Schedule.toFields(): Fields =
