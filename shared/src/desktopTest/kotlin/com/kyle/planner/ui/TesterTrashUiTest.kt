@@ -39,7 +39,10 @@ private const val DAY_MS = 86_400_000L
 private val ghost =
     SemanticsMatcher("mentions a ghost") { node ->
         val texts =
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+            node.config
+                .getOrNull(SemanticsProperties.Text)
+                .orEmpty()
+                .map { it.text } +
                 node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         texts.any { it.contains("ghost", ignoreCase = true) }
     }
@@ -195,7 +198,8 @@ class TesterTrashUiTest {
             query("planner.db", "DELETE FROM change_log WHERE device_id <> (SELECT device_id FROM meta)")
             val entries = query("planner.db", "SELECT id FROM time_entry ORDER BY id")
             assertEquals(listOf("binned"), query("planner.db", "SELECT id FROM item WHERE deleted = 1"))
-            val deletedAt = query("planner.db", "SELECT substr(hlc, 1, 15) FROM field_clock WHERE entity_id = 'binned' AND field = 'deleted'")
+            val clockOfDelete = "SELECT substr(hlc, 1, 15) FROM field_clock WHERE entity_id = 'binned' AND field = 'deleted'"
+            val deletedAt = query("planner.db", clockOfDelete)
             val clock = TestClock(deletedAt.single().toLong() + 31 * DAY_MS)
             var env: AppEnv? = null
 
@@ -214,6 +218,13 @@ class TesterTrashUiTest {
             assertEquals(listOf("binned"), query("planner.db.bak-v2", "SELECT id FROM item WHERE deleted = 1"))
             assertEquals(listOf("2"), query("planner.db.bak-v2", "PRAGMA user_version"))
             assertEquals(entries, query("planner.db", "SELECT id FROM time_entry ORDER BY id"))
-            assertNull(kotlinx.coroutines.runBlocking { env!!.planner.trash.index().rootOf(TrashRef("binned")) })
+            assertNull(
+                kotlinx.coroutines.runBlocking {
+                    env!!
+                        .planner.trash
+                        .index()
+                        .rootOf(TrashRef("binned"))
+                },
+            )
         }
 }

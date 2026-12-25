@@ -1,4 +1,13 @@
-@file:Suppress("TooManyFunctions", "LargeClass", "MagicNumber")
+// refused random operations are expected and dropped; one long `when` draws them
+@file:Suppress(
+    "TooManyFunctions",
+    "LargeClass",
+    "MagicNumber",
+    "LongMethod",
+    "CyclomaticComplexMethod",
+    "SwallowedException",
+    "TooGenericExceptionCaught",
+)
 
 package com.kyle.planner.data
 
@@ -239,7 +248,12 @@ private class History(
                     anyLine()?.let { (item, date) ->
                         planning.days.startTimer(item, date)
                         t.clock.nowMs += random.nextInt(30, 3_000) * 1_000L
-                        if (random.nextBoolean()) planner.timeEntries.observeRunning().first().forEach { planning.days.stopTimer(it.id) }
+                        if (random.nextBoolean()) {
+                            planner.timeEntries
+                                .observeRunning()
+                                .first()
+                                .forEach { planning.days.stopTimer(it.id) }
+                        }
                     }
                 16, 17 -> live().pick()?.let { planner.items.delete(it.getValue("id")!!) }
                 18 -> liveProjects().pick()?.let { planner.projects.delete(it.getValue("id")!!) }
@@ -251,7 +265,7 @@ private class History(
 
     private fun free(): String? {
         // twins must create the same rows: a purge frees ids, so there they are never reused
-        if (!imports) return "T${counter}"
+        if (!imports) return "T$counter"
         val used = items().mapNotNull { it["external_id"] }.toSet()
         return (0 until 14).map { "T$it" }.filterNot { it in used }.pick()
     }
@@ -343,6 +357,7 @@ private class History(
     fun expected(): Expected {
         val items = items()
         val cutoff = t.clock.nowMs - MONTH
+
         fun old(key: Key) = deletedAt[key]?.let { it <= cutoff } == true
         val gone =
             items
@@ -359,8 +374,14 @@ private class History(
         return Expected(
             gone,
             goneProjects,
-            t.driver.table("schedule").filter { it["item_id"] in gone }.mapTo(HashSet()) { it.getValue("id")!! },
-            t.driver.table("occurrence").filter { it["item_id"] in gone }.mapTo(HashSet()) { it.getValue("id")!! },
+            t.driver
+                .table("schedule")
+                .filter { it["item_id"] in gone }
+                .mapTo(HashSet()) { it.getValue("id")!! },
+            t.driver
+                .table("occurrence")
+                .filter { it["item_id"] in gone }
+                .mapTo(HashSet()) { it.getValue("id")!! },
         )
     }
 
@@ -384,7 +405,10 @@ private class History(
         val range = planning.calendar.range(day(-20), day(21))
         val days = (-20..20).map { planning.days.day(day(it)) } + planning.days.day(planner.today())
         return listOf(
-            planner.items.observeAll().first().sortedBy { it.id },
+            planner.items
+                .observeAll()
+                .first()
+                .sortedBy { it.id },
             planner.projects.observeAll().first(),
             days,
             range,
@@ -411,7 +435,10 @@ private class History(
     }
 
     suspend fun purgeAndCheck() {
-        planner.timeEntries.observeRunning().first().forEach { planning.days.stopTimer(it.id) }
+        planner.timeEntries
+            .observeRunning()
+            .first()
+            .forEach { planning.days.stopTimer(it.id) }
         val expected = expected()
         checkMinutes()
         val seen = visible()
@@ -540,7 +567,10 @@ class TesterTrashPurgeTest {
                         kept.step()
                         emptied.step()
                         if (n % 10 == 9) {
-                            emptied.purged += emptied.planner.trash.purge().items.size
+                            emptied.purged +=
+                                emptied.planner.trash
+                                    .purge()
+                                    .items.size
                             // forget in both what the purge took, so that later restores draw from the same rows
                             val left = emptied.items().map { it["id"] }.toSet()
                             val leftProjects = emptied.projects().map { it["id"] }.toSet()
@@ -582,7 +612,11 @@ class TesterTrashPurgeTest {
                     "2027-03-28T00:59:59Z",
                     "2027-10-05T23:59:59Z",
                     "2027-10-31T01:00:00Z",
-                ).map { kotlin.time.Instant.parse(it).toEpochMilliseconds() }
+                ).map {
+                    kotlin.time.Instant
+                        .parse(it)
+                        .toEpochMilliseconds()
+                }
             for (at in instants) {
                 val t = TestPlanner("a", TestClock(at))
                 deletedTask(t)
@@ -591,7 +625,13 @@ class TesterTrashPurgeTest {
                 t.clock.nowMs = at + MONTH - 1
                 assertEquals(PurgeResult(), t.planner.trash.purge(), "$at")
                 t.clock.nowMs = at + MONTH
-                assertEquals(setOf("x"), t.planner.trash.purge().items, "$at")
+                assertEquals(
+                    setOf("x"),
+                    t.planner.trash
+                        .purge()
+                        .items,
+                    "$at",
+                )
             }
         }
 
@@ -609,11 +649,22 @@ class TesterTrashPurgeTest {
             t.clock.nowMs = start + 200 * DAY
             t.planner.items.delete("y")
             t.clock.nowMs = start + 40 * DAY
-            assertEquals(setOf("x"), t.planner.trash.purge().items, "y is stamped in the future and stays")
+            assertEquals(
+                setOf("x"),
+                t.planner.trash
+                    .purge()
+                    .items,
+                "y is stamped in the future and stays",
+            )
             t.clock.nowMs = start + 229 * DAY
             assertEquals(PurgeResult(), t.planner.trash.purge())
             t.clock.nowMs = start + 230 * DAY
-            assertEquals(setOf("y"), t.planner.trash.purge().items)
+            assertEquals(
+                setOf("y"),
+                t.planner.trash
+                    .purge()
+                    .items,
+            )
         }
 
     @Test
@@ -698,7 +749,13 @@ class TesterTrashPurgeTest {
                     assertEquals(before, real.raw(), "statement $failAt left something erased")
                     // still usable, and the next try does the whole job
                     planner.items.update("live") { it.copy(title = "still writes") }
-                    assertEquals(36, planner.trash.purge().items.size, "statement $failAt")
+                    assertEquals(
+                        36,
+                        planner.trash
+                            .purge()
+                            .items.size,
+                        "statement $failAt",
+                    )
                 }
                 // every third statement is enough past the first stretch: the statements repeat per row
                 if (failAt > 30) failAt += 6
@@ -743,7 +800,12 @@ class TesterTrashPurgeTest {
                 JvmDriverFactory(file).create().let { driver ->
                     assertEquals("ok", driver.strings("PRAGMA integrity_check").single()["0"])
                     val planner = Planner(driver, TestClock(later), { TimeZone.UTC }, context = EmptyCoroutineContext)
-                    assertEquals(36, planner.trash.purge().items.size)
+                    assertEquals(
+                        36,
+                        planner.trash
+                            .purge()
+                            .items.size,
+                    )
                     driver.close()
                 }
             }
@@ -775,12 +837,21 @@ class TesterTrashPurgeTest {
                     ),
                 )
             planning.importer.apply(file)
-            val project = t.driver.table("project").single().getValue("id")!!
+            val project =
+                t.driver
+                    .table("project")
+                    .single()
+                    .getValue("id")!!
             val old = t.driver.table("item").mapTo(HashSet()) { it.getValue("id")!! }
             planning.backlog.addToDay(old.first(), THU)
             t.planner.projects.delete(project)
             t.clock.nowMs += 31 * DAY
-            assertEquals(old, t.planner.trash.purge().items)
+            assertEquals(
+                old,
+                t.planner.trash
+                    .purge()
+                    .items,
+            )
             assertEquals(emptyList(), t.driver.table("project"))
 
             val summary = planning.importer.preview(file)
