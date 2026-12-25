@@ -112,7 +112,7 @@ bash scripts/gate.sh
 
 # Round 2 (D57: an erased item with logged time keeps its name, project and type)
 
-**red, only from 5 Tester tests** that assert the behaviour D57 changes (below).
+Gate: **red**, only from 5 Tester tests that assert the behaviour D57 changes (below).
 Run on commit ae1799a: `./gradlew check --rerun-tasks --continue`: desktop 589 tests, 5 failures, 4 skipped; Android host
 168, 0 failures; ktlint, detekt and lint pass. (`bash scripts/gate.sh` was run first and stopped at a detekt complexity
 finding, fixed in ae1799a; the same checks were then run with `--continue` so that every task reports.) Release APK
