@@ -1,4 +1,4 @@
-# T-023 — Dev handoff (round 1)
+# T-023 — Dev handoff (round 1, with D58 and D59)
 
 Branch: `t-023-reminders` · Gate: red, only from 12 Tester tests that do not yet expect the new column (below). `check --rerun-tasks
 --continue`: every other task passes. Release build and `check_release_dex.py` pass.
@@ -29,6 +29,9 @@ Paths: `S/` = `shared/src/commonMain/kotlin/com/kyle/planner/`, `SQL/` = `shared
 | Receivers never migrate; fail quietly if the DB is mid-migration or unreadable | `A/Env.kt:24`, `AndroidDriverFactory.kt:34` (`isCurrent`), `A/ReminderWork.kt:47` | `AndroidDriverFactoryBackupTest.onlyAnUpToDateDatabase...` |
 | A fired alarm shows only if it still stands (checked again against the DB) | `ReminderService.kt:76` | RS `aFiredAlarmShows...` |
 | Acceptance 3 (08:50 for 09:00 minus 10; cascade; reboot; done, moved, deleted) | as above | RS `acceptance3FiresAtEightFifty...` |
+| (D58) One-time prompt on the first start, only on Android and only if exact alarms are not allowed: button to the system setting, "Not now", never again after either | decision `S/ui/model/ExactAlarmAsk.kt:17`; dialog `S/ui/ExactAlarmPrompt.kt:24`, shown from `S/ui/App.kt:155` | `ExactAlarmAskTest`; RU `aPhoneWithoutExactAlarms...`, `openSettingsOpensThem...` |
+| (D58) Never when already allowed (that first start records it, so a later withdrawal does not prompt) or on desktop; not over the splash, upgrade or error screen; survives rotation; no crash without the settings page | part of the open app only (`App.kt:155`); seen-state is device-only: `SharedDevicePrefs.kt:40`, `DevicePrefs.kt:18`; `ReminderPlatform.android.kt:83` | RU `aPhoneThatAllowsExactAlarms...`, `theDesktopIsNeverAsked...`, `thePromptIsNotPutOver...` |
+| (D59) An unticked line reminds even if an import marked the task done | as built (`Reminders.kt:99-110`) | RS `anImportThatFinishesATask...` (one-off task and repeating days) |
 | Manifest components checked under R8 | `android:name` first; `check_release_dex.py` lists `ReminderAlarmReceiver` and `ReminderSystemReceiver` as ok, 0 missing | release build |
 
 Desktop: no notifications; the Reminder row is on the item page, the Settings section is hidden.
@@ -37,8 +40,8 @@ No new library. No version change.
 ## Choices made
 
 - Reminders follow each line as Today shows it. Hiding a project's list on the Plan tab does not silence it.
-- An import that states a task is done unticks or ticks only what D47 says. A line that still shows unticked (a
-  repeating task, or a day added after the import) still reminds.
+- In the first-start prompt, "back" counts as "Not now"; a tap beside the dialog does nothing. Leaving the app without
+  choosing brings it back next start. The Settings row stays, and POST_NOTIFICATIONS is still asked at first use.
 - Only `SCHEDULE_EXACT_ALARM` is declared (the user allows it under "Alarms & reminders"; on Android 14+ a new install
   starts without it, so reminders are inexact until allowed).
 - `Writer.putChanged` now writes a cleared optional field to the change log as null (needed to sync "reminder off").
@@ -50,6 +53,8 @@ No new library. No version change.
 - `S/planning/{Reminders,ReminderService}.kt` (new), `PlanningStore.kt`, `Planning.kt`.
 - `S/ui/{ReminderDialog,ReminderPlatform,ReminderSection}.kt`, `ui/model/ReminderMessages.kt` (new);
   `DetailDialogs, ItemDetailScreen, ItemDetailSections, ScreenModels, SettingsScreen, Tags` — the setting.
+- `S/ui/ExactAlarmPrompt.kt`, `ui/model/ExactAlarmAsk.kt` (new); `App.kt`, `ui/model/DevicePrefs.kt`,
+  `SharedDevicePrefs.kt`, `FileDevicePrefs.kt` — the first-start prompt.
 - `shared/src/{androidMain,desktopMain}/.../ui/ReminderPlatform.*.kt`, `AndroidDriverFactory.kt` (`isCurrent`).
 - `A/{AndroidAlarms,ReminderNotifications,ReminderReceivers,ReminderWork}.kt` (new), `Env.kt`, `MainActivity.kt`,
   manifest, `res/drawable/ic_reminder.xml`.
@@ -57,7 +62,7 @@ No new library. No version change.
 
 ## Tester tests that now fail (not edited; D46)
 
-All 12 (of 626 in `:shared:desktopTest`; 181 Android host tests pass) come from `item.reminder_minutes_before`. In a
+All 12 (of 632 in `:shared:desktopTest`; 182 Android host tests pass) come from `item.reminder_minutes_before`. In a
 scratch clone, adding only that column to the four files' expectations made all 35 tests in those classes pass.
 
 | File (`shared/src/desktopTest/kotlin/com/kyle/planner/`) | Failing | Expectation to extend |
@@ -81,11 +86,13 @@ bash scripts/gate.sh
 The permission prompt, the notification itself and its icon, lock-screen hiding, tap-to-open, exact and inexact
 timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and the two settings links.
 
-## Phone test (about 5 minutes, plus one reboot)
+## Phone test (about 5 minutes, plus one restart)
 
-1. On Today, add a task that starts about 4 minutes from now. Open it, tap Reminder, choose "At start"; allow
+1. Open the app for the first time after installing over 0.1.1. On Android 14 or newer a "Reminders may be late" box
+   appears: tap "Open settings", allow "Alarms & reminders", go back. Close and reopen the app: the box does not return.
+   (If no box appears, exact alarms are already allowed.) Settings › Reminders shows "Exact alarms: On".
+2. On Today, add a task that starts about 4 minutes from now. Open it, tap Reminder, choose "At start"; allow
    notifications when asked.
-2. Settings › Reminders: if "Exact alarms" is Off, tap it and allow "Alarms & reminders".
 3. Lock the phone. At the start time a notification with the title and "Starts now (HH:mm)" appears. Tap it: the app opens.
 4. Add another starting in 4 minutes with "At start", then tick it at once: nothing rings.
 5. Add one starting in 8 minutes, "5 min before". Restart the phone and unlock it, do not open the app: it rings
@@ -106,6 +113,4 @@ timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and 
 
 ## OPEN QUESTIONS
 
-- Should a task that an import marked done, but whose line shows unticked, stay quiet? (Now: it reminds.)
-- Android 14+: keep the one-time "Alarms & reminders" switch, or declare `USE_EXACT_ALARM` (granted at install, but
-  Google Play limits it to alarm and calendar apps)? (Now: the switch.)
+- None. (The two from the first handoff are answered: D58, D59.)
