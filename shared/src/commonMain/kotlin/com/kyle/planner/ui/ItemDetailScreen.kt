@@ -72,6 +72,8 @@ fun ItemDetailScreen(
     }
     val detail = loaded?.second
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
+    // held by the page, not the dialog: the answer to the permission request arrives after the dialog has closed
+    val phone = reminderPlatform()
     // The effect judges exactly the value it is keyed on. Reading the state inside it could mix a load that has just
     // arrived with an older "no item", and close a page whose item exists.
     val current = loaded
@@ -107,7 +109,7 @@ fun ItemDetailScreen(
             TimeAndHistory(env, d, ref.date)
             Spacer(Modifier.height(BOTTOM_SPACE.dp))
         }
-        dialog?.let { DetailDialogs(env, d, ref.date, it) { dialog = null } }
+        dialog?.let { DetailDialogs(env, d, ref.date, it, phone) { dialog = null } }
     }
 }
 

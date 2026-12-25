@@ -41,6 +41,7 @@ import com.kyle.planner.planning.StreakUnit
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Format
+import com.kyle.planner.ui.model.ReminderMessages
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlin.time.Duration
@@ -49,7 +50,7 @@ private const val HISTORY_DAYS = 14
 private const val HISTORY_CELL = 40
 private val PRIORITIES = listOf(0, 1, 2, 3)
 
-/** "Details": repeat, default time, timer target, due date and priority. */
+/** "Details": repeat, default time, reminder, timer target, due date and priority. */
 @Composable
 internal fun Properties(
     env: AppEnv,
@@ -63,6 +64,8 @@ internal fun Properties(
     Property("Repeat", Format.repeat(rule), UiTags.option("repeat")) { onDialog(DetailDialog.Repeat) }
     val time = Format.timeRange(item.defaultStartTime, item.defaultMinutes) ?: item.defaultMinutes?.let { "$it min" } ?: "None"
     Property("Default time", time, UiTags.option("default_time")) { onDialog(DetailDialog.TimeFrame) }
+    val reminder = ReminderMessages.setting(item.reminderMinutesBefore)
+    Property("Reminder", reminder, UiTags.option("reminder")) { onDialog(DetailDialog.Reminder) }
     Property("Timer target", item.targetMinutes?.let { "$it min" } ?: "None", UiTags.option("target")) {
         onDialog(DetailDialog.Target)
     }

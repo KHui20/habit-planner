@@ -150,6 +150,8 @@ sealed interface DetailDialog {
 
     data object AddSubtask : DetailDialog
 
+    data object Reminder : DetailDialog
+
     data class Delete(
         val descendants: Int,
     ) : DetailDialog

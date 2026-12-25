@@ -6,6 +6,7 @@ import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.Input
 import com.kyle.planner.ui.model.Messages
+import com.kyle.planner.ui.model.ReminderMessages
 import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.TrashMessages
 import kotlinx.datetime.LocalDate
@@ -17,12 +18,21 @@ fun DetailDialogs(
     d: ItemDetail,
     date: LocalDate,
     dialog: DetailDialog?,
+    phone: ReminderPlatform?,
     onDismiss: () -> Unit,
 ) {
     val actions = LocalActions.current
     val item = d.item
     when (dialog) {
         null -> Unit
+        DetailDialog.Reminder ->
+            ReminderDialog(item.reminderMinutesBefore, { minutes ->
+                actions.run { env.planner.items.update(item.id) { it.copy(reminderMinutesBefore = minutes) } }
+                // asked on first use; the reminder is saved whatever the answer
+                if (minutes != null) {
+                    phone?.requestNotifications { allowed -> if (!allowed) actions.say(ReminderMessages.NOTIFICATIONS_OFF) }
+                }
+            }, onDismiss)
         DetailDialog.Repeat, DetailDialog.TimeFrame, DetailDialog.Target, DetailDialog.Due ->
             PropertyDialogs(env, d, date, dialog, onDismiss)
         DetailDialog.AddToDate ->

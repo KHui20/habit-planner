@@ -50,7 +50,7 @@ private const val HALF_HOURS = 48
 private const val HALF_HOUR = 30
 private const val DIALOG_LIST_HEIGHT = 360
 
-/** The Settings tab: day start, cascade default, time zone, data, hidden rows and the About rows. */
+/** The Settings tab: day start, cascade default, time zone, reminders, data, hidden rows and the About rows. */
 @Composable
 fun SettingsScreen(env: AppEnv) {
     val settings by rememberFlow<Settings?>(null, env) { env.planner.settings.observe() }
@@ -65,6 +65,7 @@ fun SettingsScreen(env: AppEnv) {
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             DaySettings(s, { picker = DAY_START_PICKER }, update)
             ZoneSettings(env, s, { picker = ZONE_PICKER }, update)
+            ReminderSettings()
             DataSettings(env)
             HiddenRows()
             About(env)
@@ -142,7 +143,7 @@ private fun About(env: AppEnv) {
 }
 
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     title: String,
     value: String,
     note: String?,

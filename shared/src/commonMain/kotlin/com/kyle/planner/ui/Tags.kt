@@ -38,6 +38,12 @@ object UiTags {
     const val IMPORT_PREVIEW = "import_preview"
     const val IMPORT_ERRORS = "import_errors"
     const val IMPORT_CONFIRM = "import_confirm"
+    const val REMINDER_MINUTES = "reminder_minutes"
+    const val REMINDER_NOTIFICATIONS = "reminder_notifications"
+    const val REMINDER_EXACT = "reminder_exact"
+
+    /** One choice of the reminder dialog; null is "Off". */
+    fun reminderChoice(minutesBefore: Int?): String = "reminder_choice_${minutesBefore ?: "off"}"
 
     fun projectHandle(projectId: String): String = "project_handle_$projectId"
 
