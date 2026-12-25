@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.kyle.planner.planning.CalendarLine
 import com.kyle.planner.planning.CalendarMove
 import com.kyle.planner.planning.CalendarRange
+import com.kyle.planner.planning.Ghost
 import com.kyle.planner.planning.MoveResult
 import com.kyle.planner.planning.isoWeekStart
 import com.kyle.planner.planning.weekOf
@@ -236,13 +237,15 @@ private fun Grid(
 ) {
     val month = view == CalendarView.MONTH
     val (from, to) = if (month) CalendarGrid.monthRange(date) else weekOf(date)
-    val range by rememberFlow<CalendarRange?>(null, host.env, from, to) {
+    val options = LocalViewOptions.current
+    val withDeleted = options.showDeleted
+    val range by rememberFlow<CalendarRange?>(null, host.env, from, to, withDeleted) {
         host.env.planning.calendar
-            .observe(from, to)
+            .observe(from, to, withDeleted)
     }
     val add = { day: LocalDate, start: LocalTime?, minutes: Int? -> host.dialog(addDialog(day, start, minutes)) }
     Box(Modifier.fillMaxSize()) {
-        range?.let { shown ->
+        range?.hiding(options)?.let { shown ->
             if (month) {
                 // a range still loading for another month is not drawn as this one
                 if (shown.days.size > WEEK) MonthView(shown, date, openDay) { add(it, null, null) }
@@ -256,6 +259,15 @@ private fun Grid(
         ) { Icon(PlannerIcons.add, "Add on ${Dates.longDate(date)}") }
     }
 }
+
+/** The moved and deleted rows the switches leave out (D25). */
+private fun CalendarRange.hiding(options: ViewOptions): CalendarRange =
+    copy(
+        days =
+            days.map { day ->
+                day.copy(ghosts = day.ghosts.filter { if (it.ghost == Ghost.MOVED) options.showMoved else options.showDeleted })
+            },
+    )
 
 /** The quick add sheet with the day, and the time when it came from the grid, filled in. */
 internal fun addDialog(
@@ -318,6 +330,7 @@ private fun weekActions(
     WeekActions(
         openDay = openDay,
         openItem = host.openItem,
+        ghost = { host.dialog(TodayDialog.Hidden(it)) },
         add = add,
         drop = { line, to, start, minutes -> host.actions.run { drop(host, line, to, start, minutes) } },
         resize = { line, minutes ->

@@ -4,6 +4,7 @@ import com.kyle.planner.data.Planner
 import com.kyle.planner.domain.OccurrenceStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -35,15 +36,21 @@ class CalendarService(
 ) {
     private val clock = planner.dayClock
 
-    /** The days `from`..`to` (at most [CalendarPlanner.MAX_DAYS]), re-emitted whenever what they show changes. */
+    /**
+     * The days `from`..`to` (at most [CalendarPlanner.MAX_DAYS]), re-emitted whenever what they show changes.
+     * [withDeleted] also reads the lines of the items in the trash ("Show deleted").
+     */
     fun observe(
         from: LocalDate,
         to: LocalDate,
+        withDeleted: Boolean = false,
     ): Flow<CalendarRange> {
         check(from, to)
-        return combine(store.observeRange(from, to), days.observeTodayDate()) { data, today ->
-            CalendarPlanner.range(data, from, to, today)
-        }
+        return combine(store.observeRange(from, to), days.observeTodayDate()) { data, today -> data to today }
+            .map { (data, today) ->
+                val deleted = if (withDeleted) withContext(planner.context) { store.loadDeleted(from, to) } else null
+                CalendarPlanner.range(data, from, to, today, deleted)
+            }
     }
 
     suspend fun range(

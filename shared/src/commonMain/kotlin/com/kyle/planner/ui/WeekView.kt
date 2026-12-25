@@ -50,8 +50,10 @@ import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.planning.CalendarDay
 import com.kyle.planner.planning.CalendarLine
 import com.kyle.planner.planning.CalendarRange
+import com.kyle.planner.planning.Ghost
 import com.kyle.planner.planning.TimeMath
 import com.kyle.planner.ui.model.Dates
+import com.kyle.planner.ui.model.Format
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -76,6 +78,8 @@ internal const val FADED = 0.4f
 internal class WeekActions(
     val openDay: (LocalDate) -> Unit,
     val openItem: (String, LocalDate) -> Unit,
+    /** A greyed moved or deleted line was tapped. */
+    val ghost: (CalendarLine) -> Unit,
     /** Add on a day, at a time and length when they come from the grid. */
     val add: (LocalDate, LocalTime?, Int?) -> Unit,
     /** Drop a line on a day; a null start keeps its time. */
@@ -297,6 +301,7 @@ private fun AllDayRow(
                         .testTag(CalendarTags.weekAllDay(day.date)),
                 ) {
                     day.untimed.forEach { line -> key(line.item.id) { AllDayChip(line, index, drag, actions, short) } }
+                    day.ghosts.forEach { line -> key(line.ghost, line.item.id) { GhostChip(line, actions.ghost, short) } }
                 }
             }
         }
@@ -338,6 +343,38 @@ private fun AllDayChip(
             overflow = TextOverflow.Ellipsis,
             textDecoration = if (done) TextDecoration.LineThrough else null,
             color = if (faded) colors.onSurfaceVariant else colors.onPrimaryContainer,
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+/** A moved or deleted line: greyed, with its time if it had one, and never dragged. */
+@Composable
+private fun GhostChip(
+    line: CalendarLine,
+    onTap: (CalendarLine) -> Unit,
+    short: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    val kind = if (line.ghost == Ghost.DELETED) "Deleted" else "Moved"
+    val label = listOfNotNull(line.occurrence.plannedStart?.let { Format.time(it) }, line.item.title, "($kind)").joinToString(" ")
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = TAP.dp)
+            .alpha(GREYED)
+            .clickable(onClickLabel = if (line.ghost == Ghost.DELETED) "Restore" else "Undo move") { onTap(line) }
+            .testTag(CalendarTags.ghostChip(line.item.id, line.occurrence.date))
+            .padding(1.dp)
+            .background(colors.surfaceVariant, RoundedCornerShape(4.dp))
+            .padding(horizontal = 3.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            label,
+            maxLines = if (short) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+            color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
         )
     }

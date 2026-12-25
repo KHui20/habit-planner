@@ -5,32 +5,54 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * [DevicePrefs] in a small text file next to the database, one project id per line. A file that cannot be read or
- * written only loses the choice, never the app's data.
+ * [DevicePrefs] in small text files next to the database: the hidden projects in [file], one id per line, and the
+ * switches that are on in [OPTIONS_FILE_NAME] beside it. A file that cannot be read or written only loses the choice,
+ * never the app's data.
  */
 class FileDevicePrefs(
     private val file: Path,
 ) : DevicePrefs {
-    private var hidden: Set<String> = read()
+    private val options = file.resolveSibling(OPTIONS_FILE_NAME)
+    private var hidden: Set<String> = read(file)
+    private var on: Set<String> = read(options)
 
     override var hiddenProjects: Set<String>
         get() = hidden
         set(value) {
             hidden = value
-            write(value)
+            write(file, value)
         }
 
-    private fun read(): Set<String> =
+    override var showDeleted: Boolean
+        get() = SHOW_DELETED in on
+        set(value) = switch(SHOW_DELETED, value)
+
+    override var showMoved: Boolean
+        get() = SHOW_MOVED in on
+        set(value) = switch(SHOW_MOVED, value)
+
+    private fun switch(
+        name: String,
+        value: Boolean,
+    ) {
+        on = if (value) on + name else on - name
+        write(options, on)
+    }
+
+    private fun read(file: Path): Set<String> =
         try {
             if (Files.exists(file)) Files.readAllLines(file).filter { it.isNotBlank() }.toSet() else emptySet()
         } catch (ignored: IOException) {
             emptySet()
         }
 
-    private fun write(ids: Set<String>) {
+    private fun write(
+        file: Path,
+        lines: Set<String>,
+    ) {
         try {
             file.parent?.let { Files.createDirectories(it) }
-            Files.write(file, ids.sorted())
+            Files.write(file, lines.sorted())
         } catch (ignored: IOException) {
             // The choice still holds until the app closes.
         }
@@ -38,5 +60,8 @@ class FileDevicePrefs(
 
     companion object {
         const val FILE_NAME = "hidden-projects.txt"
+        const val OPTIONS_FILE_NAME = "view-options.txt"
+        private const val SHOW_DELETED = "show-deleted"
+        private const val SHOW_MOVED = "show-moved"
     }
 }

@@ -4,6 +4,8 @@ import android.content.Context
 
 private const val FILE = "device_prefs"
 private const val HIDDEN_PROJECTS = "hidden_projects"
+private const val SHOW_DELETED = "show_deleted"
+private const val SHOW_MOVED = "show_moved"
 
 /**
  * [DevicePrefs] in the app's SharedPreferences. The constructor reads the file, so build it off the main thread; later
@@ -20,5 +22,17 @@ class SharedDevicePrefs(
         set(value) {
             hidden = value
             prefs.edit().putStringSet(HIDDEN_PROJECTS, value).apply()
+        }
+
+    override var showDeleted: Boolean = prefs.getBoolean(SHOW_DELETED, false)
+        set(value) {
+            field = value
+            prefs.edit().putBoolean(SHOW_DELETED, value).apply()
+        }
+
+    override var showMoved: Boolean = prefs.getBoolean(SHOW_MOVED, false)
+        set(value) {
+            field = value
+            prefs.edit().putBoolean(SHOW_MOVED, value).apply()
         }
 }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.kyle.planner.data.TrashGroup
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.Project
@@ -60,6 +62,8 @@ import com.kyle.planner.ui.model.Format
 import com.kyle.planner.ui.model.Messages
 import com.kyle.planner.ui.model.PlanRow
 import com.kyle.planner.ui.model.QuickAddDraft
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
 private const val FAB_SPACE = 88
@@ -80,6 +84,7 @@ fun PlanScreen(
     val loadedItems by rememberFlow<List<Item>?>(null, env) { env.planner.items.observeAll() }
     val schedules by rememberFlow<List<Schedule>>(emptyList(), env) { env.planner.schedules.observeAll() }
     val today by rememberFlow<LocalDate?>(null, env) { env.planning.days.observeTodayDate() }
+    val trash by rememberTrash(env, LocalViewOptions.current.showDeleted)
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
     var dialog by remember { mutableStateOf<PlanDialog?>(null) }
     val folds = remember(env) { ProjectFolds(env.devicePrefs) }
@@ -118,7 +123,7 @@ fun PlanScreen(
     ) { padding ->
         val rowsOf = rowBuilder(items, schedules, day, expanded.toSet(), folds.hidden)
         trees?.let { loaded ->
-            PlanList(host, loaded, habits, rowsOf, focus, Modifier.padding(padding))
+            PlanList(host, loaded, habits, rowsOf, focus, trash, Modifier.padding(padding))
         }
     }
     dialog?.let { PlanDialogs(env, it, day, folds::show) { dialog = null } }
@@ -168,6 +173,7 @@ private fun PlanList(
     habits: List<Item>,
     rowsOf: (List<ProjectTree>, List<Item>) -> List<PlanRow>,
     focus: String?,
+    trash: List<TrashGroup>,
     modifier: Modifier,
 ) {
     val scroll = rememberScrollState()
@@ -197,7 +203,47 @@ private fun PlanList(
             }
         }
         PlanRows(host, rowsOf(emptyList(), habits))
+        PlanTrash(host, trash)
         Spacer(Modifier.height(FAB_SPACE.dp))
+    }
+}
+
+@Composable
+private fun rememberTrash(
+    env: AppEnv,
+    show: Boolean,
+): State<List<TrashGroup>> =
+    rememberFlow(emptyList(), env, show) {
+        if (show) env.planner.trash.observe().map { it.groups() } else flowOf(emptyList())
+    }
+
+/**
+ * The trash at the end of the list, the latest delete first: what was deleted together is listed together, with one
+ * Restore for all of it on its first row.
+ */
+@Composable
+private fun PlanTrash(
+    host: PlanHost,
+    groups: List<TrashGroup>,
+) {
+    if (groups.isEmpty()) return
+    SectionHeader("Deleted", inset = false)
+    groups.forEach { group ->
+        group.members.forEach { member ->
+            key("trash", member.ref) {
+                val root = member.ref == group.root
+                val kind =
+                    when {
+                        member.ref.isProject -> "Project"
+                        member.item?.kind == ItemKind.HABIT -> "Habit"
+                        else -> null
+                    }
+                val blocked = group.blockedByTitle?.takeIf { root }?.let(Messages::restoreFirst)
+                val note = listOfNotNull(kind, blocked).joinToString(" · ").ifEmpty { null }
+                val onRestore = if (root) ({ restore(host.env, host.actions, group.root) }) else null
+                TrashRow(member.title, note, member.ref.id, onRestore, member.depth)
+            }
+        }
     }
 }
 

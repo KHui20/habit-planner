@@ -34,4 +34,10 @@ object CalendarTags {
     ): String = "week_chip_${itemId}_$date"
 
     fun planPick(itemId: String): String = "plan_pick_$itemId"
+
+    /** A greyed moved or deleted chip of the week's all-day row. */
+    fun ghostChip(
+        itemId: String,
+        date: LocalDate,
+    ): String = "week_ghost_${itemId}_$date"
 }

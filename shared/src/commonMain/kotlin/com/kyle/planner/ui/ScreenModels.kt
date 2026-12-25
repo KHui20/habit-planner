@@ -6,6 +6,7 @@ import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.ProjectContents
+import com.kyle.planner.planning.CalendarLine
 import com.kyle.planner.planning.DayLine
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Input
@@ -41,6 +42,11 @@ sealed interface TodayDialog {
 
     data class LogTime(
         val line: DayLine,
+    ) : TodayDialog
+
+    /** A greyed moved or deleted line of the week: Undo move or Restore. */
+    data class Hidden(
+        val line: CalendarLine,
     ) : TodayDialog
 
     data object PickDay : TodayDialog

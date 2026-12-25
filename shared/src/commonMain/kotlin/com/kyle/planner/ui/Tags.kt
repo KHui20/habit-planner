@@ -32,6 +32,8 @@ object UiTags {
     const val ZONE_DEVICE = "zone_device"
     const val ZONE = "zone"
     const val VERSION = "version"
+    const val SHOW_DELETED = "show_deleted"
+    const val SHOW_MOVED = "show_moved"
     const val IMPORT = "import_projects"
     const val IMPORT_PREVIEW = "import_preview"
     const val IMPORT_ERRORS = "import_errors"
@@ -73,6 +75,11 @@ object RowTags {
     fun time(itemId: String): String = "time_$itemId"
 
     fun handle(itemId: String): String = "handle_$itemId"
+
+    /** A greyed row of the trash, and its Restore button (a project row uses the project id). */
+    fun deleted(id: String): String = "deleted_$id"
+
+    fun restore(id: String): String = "restore_$id"
 
     /** "Move to today" on a Missed row; 0.1.0 built it as `UiTags.option("missed_" + itemId)`. */
     fun missedMove(itemId: String): String = UiTags.option("missed_$itemId")

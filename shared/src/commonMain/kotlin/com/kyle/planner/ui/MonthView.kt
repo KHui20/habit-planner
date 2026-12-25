@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -131,9 +132,11 @@ private fun MonthCell(
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             DayNumber(day.date.day, isToday, inMonth)
-            Chips(day.lines)
-            if (day.lines.size > MAX_CHIPS) {
-                Text("+${day.lines.size - MAX_CHIPS}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            // moved and deleted rows (when shown) come last
+            val chips = day.lines + day.ghosts
+            Chips(chips)
+            if (chips.size > MAX_CHIPS) {
+                Text("+${chips.size - MAX_CHIPS}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
             Dot(day.dot)
         }
@@ -156,7 +159,8 @@ private fun describe(day: CalendarDay): String {
     val done = day.completion.done
     val judged = done + day.completion.missed
     val past = day.dot == DayDot.ALL_DONE || day.dot == DayDot.SOME_DONE || day.dot == DayDot.NONE_DONE
-    return "${Dates.longDate(day.date)}, $count" + if (past) ", $done of $judged done" else ""
+    val hidden = if (day.ghosts.isEmpty()) "" else ", ${day.ghosts.size} moved or deleted"
+    return "${Dates.longDate(day.date)}, $count" + (if (past) ", $done of $judged done" else "") + hidden
 }
 
 @Composable
@@ -191,12 +195,13 @@ private fun Chips(lines: List<CalendarLine>) {
     CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, CHIP_MAX_SCALE))) {
         lines.take(MAX_CHIPS).forEach { line ->
             val done = line.status == OccurrenceStatus.DONE
-            val faded = done || line.status == OccurrenceStatus.SKIPPED
+            val faded = done || line.status == OccurrenceStatus.SKIPPED || line.ghost != null
             Text(
                 line.item.title,
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .alpha(if (line.ghost != null) GREYED else 1f)
                         .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(3.dp))
                         .padding(horizontal = 2.dp),
                 maxLines = 1,

@@ -1,18 +1,23 @@
 package com.kyle.planner.planning
 
 import app.cash.sqldelight.coroutines.asFlow
+import com.kyle.planner.data.ItemSpec
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.SettingsSpec
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.data.toDomainOrNull
 import com.kyle.planner.domain.DaySetting
 import com.kyle.planner.domain.Settings
+import com.kyle.planner.domain.time.LogicalDay
+import com.kyle.planner.sync.DELETED_FIELD
+import com.kyle.planner.sync.Hlc
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
 /** Loads [PlanningData] snapshots from the database and re-emits one whenever a table the planner reads changes. */
 class PlanningStore(
@@ -82,6 +87,42 @@ class PlanningStore(
                 .executeAsList()
                 .map { it.toDomain() }
         return PlanningData(items, emptyList(), schedules, occurrences, emptyList(), emptySet(), emptyList(), settings(), emptyList())
+    }
+
+    /** The lines and rules of the items in the trash on `from`..`to`, for "Show deleted". */
+    fun loadDeleted(
+        from: LocalDate,
+        to: LocalDate,
+    ): DeletedRows {
+        val settings = settings()
+        val items =
+            db.itemQueries
+                .selectAll()
+                .executeAsList()
+                .filter { it.deleted }
+                .map { it.toDomain() }
+        val schedules =
+            db.scheduleQueries
+                .selectOfDeletedItems()
+                .executeAsList()
+                .mapNotNull { it.toDomainOrNull() }
+        val occurrences =
+            db.occurrenceQueries
+                .selectOfDeletedItems(from.toString(), to.toString())
+                .executeAsList()
+                .map { it.toDomain() }
+        val zone = planner.dayClock.zone(settings)
+        val deletedOn =
+            db.fieldClockQueries
+                .selectByField(DELETED_FIELD)
+                .executeAsList()
+                .filter { it.entity == ItemSpec.entity }
+                .mapNotNull { row ->
+                    val wall = runCatching { Hlc.decode(row.hlc).wallMs }.getOrNull() ?: return@mapNotNull null
+                    row.entity_id to LogicalDay.of(Instant.fromEpochMilliseconds(wall), zone, settings.dayStart)
+                }.toMap()
+        val data = PlanningData(items, emptyList(), schedules, occurrences, emptyList(), emptySet(), emptyList(), settings, emptyList())
+        return DeletedRows(data, deletedOn)
     }
 
     private fun settings(): Settings =

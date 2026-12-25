@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.AppInfo
+import com.kyle.planner.data.TRASH_DAYS
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Format
@@ -49,7 +50,7 @@ private const val HALF_HOURS = 48
 private const val HALF_HOUR = 30
 private const val DIALOG_LIST_HEIGHT = 360
 
-/** The Settings tab: day start, cascade default, time zone and the About rows. */
+/** The Settings tab: day start, cascade default, time zone, data, hidden rows and the About rows. */
 @Composable
 fun SettingsScreen(env: AppEnv) {
     val settings by rememberFlow<Settings?>(null, env) { env.planner.settings.observe() }
@@ -65,6 +66,7 @@ fun SettingsScreen(env: AppEnv) {
             DaySettings(s, { picker = DAY_START_PICKER }, update)
             ZoneSettings(env, s, { picker = ZONE_PICKER }, update)
             DataSettings(env)
+            HiddenRows()
             About(env)
         }
         when (picker) {
@@ -110,6 +112,18 @@ private fun DataSettings(env: AppEnv) {
     SectionHeader("Data")
     ImportSettings(env) { pick ->
         SettingRow("Import projects", "Choose file", "Add or update projects and tasks from a JSON file", UiTags.IMPORT, pick)
+    }
+}
+
+/** What Today, Plan and Calendar leave out unless asked (D25); saved on this device only. */
+@Composable
+private fun HiddenRows() {
+    val options = LocalViewOptions.current
+    SectionHeader("Hidden rows")
+    val deleted = "Greyed, with Restore. Erased $TRASH_DAYS days after deletion; logged time stays"
+    SwitchRow("Show deleted", deleted, options.showDeleted, UiTags.SHOW_DELETED) { options.showDeleted = it }
+    SwitchRow("Show moved", "“Moved to …” lines, with Undo move", options.showMoved, UiTags.SHOW_MOVED) {
+        options.showMoved = it
     }
 }
 

@@ -133,6 +133,7 @@ private fun ShownDialog(
         null -> Unit
         is TodayDialog.MoveTo, is TodayDialog.EditTime, is TodayDialog.CopyTo, is TodayDialog.LogTime ->
             LineDialogs(host, dialog, onDismiss)
+        is TodayDialog.Hidden -> HiddenLineDialog(host, dialog.line, onDismiss)
         else -> DayDialogs(host, date, dialog, onShow, onDismiss)
     }
 }
@@ -148,6 +149,8 @@ internal fun DayScaffold(
     val env = host.env
     val plan by rememberFlow<DayPlan?>(null, date) { env.planning.days.observeDay(date) }
     val anyItems by rememberFlow<List<com.kyle.planner.domain.Item>?>(null, env) { env.planner.items.observeAll() }
+    val options = LocalViewOptions.current
+    val deleted by rememberDeletedLines(env, date, options.showDeleted)
     Scaffold(
         topBar = {
             if (bar) {
@@ -168,7 +171,8 @@ internal fun DayScaffold(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            val shownPlan = plan
+            // "Moved to" lines are left out unless "Show moved" is on (D25)
+            val shownPlan = plan?.let { if (options.showMoved) it else it.withoutMoved() }
             if (shownPlan != null) {
                 CascadeRow(shownPlan.cascadeTimes) { on ->
                     host.actions.run { env.planning.timeline.setCascade(date, on) }
@@ -188,6 +192,7 @@ internal fun DayScaffold(
                 } else {
                     DayContent(host, shownPlan)
                 }
+                DeletedSection(host, deleted)
                 Spacer(Modifier.height(FAB_CLEARANCE.dp))
             }
         }
@@ -308,7 +313,11 @@ private fun DayContent(
     }
     if (plan.timed.isNotEmpty()) {
         SectionHeader("Schedule", inset = false)
-        ReorderableColumn(plan.timed, { it.item.id }, { from, to -> move(plan.timed[from], to) }) { line, handle ->
+        ReorderableColumn(plan.timed, { it.item.id }, { from, to ->
+            // the timeline counts places without the moved-away lines
+            val others = plan.timed.filterIndexed { i, _ -> i != from }
+            move(plan.timed[from], others.take(to).count { !it.readOnly })
+        }) { line, handle ->
             DayRow(host, line, 0, now, handle)
         }
     }
@@ -317,7 +326,7 @@ private fun DayContent(
         val nested = nestUnderParents(plan.untimed)
         ReorderableColumn(nested, { it.first.item.id }, { from, to ->
             val target = nested[to].first.item.id
-            move(nested[from].first, plan.untimed.indexOfFirst { it.item.id == target })
+            move(nested[from].first, plan.untimed.takeWhile { it.item.id != target }.count { !it.readOnly })
         }) { (line, depth), handle ->
             DayRow(host, line, depth, now, handle)
         }
@@ -334,6 +343,9 @@ private fun DayContent(
         }
     }
 }
+
+private fun DayPlan.withoutMoved(): DayPlan =
+    copy(timed = timed.filterNot { it.readOnly }, untimed = untimed.filterNot { it.readOnly })
 
 @Composable
 private fun MissedRow(

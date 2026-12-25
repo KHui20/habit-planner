@@ -7,9 +7,17 @@ package com.kyle.planner.ui.model
 interface DevicePrefs {
     /** Ids of the projects whose task list is hidden on the Plan tab. */
     var hiddenProjects: Set<String>
+
+    /** "Show deleted": rows in the trash are listed, greyed, with Restore. Off by default (D25). */
+    var showDeleted: Boolean
+
+    /** "Show moved": the "Moved to …" lines are listed, with Undo move. Off by default (D25). */
+    var showMoved: Boolean
 }
 
 /** Forgets everything when the app closes (tests and previews). */
 class InMemoryDevicePrefs : DevicePrefs {
     override var hiddenProjects: Set<String> = emptySet()
+    override var showDeleted: Boolean = false
+    override var showMoved: Boolean = false
 }

@@ -36,7 +36,7 @@ fun DetailDialogs(
                 actions.run { Commands.addSubtask(env, item, title) }
             }, onDismiss)
         is DetailDialog.Delete ->
-            ConfirmDialog("Delete “${item.title}”?", deleteBody(dialog.descendants), "Delete", {
+            ConfirmDialog("Delete “${item.title}”?", Messages.deleteItem(dialog.descendants), "Delete", {
                 actions.run { env.planner.items.delete(item.id) }
             }, onDismiss)
     }
@@ -73,10 +73,3 @@ private fun PropertyDialogs(
         else -> Unit
     }
 }
-
-private fun deleteBody(descendants: Int): String =
-    when (descendants) {
-        0 -> "Its history and logged time are removed too."
-        1 -> "Its 1 subtask is deleted too, with the history and logged time."
-        else -> "Its $descendants subtasks are deleted too, with the history and logged time."
-    }
