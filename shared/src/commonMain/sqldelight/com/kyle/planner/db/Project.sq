@@ -25,3 +25,7 @@ SELECT * FROM project ORDER BY id;
 
 selectByExternalId:
 SELECT id FROM project WHERE external_id = ?;
+
+-- Trash purge only (data/TrashPurge).
+purge:
+DELETE FROM project WHERE id = ?;

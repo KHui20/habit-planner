@@ -35,10 +35,15 @@ class ItemWrites(
             }
         }
 
-    /** Deletes the item and its live descendants, stopping their running timers at the delete instant. */
+    /**
+     * Moves the item and its live descendants to the trash, stopping their running timers at the delete instant. The
+     * item goes first and each row before the ones under it: Restore reads "deleted together" from that order (see
+     * `TrashIndex`). An item already in the trash keeps the clock of its delete.
+     */
     override fun delete(id: String) {
         val at = now()
-        (listOf(id) + liveDescendantIds(queries, id)).forEach { target ->
+        val root = listOf(id).filter { queries.selectById(it).executeAsOneOrNull()?.deleted != true }
+        (root + liveDescendantIds(queries, id)).forEach { target ->
             timeEntries.stopRunning(at) { OccurrenceId.parseOrNull(it.occurrenceId)?.first == target }
             super.delete(target)
         }

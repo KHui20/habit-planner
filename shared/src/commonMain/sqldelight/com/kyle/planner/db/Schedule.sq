@@ -21,3 +21,15 @@ WHERE s.deleted = 0 AND i.deleted = 0 ORDER BY s.item_id, s.start_date;
 
 selectForItem:
 SELECT * FROM schedule WHERE item_id = ? AND deleted = 0 ORDER BY start_date;
+
+-- The rules of items in the trash, for "Show deleted".
+selectOfDeletedItems:
+SELECT s.* FROM schedule s JOIN item i ON i.id = s.item_id
+WHERE s.deleted = 0 AND i.deleted = 1 ORDER BY s.item_id, s.start_date;
+
+-- Trash purge only (data/TrashPurge).
+selectIdsOfItem:
+SELECT id FROM schedule WHERE item_id = ?;
+
+purgeOfItem:
+DELETE FROM schedule WHERE item_id = ?;

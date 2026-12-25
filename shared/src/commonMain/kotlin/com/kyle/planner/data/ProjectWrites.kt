@@ -45,18 +45,25 @@ class ProjectWrites(
      * (which stops their running timers). Time entries and occurrences are kept.
      *
      * The order is part of the data: the project is tombstoned first, so every item deleted with it has a later
-     * `deleted` clock than the project, and every item that was already in the trash an earlier one (T-022 restores
-     * exactly the former). Deleting a project that is already deleted does nothing, to keep that order.
-     * An import can restore a project and leave items in the trash (D48), so "deleted with it" has to be read from the
-     * change log (as `selectOfTrashedProjects` does), not from the project's present `deleted` clock.
+     * `deleted` clock than the project, and every item that was already in the trash an earlier one (Restore brings
+     * back exactly the former, see `Trash`). Items go from the top of each tree down, for the same reason: a row is
+     * always tombstoned before its subtasks. Deleting a project that is already deleted does nothing.
      */
     override fun delete(id: String) {
         if (queries.selectById(id).executeAsOneOrNull()?.deleted != false) return
         val inProject = liveProjectItemIds(itemQueries, id)
         super.delete(id)
-        inProject.forEach { itemId ->
+        // parents before their subtasks
+        inProject.sortedBy(::depth).forEach { itemId ->
             // Already gone if an ancestor earlier in the list took it along.
             if (itemQueries.selectById(itemId).executeAsOneOrNull()?.deleted == false) items.delete(itemId)
         }
+    }
+
+    private fun depth(itemId: String): Int {
+        val seen = mutableSetOf<String>()
+        var cursor: String? = itemId
+        while (cursor != null && seen.add(cursor)) cursor = itemQueries.selectById(cursor).executeAsOneOrNull()?.parent_id
+        return seen.size
     }
 }

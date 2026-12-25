@@ -21,3 +21,11 @@ SELECT * FROM field_clock WHERE entity = ? AND entity_id = ?;
 upsert:
 INSERT OR REPLACE INTO field_clock(entity, entity_id, field, hlc, change_id, value_json)
 VALUES (?, ?, ?, ?, ?, ?);
+
+-- The clocks of one field over all entities (the trash reads when each row was deleted).
+selectByField:
+SELECT * FROM field_clock WHERE field = ?;
+
+-- Trash purge only (data/TrashPurge).
+deleteEntity:
+DELETE FROM field_clock WHERE entity = ? AND entity_id = ?;

@@ -25,3 +25,6 @@ UPDATE meta SET last_hlc = ? WHERE id = 1;
 
 upsertCursor:
 INSERT OR REPLACE INTO peer_cursor(device_id, seq) VALUES (?, ?);
+
+cursorCount:
+SELECT count(*) FROM peer_cursor;

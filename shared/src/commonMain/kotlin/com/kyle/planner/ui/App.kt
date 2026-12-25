@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.kyle.planner.AppInfo
 import com.kyle.planner.data.DatabaseOpenException
 import com.kyle.planner.ui.model.AppEnv
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -56,7 +57,7 @@ fun App(
             var failure by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
                 try {
-                    env = withContext(Dispatchers.Default) { createEnv() }
+                    env = withContext(Dispatchers.Default) { createEnv().also { emptyOldTrash(it) } }
                 } catch (e: DatabaseOpenException) {
                     failure = e.message
                 }
@@ -68,6 +69,18 @@ fun App(
                 else -> Splash()
             }
         }
+    }
+}
+
+/** The 30-day purge (D25, D55), once per start. A failure only leaves the trash as it is: the app starts anyway. */
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+private suspend fun emptyOldTrash(env: AppEnv) {
+    try {
+        env.planner.trash.purge()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failed: Exception) {
+        // nothing is logged (user content); the transaction is rolled back and the next start tries again
     }
 }
 

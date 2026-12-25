@@ -39,3 +39,16 @@ ORDER BY o.date, o.sort_key, o.id;
 
 selectDoneItemIds:
 SELECT DISTINCT item_id FROM occurrence WHERE status = 'DONE' AND deleted = 0;
+
+-- The lines of items in the trash, for "Show deleted".
+selectOfDeletedItems:
+SELECT o.* FROM occurrence o JOIN item i ON i.id = o.item_id
+WHERE o.date >= :fromDate AND o.date <= :toDate AND o.deleted = 0 AND i.deleted = 1
+ORDER BY o.date, o.sort_key, o.id;
+
+-- Trash purge only (data/TrashPurge).
+selectIdsOfItem:
+SELECT id FROM occurrence WHERE item_id = ?;
+
+purgeOfItem:
+DELETE FROM occurrence WHERE item_id = ?;

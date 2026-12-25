@@ -46,3 +46,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 markApplied:
 UPDATE change_log SET applied = 1
 WHERE id = ? AND hlc = ? AND entity = ? AND entity_id = ? AND field = ? AND value_json = ?;
+
+hasOtherDevice:
+SELECT EXISTS(SELECT 1 FROM change_log WHERE device_id <> ?);
+
+-- Trash purge only (data/TrashPurge).
+deleteEntity:
+DELETE FROM change_log WHERE entity = ? AND entity_id = ?;

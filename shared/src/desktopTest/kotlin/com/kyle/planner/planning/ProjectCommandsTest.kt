@@ -2,7 +2,6 @@ package com.kyle.planner.planning
 
 import com.kyle.planner.data.TestPlanner
 import com.kyle.planner.data.toDomainOrNull
-import com.kyle.planner.db.Time_entry
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.Project
@@ -154,7 +153,7 @@ class ProjectCommandsTest {
             )
             val entries =
                 t.planner.db.timeEntryQueries
-                    .selectOfTrashedProjects(::Time_entry)
+                    .selectForTotals()
                     .executeAsList()
                     .mapNotNull { it.toDomainOrNull() }
             assertEquals(2, entries.size, "time entries are kept")
@@ -217,7 +216,7 @@ class ProjectCommandsTest {
         }
 
     @Test
-    fun timeOfATaskDeletedBeforeTheProjectStaysOutOfTheTotals() =
+    fun timeOfATaskDeletedBeforeTheProjectStaysInTheTotalsToo() =
         setup {
             project("p", "a")
             val gone = task("Gone before", "p", thu)
@@ -228,23 +227,13 @@ class ProjectCommandsTest {
             env.planning.backlog.addToDay(sub.id, thu)
             env.planning.timeLog.logTime(sub.id, thu, 20)
             val shown = env.planning.stats.summary(thu, thu)
-            assertEquals(20, shown.minutes)
+            assertEquals(27, shown.minutes, "D45: a single delete keeps its minutes")
 
             env.planner.projects.delete("p")
 
-            // exactly what the totals showed before: the subtask's minutes stay, the earlier delete is not undone
-            assertEquals(
-                shown.minutesByDay,
-                env.planning.stats
-                    .summary(thu, thu)
-                    .minutesByDay,
-            )
-            assertEquals(
-                mapOf(sub.id to 20L),
-                env.planning.stats
-                    .summary(thu, thu)
-                    .minutesByItem,
-            )
+            val after = env.planning.stats.summary(thu, thu)
+            assertEquals(shown.minutesByDay, after.minutesByDay)
+            assertEquals(mapOf(gone.id to 7L, sub.id to 20L), after.minutesByItem)
         }
 
     @Test

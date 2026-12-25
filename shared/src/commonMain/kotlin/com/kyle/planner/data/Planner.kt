@@ -8,6 +8,7 @@ import com.kyle.planner.data.repo.ProjectRepo
 import com.kyle.planner.data.repo.ScheduleRepo
 import com.kyle.planner.data.repo.SettingsRepo
 import com.kyle.planner.data.repo.TimeEntryRepo
+import com.kyle.planner.data.repo.TrashRepo
 import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.domain.time.DayClock
 import com.kyle.planner.domain.time.DeviceIdProvider
@@ -43,6 +44,7 @@ class Planner(
     val timeEntries = TimeEntryRepo(db, writer, context)
     val settings = SettingsRepo(db, writer, context)
     val changes = ChangeLogRepo(db, context)
+    val trash = TrashRepo(db, writer, context)
 
     val clockWarning: Flow<Boolean> get() = writer.clockWarning
 

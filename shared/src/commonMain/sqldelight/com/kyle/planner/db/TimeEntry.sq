@@ -42,26 +42,12 @@ ORDER BY te.started_at, te.id;
 selectRunningRaw:
 SELECT * FROM time_entry WHERE ended_at IS NULL AND started_at IS NOT NULL AND deleted = 0 ORDER BY started_at, id;
 
--- Finished entries of items that went to the trash together with their project (D29): their minutes stay in the stats.
--- "Together with": when the item was tombstoned, the last change of the project's "deleted" was a delete (see
--- ProjectWrites.delete), so what was already in the trash before is not brought back. Read from the change log, not from
--- the project's present state, because an import can restore a project and leave some of its items in the trash (D48).
+-- What Stats (and the export) total: every entry not deleted on its own. The minutes of a deleted task or habit stay
+-- (D45, D29), also after the trash purge has erased its rows (T-022): only the entry itself is needed, its day is
+-- in occurrence_id. A timer still running on a deleted item (only a sync could leave one) does not count.
 -- Added after 0.1.0 (not in docs/spec/queries-from-apk.sql).
-selectOfTrashedProjects:
-WITH RECURSIVE member(id, project_id) AS (
-    SELECT i.id, i.project_id FROM item i WHERE i.project_id IS NOT NULL
-    UNION
-    SELECT c.id, m.project_id FROM member m INNER JOIN item c ON c.parent_id = m.id
-)
+selectForTotals:
 SELECT te.* FROM time_entry te
-WHERE te.deleted = 0 AND te.ended_at IS NOT NULL AND substr(te.occurrence_id, 1, length(te.occurrence_id) - 11) IN (
-    SELECT m.id FROM member m
-    INNER JOIN item i ON i.id = m.id AND i.deleted = 1
-    INNER JOIN field_clock ic ON ic.entity = 'item' AND ic.entity_id = m.id AND ic.field = 'deleted'
-    WHERE (
-        SELECT cl.value_json FROM change_log cl
-        WHERE cl.entity = 'project' AND cl.entity_id = m.project_id AND cl.field = 'deleted' AND cl.applied = 1
-            AND cl.hlc < ic.hlc
-        ORDER BY cl.hlc DESC LIMIT 1
-    ) = 'true'
-);
+LEFT JOIN item i ON i.id = substr(te.occurrence_id, 1, length(te.occurrence_id) - 11)
+WHERE te.deleted = 0 AND (te.ended_at IS NOT NULL OR coalesce(i.deleted, 0) = 0)
+ORDER BY te.started_at, te.id;
