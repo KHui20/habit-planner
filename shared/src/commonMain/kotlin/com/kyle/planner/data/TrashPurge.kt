@@ -5,6 +5,7 @@ import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.sync.DELETED_FIELD
 import com.kyle.planner.sync.Hlc
 import kotlin.time.Duration.Companion.days
+import com.kyle.planner.db.Item as ItemRow
 
 /** How long a deleted row stays in the trash (D25). */
 const val TRASH_DAYS = 30
@@ -89,20 +90,7 @@ internal class TrashPurge(
         do {
             val held = items.filter { it.id !in going && it.id !in stubs.items }.mapNotNullTo(mutableSetOf()) { it.parent_id }
         } while (going.removeAll(held))
-        // Of those going, the ones with logged time stay as stubs, and so does every parent of a stub.
-        val logged =
-            db.timeEntryQueries
-                .selectLoggedItemIds()
-                .executeAsList()
-                .mapNotNullTo(mutableSetOf()) { it.substr }
-        val stubbed = going.filterTo(mutableSetOf()) { it in logged }
-        do {
-            val parents =
-                items
-                    .filter { it.id in stubbed || it.id in stubs.items }
-                    .mapNotNull { it.parent_id }
-                    .filter { it in going }
-        } while (stubbed.addAll(parents))
+        val stubbed = stubsAmong(items, going, stubs.items)
         val erased = going - stubbed
 
         val kept = items.filter { it.id !in erased }
@@ -117,6 +105,28 @@ internal class TrashPurge(
                 .map { it.id }
                 .partition { it in usedByStubs }
         return erase(erased, erasedProjects.toSet(), stubbed, stubbedProjects.toSet())
+    }
+
+    /** Of the items [going], those with logged time, and every parent of a stub, new or [old]. */
+    private fun stubsAmong(
+        items: List<ItemRow>,
+        going: Set<String>,
+        old: Set<String>,
+    ): Set<String> {
+        val logged =
+            db.timeEntryQueries
+                .selectLoggedItemIds()
+                .executeAsList()
+                .mapNotNullTo(mutableSetOf()) { it.substr }
+        val stubbed = going.filterTo(mutableSetOf()) { it in logged }
+        do {
+            val parents =
+                items
+                    .filter { it.id in stubbed || it.id in old }
+                    .mapNotNull { it.parent_id }
+                    .filter { it in going }
+        } while (stubbed.addAll(parents))
+        return stubbed
     }
 
     private fun erase(
