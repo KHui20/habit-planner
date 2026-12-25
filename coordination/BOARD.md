@@ -92,6 +92,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 ### T-023
 - Per timed item: reminder off by default; "At start" or N minutes before (nullable `item.reminder_minutes_before`, schema v3 part 2, same migration rules).
 - Android: notification at the right instant (exact alarm if permitted, otherwise inexact with a note in Settings); re-scheduled after reboot, time change, time-zone change, day-start change and any edit/cascade/move that changes the start; cancelled for done, skipped, moved or deleted lines. Android 13+ requests POST_NOTIFICATIONS on first use.
+- (D58) On the first app start (Android), if exact alarms are not allowed, a one-time prompt asks the user to turn on "Alarms & reminders", with a button to that system setting and a way to dismiss; never shown when already allowed or on desktop. (D59) An unticked line reminds even if the task is marked done by import.
 - Acceptance 3 of the white paper's T-023 line passes.
 
 ### T-024

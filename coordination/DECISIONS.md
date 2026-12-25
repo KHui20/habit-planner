@@ -69,3 +69,5 @@ Format: `D# | date | decision | consequences`.
 | D55 | 2026-12-25 | The 30-day purge applies strictly to items already deleted before 0.2.0: anything older than 30 days is erased at first start | Kyle chose this after being told it happens before he can see them; logged time stays in Stats |
 | D56 | 2026-12-25 | The purge keeps trusting the device clock (no two-opening safeguard) | A clock set 31-365 days ahead erases recent trash early; accepted |
 | D57 | 2026-12-25 | An erased item that has logged time keeps its name, project and type, so Stats and export stay readable | Everything else about it is erased; T-022 rework, affects T-024 |
+| D58 | 2026-12-25 | Exact alarms stay a manual switch (`SCHEDULE_EXACT_ALARM`); the app prompts the user on first start to turn it on, with a button to the system setting | No `USE_EXACT_ALARM`; T-023 |
+| D59 | 2026-12-25 | Reminders follow the day's own tick: an unticked line still reminds even if an import marked the task done | As built |
