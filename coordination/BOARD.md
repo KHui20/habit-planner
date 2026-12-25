@@ -131,4 +131,4 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 ### Notes carried from T-016 testing (not failures)
 - T-012 (sync): merging two devices can leave an OPEN line that still has `completed_at`; Move then Undo move would tick it. Keep `completed_at` in `DayEdits.move` only when status is DONE.
 - T-026/polish: 640 dp landscape cuts the month title to "Decembe..." and opens on the month's first weeks; from code reading (untested), dragging a 02:00 "+1 day" line up slightly lands it at 23:45.
-- Open question for Kyle: a skipped line moved by menu comes back open on Undo move, not skipped (D51 says "exactly as it was").
+- Closed (D53): a skipped line moved by menu comes back open on Undo move.

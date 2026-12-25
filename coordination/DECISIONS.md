@@ -64,3 +64,5 @@ Format: `D# | date | decision | consequences`.
 | D50 | 2026-12-23 | Import: a field absent from the file (notes, due date) keeps the app's value | T-017 as built; the converter omits empty fields |
 | D51 | 2026-12-24 | Undo move brings a line back exactly as it was, including its tick; a ticked line moved to another day arrives there unticked | Ticked lines can be moved by menu or calendar drag; resolves the behaviour-rules §5 vs code disagreement in the rules' favour |
 | D52 | 2026-12-24 | `scripts/gate.sh` runs `check --rerun-tasks` | A cached `desktopTest` could report a false GATE GREEN with a failing test (T-016 round 2); gate now takes about 9 minutes |
+| D53 | 2026-12-25 | A skipped line moved by menu comes back open (not skipped) on Undo move | Current behaviour kept; narrows D51 to ticks |
+| D54 | 2026-12-25 | Build all remaining v0.2 features (T-022 to T-025) and release 0.2.0 (T-026); no interim build | Order as on the board, one task at a time |
