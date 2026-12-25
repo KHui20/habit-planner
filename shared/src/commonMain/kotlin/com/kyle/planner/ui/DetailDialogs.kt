@@ -7,6 +7,7 @@ import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.Input
 import com.kyle.planner.ui.model.Messages
 import com.kyle.planner.ui.model.RepeatDraft
+import com.kyle.planner.ui.model.TrashMessages
 import kotlinx.datetime.LocalDate
 
 /** Every dialog of the item page. */
@@ -36,7 +37,7 @@ fun DetailDialogs(
                 actions.run { Commands.addSubtask(env, item, title) }
             }, onDismiss)
         is DetailDialog.Delete ->
-            ConfirmDialog("Delete “${item.title}”?", Messages.deleteItem(dialog.descendants), "Delete", {
+            ConfirmDialog("Delete “${item.title}”?", TrashMessages.deleteItem(dialog.descendants), "Delete", {
                 actions.run { env.planner.items.delete(item.id) }
             }, onDismiss)
     }

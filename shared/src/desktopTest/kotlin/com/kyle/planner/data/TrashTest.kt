@@ -312,7 +312,9 @@ class TrashTest {
             }
 
             suspend fun totals() =
-                env.planning.stats.summary(thu, thu).let { Triple(it.minutes, it.minutesByDay, it.minutesByItem) }
+                env.planning.stats
+                    .summary(thu, thu)
+                    .let { Triple(it.minutes, it.minutesByDay, it.minutesByItem) }
             val before = totals()
             assertEquals(26, before.first)
 
@@ -407,7 +409,14 @@ class TrashTest {
             env.planner.items.delete(gone.id)
             val items = t.rows("item")
             env.planner.projects.delete("p")
-            assertEquals("P", trash.index().groups().first { it.root.id == gone.id }.blockedByTitle)
+            assertEquals(
+                "P",
+                trash
+                    .index()
+                    .groups()
+                    .first { it.root.id == gone.id }
+                    .blockedByTitle,
+            )
 
             val result = trash.restore(TrashRef("p", true))
 
@@ -432,7 +441,15 @@ class TrashTest {
             assertEquals(listOf(TrashRef("p", true)), trash.index().groups().map { it.root })
             trash.restore(TrashRef("p", true))
             env.planner.items.delete(parent.id)
-            assertEquals(listOf(parent.id, child.id), trash.index().groups().single().members.map { it.ref.id })
+            assertEquals(
+                listOf(parent.id, child.id),
+                trash
+                    .index()
+                    .groups()
+                    .single()
+                    .members
+                    .map { it.ref.id },
+            )
         }
 
     @Test

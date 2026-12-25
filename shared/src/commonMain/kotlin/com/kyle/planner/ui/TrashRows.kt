@@ -10,18 +10,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.kyle.planner.data.TrashGroup
 import com.kyle.planner.data.TrashRef
+import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.planning.CalendarLine
 import com.kyle.planner.planning.Ghost
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Format
-import com.kyle.planner.ui.model.Messages
+import com.kyle.planner.ui.model.TrashMessages
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -40,7 +43,12 @@ internal fun rememberDeletedLines(
         if (show) {
             env.planning.calendar
                 .observe(date, date, withDeleted = true)
-                .map { range -> range.days.single().ghosts.filter { it.ghost == Ghost.DELETED } }
+                .map { range ->
+                    range.days
+                        .single()
+                        .ghosts
+                        .filter { it.ghost == Ghost.DELETED }
+                }
         } else {
             flowOf(emptyList())
         }
@@ -51,7 +59,7 @@ internal fun restore(
     env: AppEnv,
     actions: UiActions,
     ref: TrashRef,
-) = actions.run { actions.say(Messages.restored(env.planner.trash.restore(ref))) }
+) = actions.run { actions.say(TrashMessages.restored(env.planner.trash.restore(ref))) }
 
 /** The day's deleted lines, greyed, below everything else. */
 @Composable
@@ -113,8 +121,57 @@ internal fun HiddenLineDialog(
         val to = line.occurrence.movedTo?.let { Dates.shortDate(it) } ?: "another day"
         ConfirmDialog("“$title” was moved", "It was moved to $to.", "Undo move", {
             host.actions.run {
-                if (!host.env.planning.days.undoMove(id, line.occurrence.date)) host.actions.say("Can't undo")
+                if (!host.env.planning.days
+                        .undoMove(id, line.occurrence.date)
+                ) {
+                    host.actions.say("Can't undo")
+                }
             }
         }, onDismiss)
+    }
+}
+
+@Composable
+internal fun rememberTrash(
+    env: AppEnv,
+    show: Boolean,
+): State<List<TrashGroup>> =
+    rememberFlow(emptyList(), env, show) {
+        if (show) {
+            env.planner.trash
+                .observe()
+                .map { it.groups() }
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+/**
+ * The trash at the end of the list, the latest delete first: what was deleted together is listed together, with one
+ * Restore for all of it on its first row.
+ */
+@Composable
+internal fun PlanTrash(
+    host: PlanHost,
+    groups: List<TrashGroup>,
+) {
+    if (groups.isEmpty()) return
+    SectionHeader("Deleted", inset = false)
+    groups.forEach { group ->
+        group.members.forEach { member ->
+            key("trash", member.ref) {
+                val root = member.ref == group.root
+                val kind =
+                    when {
+                        member.ref.isProject -> "Project"
+                        member.item?.kind == ItemKind.HABIT -> "Habit"
+                        else -> null
+                    }
+                val blocked = group.blockedByTitle?.takeIf { root }?.let(TrashMessages::restoreFirst)
+                val note = listOfNotNull(kind, blocked).joinToString(" · ").ifEmpty { null }
+                val onRestore = if (root) ({ restore(host.env, host.actions, group.root) }) else null
+                TrashRow(member.title, note, member.ref.id, onRestore, member.depth)
+            }
+        }
     }
 }

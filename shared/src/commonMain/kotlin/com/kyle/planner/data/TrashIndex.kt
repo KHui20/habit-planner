@@ -50,8 +50,6 @@ class TrashIndex(
                 items.filter { it.deleted }.map { TrashRef(it.id) }
         ).associateWith(::findRoot)
 
-    fun isDeleted(ref: TrashRef): Boolean = ref in rootOfDeleted
-
     /** The root of the group [ref] was deleted with; null if it is not deleted. */
     fun rootOf(ref: TrashRef): TrashRef? = rootOfDeleted[ref]
 

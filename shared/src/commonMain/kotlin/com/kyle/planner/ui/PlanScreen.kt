@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +61,6 @@ import com.kyle.planner.ui.model.Format
 import com.kyle.planner.ui.model.Messages
 import com.kyle.planner.ui.model.PlanRow
 import com.kyle.planner.ui.model.QuickAddDraft
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
 private const val FAB_SPACE = 88
@@ -205,45 +202,6 @@ private fun PlanList(
         PlanRows(host, rowsOf(emptyList(), habits))
         PlanTrash(host, trash)
         Spacer(Modifier.height(FAB_SPACE.dp))
-    }
-}
-
-@Composable
-private fun rememberTrash(
-    env: AppEnv,
-    show: Boolean,
-): State<List<TrashGroup>> =
-    rememberFlow(emptyList(), env, show) {
-        if (show) env.planner.trash.observe().map { it.groups() } else flowOf(emptyList())
-    }
-
-/**
- * The trash at the end of the list, the latest delete first: what was deleted together is listed together, with one
- * Restore for all of it on its first row.
- */
-@Composable
-private fun PlanTrash(
-    host: PlanHost,
-    groups: List<TrashGroup>,
-) {
-    if (groups.isEmpty()) return
-    SectionHeader("Deleted", inset = false)
-    groups.forEach { group ->
-        group.members.forEach { member ->
-            key("trash", member.ref) {
-                val root = member.ref == group.root
-                val kind =
-                    when {
-                        member.ref.isProject -> "Project"
-                        member.item?.kind == ItemKind.HABIT -> "Habit"
-                        else -> null
-                    }
-                val blocked = group.blockedByTitle?.takeIf { root }?.let(Messages::restoreFirst)
-                val note = listOfNotNull(kind, blocked).joinToString(" · ").ifEmpty { null }
-                val onRestore = if (root) ({ restore(host.env, host.actions, group.root) }) else null
-                TrashRow(member.title, note, member.ref.id, onRestore, member.depth)
-            }
-        }
     }
 }
 

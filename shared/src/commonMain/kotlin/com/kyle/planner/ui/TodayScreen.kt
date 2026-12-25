@@ -344,8 +344,7 @@ private fun DayContent(
     }
 }
 
-private fun DayPlan.withoutMoved(): DayPlan =
-    copy(timed = timed.filterNot { it.readOnly }, untimed = untimed.filterNot { it.readOnly })
+private fun DayPlan.withoutMoved(): DayPlan = copy(timed = timed.filterNot { it.readOnly }, untimed = untimed.filterNot { it.readOnly })
 
 @Composable
 private fun MissedRow(

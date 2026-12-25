@@ -1,7 +1,6 @@
 package com.kyle.planner.ui.model
 
 import com.kyle.planner.data.TRASH_DAYS
-import com.kyle.planner.data.repo.RestoreResult
 import com.kyle.planner.domain.ProjectContents
 import com.kyle.planner.importing.ImportParseResult
 import com.kyle.planner.importing.ImportSummary
@@ -38,34 +37,6 @@ object Messages {
         return "It has $tasks$habits (subtasks, scheduled and done ones included). The project and everything in it " +
             "go to the trash. You can restore them for $TRASH_DAYS days (Settings, Show deleted). Logged time stays in stats."
     }
-
-    /** The item delete confirmation; [subtasks] go with it. */
-    fun deleteItem(subtasks: Int): String {
-        val also =
-            when (subtasks) {
-                0 -> ""
-                1 -> "Its 1 subtask is deleted too. "
-                else -> "Its $subtasks subtasks are deleted too. "
-            }
-        val what = if (subtasks == 0) "It goes" else "They go"
-        return "$also$what to the trash. You can restore for $TRASH_DAYS days (Settings, Show deleted). " +
-            "Logged time stays in stats."
-    }
-
-    fun restored(result: RestoreResult): String =
-        when (result) {
-            is RestoreResult.Restored -> {
-                val others = result.rows - 1
-                val what = if (result.ref.isProject) "project “${result.title}”" else "“${result.title}”"
-                val noun = if (result.ref.isProject) "task" else "subtask"
-                "Restored $what" + if (others > 0) " with ${count(others, noun)}" else ""
-            }
-            is RestoreResult.Blocked -> restoreFirst(result.title)
-            RestoreResult.Gone -> "Nothing to restore"
-        }
-
-    /** What a row says when something deleted later holds it. */
-    fun restoreFirst(title: String): String = "Restore “$title” first"
 
     /** The import preview, one paragraph each; only what applies. */
     fun importPreview(s: ImportSummary): List<String> =

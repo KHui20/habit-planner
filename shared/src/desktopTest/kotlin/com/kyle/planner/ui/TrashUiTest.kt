@@ -102,7 +102,14 @@ class TrashUiTest {
             tapText("Undo move")
 
             awaitTag(RowTags.tomorrow(task.id))
-            assertEquals(1, data { planning.days.day(THU).lines.size })
+            assertEquals(
+                1,
+                data {
+                    planning.days
+                        .day(THU)
+                        .lines.size
+                },
+            )
         }
 
     @Test
@@ -173,7 +180,13 @@ class TrashUiTest {
             waitUntil("the app is shown", 15_000) {
                 onAllNodes(hasTestTag(UiTags.NAV_TODAY)).fetchSemanticsNodes().isNotEmpty()
             }
-            assertNotNull(runBlocking { env.planner.trash.index().rootOf(TrashRef(task.id)) })
+            assertNotNull(
+                runBlocking {
+                    env.planner.trash
+                        .index()
+                        .rootOf(TrashRef(task.id))
+                },
+            )
             driver.close()
         }
 

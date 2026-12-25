@@ -48,9 +48,11 @@ class GoldenTrashPurgeTest {
                 .executeQuery(null, "SELECT * FROM $table", { cursor ->
                     val rows = mutableSetOf<String>()
                     while (cursor.next().value) {
-                        rows += generateSequence(0) { it + 1 }.map { i -> runCatching { cursor.getString(i) ?: "-" }.getOrNull() }
-                            .takeWhile { it != null }
-                            .joinToString("|")
+                        rows +=
+                            generateSequence(0) { it + 1 }
+                                .map { i -> runCatching { cursor.getString(i) ?: "-" }.getOrNull() }
+                                .takeWhile { it != null }
+                                .joinToString("|")
                     }
                     QueryResult.Value(rows.toSet())
                 }, 0)
