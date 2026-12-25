@@ -14,7 +14,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-020 | R | Rebuild the test suite from the specs, incl. golden-database fixtures | done | orch | T-028 | | 0 | handoffs/T-020-test.md |
 | T-021 | CP1-R | **Kyle: uninstall 0.1.0, install recovered build, run smoke script** | done | kyle | T-020 | needs-kyle | 0 | docs/spec/t021-smoke-script.md |
 | T-018 | v0.2 | Project list: reorder, hide/show arrow, rename, recolour, delete to trash | done | orch | T-021 | | 1 | handoffs/T-018-dev.md, handoffs/T-018-test.md |
-| T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | in-dev | developer | T-016 | | 0 | |
+| T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | in-test | tester | T-016 | | 0 | handoffs/T-022-dev.md |
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | done | orch | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
 | T-016 | v0.2 | Calendar view: month, week, day | done | orch | T-017 | | 1 | handoffs/T-016-dev.md, handoffs/T-016-test.md |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | backlog | developer | T-022 | | 0 | |
