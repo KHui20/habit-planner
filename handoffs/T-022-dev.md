@@ -109,3 +109,78 @@ bash scripts/gate.sh
 
 ## OPEN QUESTIONS
 - None blocking.
+
+# Round 2 (D57: an erased item with logged time keeps its name, project and type)
+
+**red, only from 5 Tester tests** that assert the behaviour D57 changes (below).
+Run on commit ae1799a: `./gradlew check --rerun-tasks --continue`: desktop 589 tests, 5 failures, 4 skipped; Android host
+168, 0 failures; ktlint, detekt and lint pass. (`bash scripts/gate.sh` was run first and stopped at a detekt complexity
+finding, fixed in ae1799a; the same checks were then run with `--continue` so that every task reports.) Release APK
+builds and `tools/check_release_dex.py` passes (0 missing).
+
+Where round 1 above says a purged item loses its title (purge details, golden results, "Known limits" for T-012 and
+T-024), this section replaces it. D56: no clock safeguard was added.
+
+## What the purge does now
+A row is **due** under the same rules as before. A due item is then:
+- **kept as a stub** if it has a time entry that is not itself deleted, or if it is the parent (at any depth) of a stub;
+- **erased** otherwise, as before.
+
+A due project is kept as a stub if a stub item belongs to it, erased if nothing does. A live or not-yet-due parent or
+project is left whole; it becomes a stub later, when it is itself deleted and due, if a stub still points to it.
+
+| | Kept in a stub | Scrubbed / erased |
+|---|---|---|
+| item | id, kind, title, project_id, parent_id, deleted | notes, priority, due date, default time and length, target, sort key, archived, external_id, done_override; its occurrences, schedules |
+| project | id, name, deleted | colour, sort key, archived, external_id, notes |
+| both | the `field_clock` row of `deleted`, and the mark | all other clocks and **all change-log rows** (they hold the old values, titles included) |
+
+**The mark** is a `field_clock` row with field `erased`. It is no field of any entity, so no change can carry it and
+nothing applies it to a column. No schema change: 2.sqm, golden v1/v2/v3 and the schema tests are untouched.
+
+A stub is left alone by every later start. It is not in the trash, "Show deleted" (Plan, Today, Calendar) or any
+picker, `restore` answers `Gone`, and the import does not see it. Stats names its minutes by its title.
+Time entries are never touched, and it is all one transaction, so totals are unchanged.
+
+**Importing the same external_id later** adds a new project or task (the preview counts it as added, not restored).
+The stub and its old minutes stay as they are, so Stats can show two rows with the same name. That is the same as for a
+row that was erased outright.
+
+## Criteria → code
+| Requirement | Where | Test |
+|---|---|---|
+| Stub for items with time, and their parents; project stubs | `data/TrashPurge.kt:73` (`run`), `:154` (`markStub`); `sqldelight/.../Item.sq:49`, `Project.sq:34` (`scrub`), `TimeEntry.sq:46` | TT `anItemWithLoggedTimeKeeps…`, `aLiveParentOfAStub…`; GP `aDeletedProjectGoesBut…` |
+| Not in trash, Show deleted, import; no restore | `data/TrashPurge.kt:32` (`stubs`), `data/repo/TrashRepo.kt:89`, `planning/PlanningStore.kt:99`, `importing/ImportService.kt:45`; pickers, Plan and Today list live rows only | TT `aStubIsNotInTheTrash…`, `anImportWithTheExternalId…` |
+| Minutes under the item's name | `data/repo/ItemRepo.kt:34` (`observeTitles`), `ui/StatsScreen.kt:164` | UI `whatWasDeletedThirtyDaysAgo…` |
+| Idempotent, atomic, totals unchanged | one `writer.transact` (unchanged) | TT `anItemWithLoggedTime…` (second run writes nothing), `loggedMinutes…`, `aFailureRollsTheWholePurgeBack` |
+
+**Behaviour change:** Stats now names deleted items from the day they are deleted, not only once they are stubs.
+Otherwise a name would read "Deleted item" for 30 days and then come back.
+
+**Golden databases** with the second device removed, after adding 5 minutes to `tape` and deleting project `home`, task
+`report` and habit `stretch`: `binned` and `report` are erased; `move, boxes, tape, stretch` and project `home` are
+stubs.
+
+## For later tasks
+- **T-012 (sync):** still no purge once a peer is known. A stub has no change-log rows, so a change-log based first sync
+  would send its time entries but not its name: send stub rows and their marks as state. A change arriving for a stub
+  must be ignored, or must drop the mark if it brings the row back; today it would write the column and leave the mark.
+- **T-024 (export):** for the time log, take titles from **all** item and project rows, stubs included (parent name via
+  `parent_id`, project via `project_id` of the item or an ancestor), with `selectForTotals`. Any export of tasks and
+  projects themselves must leave out `db.stubs()`.
+
+## Tester tests after round 2
+Not edited.
+
+| Test | Why it fails |
+|---|---|
+| `TesterTrashPurgeTest.randomHistoriesEraseExactlyWhatTheOracleSaysAndNothingElseChanges` | oracle expects items with logged time to be erased; they are stubs now |
+| `TesterTrashPurgeTest.aPurgedAndAnUnpurgedTwinStayIndistinguishableThroughLaterUse` | the test forgets only rows that disappeared, so it then tries to restore a stub (`Gone`) |
+| `TesterTrashPurgeTest.aFailureAtAnyWriteStatementErasesNothingAndTheAppGoesOnWorking` | counts 36 erased items; now 12 erased and 24 stubbed |
+| `TesterTrashPurgeTest.aProcessKilledInTheMiddleOfAPurgeLeavesTheDatabaseAsItWas` | same count |
+| `TesterProjectListUiTest.cancellingTheDeleteWritesNothingAndTheCountNamesHabits` (line 804) | waits for "Deleted item"; Stats now shows the task's name, "Paper" |
+
+Checked with a temporary copy of `TesterTrashPurgeTest` whose oracle was taught the stub rules on its own (then
+restored): all 12 tests pass. Random histories: 866 rows erased and 259 stubbed, every table compared row by row, the
+screens and totals the same before and after each purge; the kill and failed-statement tests leave the database as it
+was.
