@@ -81,17 +81,25 @@ class ReminderService(
         withContext(planner.context) {
             val now = clock.now()
             val data = store.loadRange(date, date)
+            // the line as it is now: a reminder exists only if it is open, timed and its item still reminds
             val reminder = Reminders.on(data, itemId, date, clock.zone(data.settings))
-            val due = reminder?.fireAt == fireAt && now >= fireAt - EARLY && now - fireAt <= Reminders.MAX_LATE
-            val item = data.itemsById[itemId]
-            val start = Entries.of(data, itemId, date)?.start
-            val before = item?.reminderMinutesBefore
-            if (!due || item == null || start == null || before == null) {
-                null
-            } else {
-                ReminderNotice(checkNotNull(reminder), item.title, start, before)
-            }
+            val inTime = now >= fireAt - EARLY && now - fireAt <= Reminders.MAX_LATE
+            reminder?.takeIf { it.fireAt == fireAt && inTime }?.let { noticeOf(data, it) }
         }
+
+    private fun noticeOf(
+        data: PlanningData,
+        reminder: Reminder,
+    ): ReminderNotice? {
+        val entry = Entries.of(data, reminder.itemId, reminder.date)
+        val start = entry?.start
+        val before = entry?.item?.reminderMinutesBefore
+        return if (entry == null || start == null || before == null) {
+            null
+        } else {
+            ReminderNotice(reminder, entry.item.title, start, before)
+        }
+    }
 
     private fun load(now: Instant): PlanningData {
         val settings = store.settings()

@@ -42,9 +42,6 @@ object UiTags {
     const val REMINDER_NOTIFICATIONS = "reminder_notifications"
     const val REMINDER_EXACT = "reminder_exact"
 
-    /** One choice of the reminder dialog; null is "Off". */
-    fun reminderChoice(minutesBefore: Int?): String = "reminder_choice_${minutesBefore ?: "off"}"
-
     fun projectHandle(projectId: String): String = "project_handle_$projectId"
 
     fun projectArrow(projectId: String): String = "project_arrow_$projectId"

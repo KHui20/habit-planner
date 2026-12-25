@@ -135,13 +135,13 @@ class ReminderUiTest {
             assertEquals(0, phone.asked, "nothing is asked before a reminder is switched on")
 
             tap(UiTags.option("reminder"))
-            tap(UiTags.reminderChoice(10))
+            tap(UiTags.option("reminder_10"))
             awaitReminder(10)
             awaitText("10 min before")
             assertEquals(1, phone.asked)
 
             tap(UiTags.option("reminder"))
-            tap(UiTags.reminderChoice(0))
+            tap(UiTags.option("reminder_0"))
             awaitReminder(0)
             awaitText("At start")
 
@@ -151,7 +151,7 @@ class ReminderUiTest {
             awaitReminder(90)
 
             tap(UiTags.option("reminder"))
-            tap(UiTags.reminderChoice(null))
+            tap(UiTags.option("reminder_off"))
             awaitReminder(null)
             assertEquals(3, phone.asked, "switching off asks for nothing")
         }
@@ -161,7 +161,7 @@ class ReminderUiTest {
     fun aDeniedPermissionStillSavesAndSaysWhatToDo() =
         onScreen(FakePhone(allow = false)) {
             openReminder()
-            tap(UiTags.reminderChoice(5))
+            tap(UiTags.option("reminder_5"))
             awaitReminder(5)
             awaitText(ReminderMessages.NOTIFICATIONS_OFF)
         }
@@ -183,7 +183,7 @@ class ReminderUiTest {
     fun theDesktopHasTheSettingOnTheItemButNoRemindersSection() =
         onScreen(null) {
             openReminder()
-            tap(UiTags.reminderChoice(15))
+            tap(UiTags.option("reminder_15"))
             awaitReminder(15)
             tap(UiTags.BACK)
             tap(UiTags.NAV_SETTINGS)

@@ -27,6 +27,14 @@ class AndroidDriverFactory internal constructor(
 
     override fun create(): SqlDriver = MigrationGuard(file).create(PlannerDatabase.Schema.version, readVersion) { open() }
 
+    /**
+     * Whether [create] would open an existing database as it is: nothing to create, upgrade or recover. For code that
+     * runs in the background (the reminder receivers), which leaves all of those to the app itself. Never throws.
+     */
+    fun isCurrent(): Boolean =
+        runCatching { file.exists() && file.readMarker() == null && readVersion() == PlannerDatabase.Schema.version }
+            .getOrDefault(false)
+
     companion object {
         const val DB_FILE_NAME = "planner.db"
 

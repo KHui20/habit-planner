@@ -76,7 +76,7 @@ private fun Choice(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .testTag(UiTags.reminderChoice(minutes))
+            .testTag(UiTags.option("reminder_${minutes ?: "off"}"))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

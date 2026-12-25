@@ -14,4 +14,10 @@ class MainActivity : ComponentActivity() {
         val context = applicationContext
         setContent { App(createEnv = { Env.get(context) }) }
     }
+
+    /** Coming back may follow a change the app is not told of, such as exact alarms being allowed or withdrawn. */
+    override fun onResume() {
+        super.onResume()
+        ReminderWork.refresh(applicationContext)
+    }
 }

@@ -15,12 +15,24 @@ object Env {
     private var cached: AppEnv? = null
     private val lock = Mutex()
 
-    suspend fun get(context: Context): AppEnv =
+    suspend fun get(context: Context): AppEnv = lock.withLock { cached ?: open(context.applicationContext) }
+
+    /**
+     * The same for background work, which must never create, upgrade or recover the database: null unless it is already
+     * open or can be opened exactly as it is. Under the same lock, so it never runs beside an upgrade by [get].
+     */
+    suspend fun getIfCurrent(context: Context): AppEnv? =
         lock.withLock {
-            cached
-                ?: AppEnv(
-                    Planner(AndroidDriverFactory(context).create(), Clock.System, SystemTimeZoneProvider),
-                    devicePrefs = SharedDevicePrefs(context),
-                ).also { cached = it }
+            cached ?: if (AndroidDriverFactory(context.applicationContext).isCurrent()) open(context.applicationContext) else null
+        }
+
+    private fun open(context: Context): AppEnv =
+        AppEnv(
+            Planner(AndroidDriverFactory(context).create(), Clock.System, SystemTimeZoneProvider),
+            devicePrefs = SharedDevicePrefs(context),
+        ).also {
+            cached = it
+            // every later write (edit, cascade, move, import, restore, purge, day start) reaches the alarms
+            ReminderWork.follow(context, it)
         }
 }

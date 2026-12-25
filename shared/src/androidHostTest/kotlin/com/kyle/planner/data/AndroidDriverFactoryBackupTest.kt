@@ -89,4 +89,26 @@ class AndroidDriverFactoryBackupTest {
             assertEquals(listOf("planner.db"), dir.toFile().list()!!.toList())
         }
     }
+
+    /** T-023: the reminder receivers open the database only when there is nothing to upgrade or recover. */
+    @Test
+    fun onlyAnUpToDateDatabaseIsOpenedFromTheBackgroundAndAskingChangesNothing() {
+        inTempDir { dir ->
+            val file = dir.resolve("planner.db")
+            val current = com.kyle.planner.db.PlannerDatabase.Schema.version
+            val open = { error("must not be opened") }
+            assertFalse(factory(file, version = current, open = open).isCurrent(), "no database yet")
+            val original = byteArrayOf(4, 5, 6)
+            Files.write(file, original)
+            assertTrue(factory(file, version = current, open = open).isCurrent())
+            assertFalse(factory(file, version = current - 1, open = open).isCurrent(), "needs the upgrade")
+            assertFalse(factory(file, version = current + 1, open = open).isCurrent(), "from a newer build")
+            val unreadable = AndroidDriverFactory(fileBackedDatabase(file.toString()), { error("locked") }, open)
+            assertFalse(unreadable.isCurrent())
+            fileBackedDatabase(file.toString()).writeMarker("2")
+            assertFalse(factory(file, version = current, open = open).isCurrent(), "an upgrade was interrupted")
+            assertContentEquals(original, Files.readAllBytes(file))
+            assertEquals(listOf("planner.db", "planner.db.migrating"), dir.toFile().list()!!.sorted())
+        }
+    }
 }

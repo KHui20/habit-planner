@@ -263,7 +263,11 @@ class ReminderServiceTest {
             val env = AppEnv(planner)
             item("a")
             timed("a")
-            val line = planning.days.day(TODAY).lines.single()
+            val line =
+                planning.days
+                    .day(TODAY)
+                    .lines
+                    .single()
             Commands.copyTo(env, line, day(1))
             val times = alarms()
             assertEquals(listOf("12-24T08:50", "12-25T08:50"), times.map { it.substringAfter(' ') }.sorted())
@@ -276,8 +280,7 @@ class ReminderServiceTest {
     @Test
     fun anImportThatFinishesATaskCancelsItsLinesAndLeavesTheReminderSetting(): Unit =
         runBlocking {
-            fun file(done: Boolean) =
-                ImportFile(listOf(ImportProject("x:p", "P", tasks = listOf(ImportTask("x:t", "T", done = done)))))
+            fun file(done: Boolean) = ImportFile(listOf(ImportProject("x:p", "P", tasks = listOf(ImportTask("x:t", "T", done = done)))))
             planning.importer.apply(file(false))
             val task =
                 planner.items
@@ -350,6 +353,7 @@ class ReminderServiceTest {
             item("a")
             val seen = Channel<Unit>(Channel.UNLIMITED)
             val job = launch(start = CoroutineStart.UNDISPATCHED) { planning.reminders.observeChanges().collect { seen.send(Unit) } }
+
             suspend fun next() = withTimeout(5_000) { seen.receive() }
             next()
             timed("a")

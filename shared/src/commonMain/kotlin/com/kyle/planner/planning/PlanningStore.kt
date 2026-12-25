@@ -138,21 +138,16 @@ class PlanningStore(
     fun observeRange(
         from: LocalDate,
         to: LocalDate,
-    ): Flow<PlanningData> =
-        combine(rangeTriggers()) { }
-            .conflate()
-            .map { withContext(planner.context) { loadRange(from, to) } }
+    ): Flow<PlanningData> = observeChanges().map { withContext(planner.context) { loadRange(from, to) } }
 
     /** Emits at the start and after every change to what [loadRange] reads. */
-    fun observeChanges(): Flow<Unit> = combine(rangeTriggers()) { }.conflate()
-
-    private fun rangeTriggers(): List<Flow<Any>> =
-        listOf(
+    fun observeChanges(): Flow<Unit> =
+        combine(
             db.itemQueries.selectLive().asFlow(),
             db.scheduleQueries.selectLive().asFlow(),
             db.occurrenceQueries.selectOpen().asFlow(),
             db.settingsQueries.selectById(SettingsSpec.SINGLETON_ID).asFlow(),
-        )
+        ) { _, _, _, _ -> }.conflate()
 
     fun loadAll(): PlanningData = load(FIRST_DATE, LAST_DATE)
 
