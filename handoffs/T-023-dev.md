@@ -1,0 +1,111 @@
+# T-023 — Dev handoff (round 1)
+
+Branch: `t-023-reminders` · Gate: red, only from 12 Tester tests that do not yet expect the new column (below). `check --rerun-tasks
+--continue`: every other task passes. Release build and `check_release_dex.py` pass.
+
+Paths: `S/` = `shared/src/commonMain/kotlin/com/kyle/planner/`, `SQL/` = `shared/src/commonMain/sqldelight/com/kyle/planner/db/`,
+`A/` = `androidApp/src/main/kotlin/com/kyle/planner/android/`. Tests: `R` = `commonTest .../planning/RemindersTest.kt`,
+`RS` = `desktopTest .../planning/ReminderServiceTest.kt`, `RU` = `desktopTest .../ui/ReminderUiTest.kt`.
+
+## Acceptance criteria → implementation
+
+| Criterion | Where (file:line) | Unit test |
+|---|---|---|
+| Reminder off by default; "At start" or N minutes before (1 to 1440) | `S/domain/Item.kt:26,32,42`; row on the item page `S/ui/ItemDetailSections.kt:68`; dialog `S/ui/ReminderDialog.kt` | RU `aReminderIsOffByDefaultAndCanBeSetChangedAndSwitchedOff` |
+| Nullable `item.reminder_minutes_before`, v3 part 2 (version stays 3; v1, v2 golden files untouched; v3 regenerated) | `SQL/2.sqm:6`, `SQL/Item.sq:23` | `GoldenV3MigrationTest`, `SchemaFromApkTest`, `QueriesFromApkTest`, golden-database test |
+| Logged and synced like other fields (a cleared value is logged as null); scrubbed in purge stubs; kept by a task copy, not given to a new subtask | `S/data/ItemSpec.kt:22`, `FieldMappers.kt:50`, `RowMappers.kt:44`, `Writer.kt:187`, `SQL/Item.sq:54`, `S/ui/model/Commands.kt:51` | RS `aChangedOrCleared...`, `aStubLeftByThePurge...`, `aCopyOfATask...` |
+| Which alarms should exist: one pure function | `S/planning/Reminders.kt:121` (`upcoming`), `:143` (`plan`) | R (all) |
+| Logical day, day start, "+1 day" lines, DST | `Reminders.kt:88` | R `timesBeforeTheDayStart...`, `aClockChangeKeepsTheWallClockTime` |
+| Projected (unstored) repeat lines; scheduling writes nothing | `Reminders.kt:133`; `S/planning/ReminderService.kt:53` reads only | R `projectedLines...`; RS `schedulingAndItsProjectedLinesWriteNothing` |
+| Never fires for done, skipped, moved, removed, deleted, untimed or archived | `Reminders.kt:99-110` | R `offUntimedDone...`; RS `acceptance3...`, `skipRemoveAndATrashedProjectCancel` |
+| Never set for the past; a due, maybe undelivered alarm is not cancelled | `Reminders.kt:134,152-161` | R `nothingPast...`, `anAlarmThatIsDue...` |
+| Re-scheduled after every edit, cascade, move, import, restore, purge, day-start or time-zone setting | DB observer: `S/planning/PlanningStore.kt:144`, `A/Env.kt:29`, `A/ReminderWork.kt:16` | RS `changesAreAnnounced...`, `theDayStart...`, `anImport...` |
+| ... after reboot, app update, time change, time-zone change, exact-alarm permission granted | `A/ReminderReceivers.kt:46-68`, manifest `:29-39`; also `A/MainActivity.kt:19` | RS `acceptance3...` (reboot), `aChangeOfTheDeviceZone...` (logic only; receivers need the phone) |
+| Repeating items keep firing with the app unopened | each fired alarm and a daily inexact top-up reschedule 30 days ahead: `ReminderService.kt:68`, `A/ReminderReceivers.kt:15-31`, `A/AndroidAlarms.kt:59` | RS `aRepeatingItem...`, `aFarOneOff...` |
+| Alarm limit; stale alarms cancelled | at most 100 (`Reminders.kt:62`); set alarms remembered in SharedPreferences `reminder_alarms` (`A/AndroidAlarms.kt:30-37,53`) | R `onlyTheSoonestAreSet...` |
+| Exact alarm if permitted, else inexact with a note in Settings | `A/AndroidAlarms.kt:39-51`; `S/ui/ReminderSection.kt` | RU `settingsSaysWhen...` (fake phone) |
+| POST_NOTIFICATIONS on first use (Android 13+), message if denied | `S/ui/DetailDialogs.kt:28-35`, `shared/src/androidMain/.../ui/ReminderPlatform.android.kt:39` | RU `aDeniedPermission...` (fake phone) |
+| Channel; tap opens the app; lock screen private; no user content in logs | `A/ReminderNotifications.kt` (no logging anywhere in the new code) | phone only |
+| Receivers never migrate; fail quietly if the DB is mid-migration or unreadable | `A/Env.kt:24`, `AndroidDriverFactory.kt:34` (`isCurrent`), `A/ReminderWork.kt:47` | `AndroidDriverFactoryBackupTest.onlyAnUpToDateDatabase...` |
+| A fired alarm shows only if it still stands (checked again against the DB) | `ReminderService.kt:76` | RS `aFiredAlarmShows...` |
+| Acceptance 3 (08:50 for 09:00 minus 10; cascade; reboot; done, moved, deleted) | as above | RS `acceptance3FiresAtEightFifty...` |
+| Manifest components checked under R8 | `android:name` first; `check_release_dex.py` lists `ReminderAlarmReceiver` and `ReminderSystemReceiver` as ok, 0 missing | release build |
+
+Desktop: no notifications; the Reminder row is on the item page, the Settings section is hidden.
+No new library. No version change.
+
+## Choices made
+
+- Reminders follow each line as Today shows it. Hiding a project's list on the Plan tab does not silence it.
+- An import that states a task is done unticks or ticks only what D47 says. A line that still shows unticked (a
+  repeating task, or a day added after the import) still reminds.
+- Only `SCHEDULE_EXACT_ALARM` is declared (the user allows it under "Alarms & reminders"; on Android 14+ a new install
+  starts without it, so reminders are inexact until allowed).
+- `Writer.putChanged` now writes a cleared optional field to the change log as null (needed to sync "reminder off").
+
+## Files changed
+
+- `SQL/2.sqm`, `SQL/Item.sq`, golden `v3/planner.db` — the column.
+- `S/domain/Item.kt`, `S/data/{ItemSpec,FieldMappers,RowMappers,Writer}.kt` — the field.
+- `S/planning/{Reminders,ReminderService}.kt` (new), `PlanningStore.kt`, `Planning.kt`.
+- `S/ui/{ReminderDialog,ReminderPlatform,ReminderSection}.kt`, `ui/model/ReminderMessages.kt` (new);
+  `DetailDialogs, ItemDetailScreen, ItemDetailSections, ScreenModels, SettingsScreen, Tags` — the setting.
+- `shared/src/{androidMain,desktopMain}/.../ui/ReminderPlatform.*.kt`, `AndroidDriverFactory.kt` (`isCurrent`).
+- `A/{AndroidAlarms,ReminderNotifications,ReminderReceivers,ReminderWork}.kt` (new), `Env.kt`, `MainActivity.kt`,
+  manifest, `res/drawable/ic_reminder.xml`.
+- Developer tests updated for the new column: `SchemaFromApkTest`, `QueriesFromApkTest`, `GoldenV3MigrationTest`.
+
+## Tester tests that now fail (not edited; D46)
+
+All 12 (of 626 in `:shared:desktopTest`; 181 Android host tests pass) come from `item.reminder_minutes_before`. In a
+scratch clone, adding only that column to the four files' expectations made all 35 tests in those classes pass.
+
+| File (`shared/src/desktopTest/kotlin/com/kyle/planner/`) | Failing | Expectation to extend |
+|---|---|---|
+| `db/TesterSchemaMigrationTest.kt:56` | 2 | add `"reminder_minutes_before INTEGER"` to the `item` columns |
+| `data/TesterV3MigrationTest.kt:113` | 6 | add `reminder_minutes_before` to `added["item"]` |
+| `planning/TesterProjectListTest.kt:65` | 1 | add it to `V3_COLUMNS["item"]` |
+| `data/TesterTrashPurgeTest.kt:131` | 3 | add `"reminder_minutes_before" to null` to `SCRUBBED_ITEM` |
+
+## How to run
+
+```
+bash scripts/gate.sh
+./gradlew :shared:desktopTest --tests '*Reminder*'
+./gradlew :androidApp:assembleRelease && python3 tools/check_release_dex.py \
+  androidApp/build/outputs/apk/release/androidApp-release.apk androidApp/build/outputs/mapping/release/mapping.txt
+```
+
+## Verified only on a phone (no emulator here)
+
+The permission prompt, the notification itself and its icon, lock-screen hiding, tap-to-open, exact and inexact
+timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and the two settings links.
+
+## Phone test (about 5 minutes, plus one reboot)
+
+1. On Today, add a task that starts about 4 minutes from now. Open it, tap Reminder, choose "At start"; allow
+   notifications when asked.
+2. Settings › Reminders: if "Exact alarms" is Off, tap it and allow "Alarms & reminders".
+3. Lock the phone. At the start time a notification with the title and "Starts now (HH:mm)" appears. Tap it: the app opens.
+4. Add another starting in 4 minutes with "At start", then tick it at once: nothing rings.
+5. Add one starting in 8 minutes, "5 min before". Restart the phone and unlock it, do not open the app: it rings
+   3 minutes before the start.
+6. Add one starting in 5 minutes with a reminder, then change its time to 10 minutes later: it rings only at the new time.
+
+## Known limits / follow-ups
+
+- Force-stopping the app, or withdrawing "Alarms & reminders", drops alarms until the app is opened again.
+- Nothing rings between a restart and the first unlock. After an update that changes the database, nothing rings until
+  the app has been opened once (receivers do not migrate).
+- Inexact alarms can be several minutes late or more; in deep sleep Android also spaces even exact ones about 9 minutes apart.
+- A reminder missed while the phone was off is not shown afterwards; one delivered over 12 hours late is dropped.
+- A times-per-week habit still reminds after the week's quota is met.
+- Lines pushed more than 7 days past their own date are not looked at.
+- A development database already at v3 (from a T-017 or T-022 build) lacks the new column, because `2.sqm` changed
+  inside the unreleased v3. Released data (v2) migrates normally.
+
+## OPEN QUESTIONS
+
+- Should a task that an import marked done, but whose line shows unticked, stay quiet? (Now: it reminds.)
+- Android 14+: keep the one-time "Alarms & reminders" switch, or declare `USE_EXACT_ALARM` (granted at install, but
+  Google Play limits it to alarm and calendar apps)? (Now: the switch.)
