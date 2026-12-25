@@ -31,6 +31,10 @@ class FileDevicePrefs(
         get() = SHOW_MOVED in on
         set(value) = switch(SHOW_MOVED, value)
 
+    override var exactAlarmsAsked: Boolean
+        get() = EXACT_ALARMS_ASKED in on
+        set(value) = switch(EXACT_ALARMS_ASKED, value)
+
     private fun switch(
         name: String,
         value: Boolean,
@@ -63,5 +67,6 @@ class FileDevicePrefs(
         const val OPTIONS_FILE_NAME = "view-options.txt"
         private const val SHOW_DELETED = "show-deleted"
         private const val SHOW_MOVED = "show-moved"
+        private const val EXACT_ALARMS_ASKED = "exact-alarms-asked"
     }
 }

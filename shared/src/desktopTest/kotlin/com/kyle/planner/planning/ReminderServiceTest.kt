@@ -293,9 +293,21 @@ class ReminderServiceTest {
             assertEquals(emptyList(), alarms())
             assertEquals(0, planner.items.get(task.id)?.reminderMinutesBefore)
 
-            // added to another day after the import: that line shows unticked, so it reminds
+            // D59: added to another day after the import, that line shows unticked, so it reminds
             timed(task.id, date = day(1))
             assertEquals(1, alarms().size)
+
+            // D59: and so do the days of a repeating task that show unticked
+            planner.schedules.create(Schedule("s", task.id, Recurrence.Daily, day(2), endDate = day(3)))
+            planner.items.update(task.id) { it.copy(defaultStartTime = at(9)) }
+            planning.importer.apply(file(true))
+            val today =
+                planning.days
+                    .day(TODAY)
+                    .lines
+                    .single()
+            assertEquals(OccurrenceStatus.DONE, today.status, "the import's done state stands")
+            assertEquals(3, alarms().size)
         }
 
     @Test

@@ -3,6 +3,10 @@
 package com.kyle.planner.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
@@ -13,11 +17,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import com.kyle.planner.data.DatabaseOpenException
 import com.kyle.planner.data.JvmDriverFactory
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.TestClock
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Commands
+import com.kyle.planner.ui.model.DevicePrefs
+import com.kyle.planner.ui.model.InMemoryDevicePrefs
 import com.kyle.planner.ui.model.QuickAddDraft
 import com.kyle.planner.ui.model.ReminderMessages
 import kotlinx.coroutines.runBlocking
@@ -55,18 +62,37 @@ private class FakePhone(
 private class ReminderScreen(
     val ui: ComposeUiTest,
     phone: ReminderPlatform?,
+    val prefs: DevicePrefs,
+    failure: String?,
 ) {
     private val folder = Files.createTempDirectory("reminder-ui")
     private val ids = AtomicInteger()
     private val driver = JvmDriverFactory(folder.resolve("planner.db")).create()
     val env =
-        AppEnv(Planner(driver, TestClock(UI_NOW), { TimeZone.UTC }, ids = { "r-${ids.incrementAndGet()}" }), { TimeZone.UTC })
+        AppEnv(
+            Planner(driver, TestClock(UI_NOW), { TimeZone.UTC }, ids = { "r-${ids.incrementAndGet()}" }),
+            { TimeZone.UTC },
+            prefs,
+        )
     val task = runBlocking { Commands.quickAdd(env, QuickAddDraft(title = "Call", start = "09:00"), THU) }
+
+    private var session by mutableStateOf(0)
 
     init {
         ui.setContent {
-            CompositionLocalProvider(LocalReminderPlatformOverride provides phone) { App(darkTheme = false) { env } }
+            key(session) {
+                CompositionLocalProvider(LocalReminderPlatformOverride provides phone) {
+                    App(darkTheme = false) { if (failure == null) env else throw DatabaseOpenException(failure, null) }
+                }
+            }
         }
+    }
+
+    /** The screen built anew over the same choices, as after a rotation or a new start. */
+    fun rebuild() {
+        ui.waitForIdle()
+        session++
+        ui.waitForIdle()
     }
 
     fun close() = driver.close()
@@ -113,9 +139,11 @@ private class ReminderScreen(
 
 private fun onScreen(
     phone: ReminderPlatform?,
+    prefs: DevicePrefs = InMemoryDevicePrefs(),
+    failure: String? = null,
     body: ReminderScreen.() -> Unit,
 ) = runDesktopComposeUiTest(width = 420, height = 900) {
-    val screen = ReminderScreen(this, phone)
+    val screen = ReminderScreen(this, phone, prefs, failure)
     try {
         screen.body()
     } finally {
@@ -169,7 +197,7 @@ class ReminderUiTest {
     @Test
     fun settingsSaysWhenRemindersAreBlockedOrMayBeLate() {
         val phone = FakePhone(notificationsBlocked = true, exactAlarmsBlocked = true)
-        onScreen(phone) {
+        onScreen(phone, InMemoryDevicePrefs().apply { exactAlarmsAsked = true }) {
             tap(UiTags.NAV_SETTINGS)
             awaitText("Reminders may arrive late")
             awaitText("Reminders cannot show")
@@ -178,6 +206,66 @@ class ReminderUiTest {
             assertEquals(listOf("notifications", "exact"), phone.opened)
         }
     }
+
+    @Test
+    fun aPhoneWithoutExactAlarmsIsAskedOnceAndNotNowIsFinal() {
+        val phone = FakePhone(exactAlarmsBlocked = true)
+        onScreen(phone) {
+            await(UiTags.EXACT_PROMPT)
+            rebuild()
+            await(UiTags.EXACT_PROMPT)
+            assertEquals(false, prefs.exactAlarmsAsked, "a rebuild is not an answer")
+            tap(UiTags.EXACT_PROMPT_LATER)
+            assertEquals(false, exists(UiTags.EXACT_PROMPT))
+            assertEquals(true, prefs.exactAlarmsAsked)
+            rebuild()
+            await(UiTags.FAB)
+            assertEquals(false, exists(UiTags.EXACT_PROMPT))
+            assertEquals(emptyList(), phone.opened)
+            assertEquals(0, phone.asked, "the notification permission waits for the first reminder")
+        }
+    }
+
+    @Test
+    fun openSettingsOpensThemAndIsFinalToo() {
+        val phone = FakePhone(exactAlarmsBlocked = true)
+        onScreen(phone) {
+            tap(UiTags.EXACT_PROMPT_OPEN)
+            assertEquals(listOf("exact"), phone.opened)
+            rebuild()
+            await(UiTags.FAB)
+            assertEquals(false, exists(UiTags.EXACT_PROMPT))
+        }
+    }
+
+    @Test
+    fun aPhoneThatAllowsExactAlarmsAtTheFirstStartIsNeverAsked() {
+        val phone = FakePhone()
+        onScreen(phone) {
+            await(UiTags.FAB)
+            ui.waitUntil("settled", WAIT_MS) { prefs.exactAlarmsAsked }
+            phone.exactAlarmsBlocked = true // withdrawn later
+            rebuild()
+            await(UiTags.FAB)
+            assertEquals(false, exists(UiTags.EXACT_PROMPT))
+        }
+    }
+
+    @Test
+    fun theDesktopIsNeverAskedAndNothingIsRecorded() =
+        onScreen(null) {
+            await(UiTags.FAB)
+            assertEquals(false, exists(UiTags.EXACT_PROMPT))
+            assertEquals(false, prefs.exactAlarmsAsked)
+        }
+
+    @Test
+    fun thePromptIsNotPutOverTheScreenOfADatabaseThatDidNotOpen() =
+        onScreen(FakePhone(exactAlarmsBlocked = true), failure = "The upgrade failed") {
+            await(UiTags.OPEN_FAILED)
+            assertEquals(false, exists(UiTags.EXACT_PROMPT))
+            assertEquals(false, prefs.exactAlarmsAsked)
+        }
 
     @Test
     fun theDesktopHasTheSettingOnTheItemButNoRemindersSection() =

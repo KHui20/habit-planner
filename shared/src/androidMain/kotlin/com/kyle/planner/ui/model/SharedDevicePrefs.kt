@@ -6,6 +6,7 @@ private const val FILE = "device_prefs"
 private const val HIDDEN_PROJECTS = "hidden_projects"
 private const val SHOW_DELETED = "show_deleted"
 private const val SHOW_MOVED = "show_moved"
+private const val EXACT_ALARMS_ASKED = "exact_alarms_asked"
 
 /**
  * [DevicePrefs] in the app's SharedPreferences. The constructor reads the file, so build it off the main thread; later
@@ -34,5 +35,11 @@ class SharedDevicePrefs(
         set(value) {
             field = value
             prefs.edit().putBoolean(SHOW_MOVED, value).apply()
+        }
+
+    override var exactAlarmsAsked: Boolean = prefs.getBoolean(EXACT_ALARMS_ASKED, false)
+        set(value) {
+            field = value
+            prefs.edit().putBoolean(EXACT_ALARMS_ASKED, value).apply()
         }
 }

@@ -41,6 +41,9 @@ object UiTags {
     const val REMINDER_MINUTES = "reminder_minutes"
     const val REMINDER_NOTIFICATIONS = "reminder_notifications"
     const val REMINDER_EXACT = "reminder_exact"
+    const val EXACT_PROMPT = "exact_prompt"
+    const val EXACT_PROMPT_OPEN = "exact_prompt_open"
+    const val EXACT_PROMPT_LATER = "exact_prompt_later"
 
     fun projectHandle(projectId: String): String = "project_handle_$projectId"
 

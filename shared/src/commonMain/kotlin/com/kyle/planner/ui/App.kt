@@ -152,6 +152,7 @@ private fun Shell(env: AppEnv) {
         stack = stack + ProjectRef(id)
     }
     SystemBackHandler(stack.isNotEmpty(), back)
+    ExactAlarmPrompt(env.devicePrefs)
     CompositionLocalProvider(LocalActions provides actions, LocalViewOptions provides options) {
         val top = stack.lastOrNull()
         Scaffold(

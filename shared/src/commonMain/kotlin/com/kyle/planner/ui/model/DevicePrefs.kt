@@ -13,6 +13,9 @@ interface DevicePrefs {
 
     /** "Show moved": the "Moved to …" lines are listed, with Undo move. Off by default (D25). */
     var showMoved: Boolean
+
+    /** The one-time prompt for "Alarms & reminders" has been answered, or was not needed (D58). */
+    var exactAlarmsAsked: Boolean
 }
 
 /** Forgets everything when the app closes (tests and previews). */
@@ -20,4 +23,5 @@ class InMemoryDevicePrefs : DevicePrefs {
     override var hiddenProjects: Set<String> = emptySet()
     override var showDeleted: Boolean = false
     override var showMoved: Boolean = false
+    override var exactAlarmsAsked: Boolean = false
 }
