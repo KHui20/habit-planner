@@ -801,7 +801,9 @@ class TesterProjectListUiTest {
             tap(UiTags.NAV_TODAY)
             awaitTag(UiTags.FIRST_HINT)
             tap(UiTags.NAV_STATS)
-            awaitText("Deleted item")
+            // Stats names a deleted item from the day of its deletion (T-022 round 2, D57)
+            awaitText("Paper")
             awaitText("42 min")
+            assertTrue(ui.onAllNodes(hasText("Deleted item", substring = true)).fetchSemanticsNodes().isEmpty())
         }
 }

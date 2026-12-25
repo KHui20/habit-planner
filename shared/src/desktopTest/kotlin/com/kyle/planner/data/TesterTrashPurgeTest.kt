@@ -25,6 +25,7 @@ import com.kyle.planner.importing.ImportFile
 import com.kyle.planner.importing.ImportProject
 import com.kyle.planner.importing.ImportTask
 import com.kyle.planner.planning.Planning
+import com.kyle.planner.planning.PlanningStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -98,36 +99,95 @@ private data class Key(
     val project: Boolean = false,
 )
 
-/** What one purge should erase, worked out from raw rows and the delete times the test itself noted. */
+/**
+ * What one purge should do, worked out from raw rows and the delete times the test itself noted: rows erased, and rows
+ * cut down to a stub (D57: an erased item with logged time keeps name, project and type).
+ */
 private data class Expected(
     val items: Set<String>,
     val projects: Set<String>,
     val schedules: Set<String>,
     val occurrences: Set<String>,
+    val stubbedItems: Set<String>,
+    val stubbedProjects: Set<String>,
 )
 
-/** Everything a purge of [e] may remove; what is left must be byte for byte what was there. */
-private fun Raw.without(e: Expected): Raw =
-    mapValues { (table, rows) ->
-        rows.filterNot { row ->
-            when (table) {
-                "item" -> row["id"] in e.items
-                "project" -> row["id"] in e.projects
-                "occurrence", "schedule" -> row["item_id"] in e.items
-                "change_log", "field_clock" -> {
-                    val id = row.getValue("entity_id")!!
-                    when (row["entity"]) {
-                        "item" -> id in e.items
-                        "project" -> id in e.projects
-                        "occurrence" -> id.substringBeforeLast(':') in e.items
-                        "schedule" -> id in e.schedules
-                        else -> false
-                    }
-                }
-                else -> false
-            }
+/** What a stub may still say about an item or a project. */
+private val KEPT_OF_ITEM = setOf("id", "kind", "title", "project_id", "parent_id", "deleted")
+private val KEPT_OF_PROJECT = setOf("id", "name", "deleted")
+
+/** Every other column, and the value it must have in a stub. */
+private val SCRUBBED_ITEM: RawRow =
+    mapOf(
+        "notes" to "",
+        "priority" to "0",
+        "due_date" to null,
+        "default_start_time" to null,
+        "default_minutes" to null,
+        "target_minutes" to null,
+        "sort_key" to "",
+        "archived" to "0",
+        "external_id" to null,
+        "done_override" to null,
+    )
+private val SCRUBBED_PROJECT: RawRow =
+    mapOf("color" to "0", "archived" to "0", "sort_key" to "", "external_id" to null, "notes" to null)
+
+private fun RawRow.scrubbed(
+    kept: Set<String>,
+    rest: RawRow,
+): RawRow {
+    assertEquals(kept + rest.keys, keys, "a column the stub rules do not know about")
+    return this + rest
+}
+
+private fun Raw.sorted(): Raw = mapValues { (_, rows) -> rows.sortedBy { it.toString() } }
+
+/**
+ * The database a purge of [e] must leave: the erased rows gone, the stubs scrubbed to name, kind, project and parent
+ * with no history but the delete and the stub mark, and everything else byte for byte what was there.
+ */
+private fun Raw.after(e: Expected): Raw {
+    val goneItems = e.items + e.stubbedItems
+    val goneProjects = e.projects + e.stubbedProjects
+
+    fun historyOfGone(row: RawRow): Boolean {
+        val id = row.getValue("entity_id")!!
+        return when (row["entity"]) {
+            "item" -> id in goneItems
+            "project" -> id in goneProjects
+            "occurrence" -> id.substringBeforeLast(':') in goneItems
+            "schedule" -> id in e.schedules
+            else -> false
         }
     }
+    return mapValues { (table, rows) ->
+        when (table) {
+            "item" ->
+                rows
+                    .filterNot { it["id"] in e.items }
+                    .map { if (it["id"] in e.stubbedItems) it.scrubbed(KEPT_OF_ITEM, SCRUBBED_ITEM) else it }
+            "project" ->
+                rows
+                    .filterNot { it["id"] in e.projects }
+                    .map { if (it["id"] in e.stubbedProjects) it.scrubbed(KEPT_OF_PROJECT, SCRUBBED_PROJECT) else it }
+            "occurrence", "schedule" -> rows.filterNot { it["item_id"] in goneItems }
+            "change_log" -> rows.filterNot { historyOfGone(it) }
+            "field_clock" -> {
+                val marks =
+                    rows
+                        .filter { it["field"] == "deleted" }
+                        .filter {
+                            (it["entity"] == "item" && it["entity_id"] in e.stubbedItems) ||
+                                (it["entity"] == "project" && it["entity_id"] in e.stubbedProjects)
+                        }
+                assertEquals(e.stubbedItems.size + e.stubbedProjects.size, marks.size, "a stub without a delete clock")
+                rows.filterNot { historyOfGone(it) } + marks + marks.map { it + ("field" to "erased") + ("value_json" to "true") }
+            }
+            else -> rows
+        }
+    }.sorted()
+}
 
 /** A random app history, with the oracle's own note of when each row was deleted and with what. */
 private class History(
@@ -148,8 +208,15 @@ private class History(
     private var batches = 0
 
     var purged = 0
+    var stubbed = 0
     var restores = 0
     var blocked = 0
+
+    /** Every row the oracle has seen cut down to a stub. */
+    private val stubs = HashSet<Key>()
+
+    /** Those rows and their clocks as the purge left them: nothing the app does later may change them. */
+    private var frozen: Raw = emptyMap()
 
     fun items() = t.driver.table("item")
 
@@ -354,35 +421,108 @@ private class History(
 
     // ---------------- purge ----------------
 
+    /** Items that have a finished time entry that was not itself deleted. */
+    private fun loggedItems(): Set<String> =
+        t.driver
+            .table("time_entry")
+            .filter { it["deleted"] == "0" && it["ended_at"] != null }
+            .mapTo(HashSet()) { it.getValue("occurrence_id")!!.substringBeforeLast(':') }
+
     fun expected(): Expected {
         val items = items()
         val cutoff = t.clock.nowMs - MONTH
 
-        fun old(key: Key) = deletedAt[key]?.let { it <= cutoff } == true
-        val gone =
+        fun old(key: Key) = key !in stubs && deletedAt[key]?.let { it <= cutoff } == true
+        val oldStubItems = stubs.filterNot { it.project }.mapTo(HashSet()) { it.id }
+        val going =
             items
                 .filter { it["deleted"] == "1" && old(Key(it.getValue("id")!!)) }
                 .mapTo(HashSet()) { it.getValue("id")!! }
         do {
-            val held = items.filter { it["id"] !in gone }.mapNotNullTo(HashSet()) { it["parent_id"] }
-        } while (gone.removeAll(held))
-        val used = items.filter { it["id"] !in gone }.mapNotNullTo(HashSet()) { it["project_id"] }
-        val goneProjects =
+            val held =
+                items.filter { it["id"] !in going && it["id"] !in oldStubItems }.mapNotNullTo(HashSet()) { it["parent_id"] }
+        } while (going.removeAll(held))
+        // D57: what has logged time keeps its name; so does whatever a kept name hangs under
+        val logged = loggedItems()
+        val stubbed = going.filterTo(HashSet()) { it in logged }
+        do {
+            val parents =
+                items
+                    .filter { it["id"] in stubbed || it["id"] in oldStubItems }
+                    .mapNotNull { it["parent_id"] }
+                    .filter { it in going }
+        } while (stubbed.addAll(parents))
+        val erased = going - stubbed
+        val stubRows = stubbed + oldStubItems
+        val usedByWhole =
+            items.filter { it["id"] !in erased && it["id"] !in stubRows }.mapNotNullTo(HashSet()) { it["project_id"] }
+        val usedByStubs = items.filter { it["id"] in stubRows }.mapNotNullTo(HashSet()) { it["project_id"] }
+        val (stubbedProjects, erasedProjects) =
             projects()
-                .filter { it["deleted"] == "1" && it["id"] !in used && old(Key(it.getValue("id")!!, true)) }
+                .filter { it["deleted"] == "1" && it["id"] !in usedByWhole && old(Key(it.getValue("id")!!, true)) }
+                .map { it.getValue("id")!! }
+                .partition { it in usedByStubs }
+
+        fun ofGone(table: String) =
+            t.driver
+                .table(table)
+                .filter { it["item_id"] in going }
                 .mapTo(HashSet()) { it.getValue("id")!! }
-        return Expected(
-            gone,
-            goneProjects,
-            t.driver
-                .table("schedule")
-                .filter { it["item_id"] in gone }
-                .mapTo(HashSet()) { it.getValue("id")!! },
-            t.driver
-                .table("occurrence")
-                .filter { it["item_id"] in gone }
-                .mapTo(HashSet()) { it.getValue("id")!! },
+        return Expected(erased, erasedProjects.toSet(), ofGone("schedule"), ofGone("occurrence"), stubbed, stubbedProjects.toSet())
+    }
+
+    private fun stubState(): Raw {
+        fun mine(
+            id: String?,
+            project: Boolean,
+        ) = id != null && Key(id, project) in stubs
+        return mapOf(
+            "item" to items().filter { mine(it["id"], false) },
+            "project" to projects().filter { mine(it["id"], true) },
+            "occurrence" to t.driver.table("occurrence").filter { mine(it["item_id"], false) },
+            "schedule" to t.driver.table("schedule").filter { mine(it["item_id"], false) },
+            "change_log" to t.driver.table("change_log").filter { mine(it["entity_id"], it["entity"] == "project") },
+            "field_clock" to t.driver.table("field_clock").filter { mine(it["entity_id"], it["entity"] == "project") },
         )
+    }
+
+    /** No later operation may change, bring back or lose a stub. */
+    fun checkStubsUntouched() {
+        if (stubs.isNotEmpty()) assertEquals(frozen, stubState(), "a stub was touched")
+    }
+
+    /** A stub is nowhere to be found, and Restore says it is gone and writes nothing. */
+    private suspend fun checkStubsGone() {
+        if (stubs.isEmpty()) return
+        val before = t.driver.raw()
+        val index = planner.trash.index()
+        val listed = index.groups().flatMap { it.members }.map { Key(it.ref.id, it.ref.isProject) }
+        assertEquals(emptyList(), listed.filter { it in stubs }, "a stub is in the trash")
+        val deleted = PlanningStore(planner).loadDeleted(day(-400), day(400))
+        val rows =
+            deleted.data.items.map { it.id } +
+                deleted.data.schedules.map { it.itemId } +
+                deleted.data.occurrences.map { it.itemId }
+        assertEquals(emptyList(), rows.filter { Key(it) in stubs }, "a stub is in Show deleted")
+        for (key in stubs) {
+            val ref = TrashRef(key.id, key.project)
+            assertEquals(null, index.rootOf(ref), "$key")
+            assertEquals(RestoreResult.Gone, planner.trash.restore(ref), "$key")
+            if (key.project) assertEquals(null, planner.projects.get(key.id)) else assertEquals(null, planner.items.get(key.id))
+        }
+        assertEquals(before, t.driver.raw(), "restoring a stub wrote")
+    }
+
+    /** D57 said directly: whatever had logged time still has its name, type, parent and project name. */
+    private suspend fun names(logged: Set<String>): Map<String, List<String?>> {
+        val projectNames = projects().associate { it["id"] to it["name"] }
+        val titles = planner.items.observeTitles().first()
+        return items()
+            .filter { it["id"] in logged }
+            .associate {
+                val id = it.getValue("id")!!
+                id to listOf(titles[id], it["title"], it["kind"], it["parent_id"], it["project_id"], projectNames[it["project_id"]])
+            }
     }
 
     /** Logged minutes from the raw time entries alone: per day, per item and in all. */
@@ -443,14 +583,23 @@ private class History(
         checkMinutes()
         val seen = visible()
         val minutes = rawMinutes()
+        val logged = loggedItems()
+        val named = names(logged)
+        assertEquals(logged.size, named.size, "a row with logged time is already missing")
         val before = t.driver.raw()
 
         val result = planner.trash.purge()
 
         assertEquals(expected.items, result.items, "items erased")
         assertEquals(expected.projects, result.projects, "projects erased")
+        assertEquals(expected.stubbedItems, result.stubbedItems, "items cut to stubs")
+        assertEquals(expected.stubbedProjects, result.stubbedProjects, "projects cut to stubs")
+        assertEquals(expected.schedules, result.schedules)
+        assertEquals(expected.occurrences, result.occurrences)
         val after = t.driver.raw()
-        for (table in ALL_TABLES) assertEquals(before.without(expected).getValue(table), after.getValue(table), "purge: $table")
+        val wanted = before.after(expected)
+        for (table in ALL_TABLES) assertEquals(wanted.getValue(table), after.sorted().getValue(table), "purge: $table")
+        assertEquals(named, names(logged), "a name with logged time was lost")
         assertEquals(minutes, rawMinutes())
         checkMinutes()
         assertEquals(seen, visible(), "what is on screen changed")
@@ -458,10 +607,15 @@ private class History(
         assertEquals(PurgeResult(), planner.trash.purge(), "a second purge erased more")
         assertEquals(after, t.driver.raw(), "a second purge wrote")
         purged += result.items.size + result.projects.size
-        (result.items.map { Key(it) } + result.projects.map { Key(it, true) }).forEach {
+        stubbed += result.stubbedItems.size + result.stubbedProjects.size
+        val cut = result.stubbedItems.map { Key(it) } + result.stubbedProjects.map { Key(it, true) }
+        (result.items.map { Key(it) } + result.projects.map { Key(it, true) } + cut).forEach {
             deletedAt.remove(it)
             batch.remove(it)
         }
+        stubs += cut
+        checkStubsGone()
+        frozen = stubState()
     }
 
     fun checkReferences() {
@@ -528,6 +682,7 @@ class TesterTrashPurgeTest {
     fun randomHistoriesEraseExactlyWhatTheOracleSaysAndNothingElseChanges() =
         run {
             var purged = 0
+            var stubbed = 0
             var restores = 0
             var blocked = 0
             for (seed in 1L..60L) {
@@ -536,6 +691,7 @@ class TesterTrashPurgeTest {
                     repeat(160) { n ->
                         history.step()
                         history.checkReferences()
+                        history.checkStubsUntouched()
                         if (n % 20 == 19) history.purgeAndCheck()
                     }
                     history.t.clock.nowMs += MONTH
@@ -544,11 +700,15 @@ class TesterTrashPurgeTest {
                     throw AssertionError("seed $seed: ${failure.message}", failure)
                 }
                 purged += history.purged
+                stubbed += history.stubbed
                 restores += history.restores
                 blocked += history.blocked
             }
-            println("purge fuzz: erased=$purged restores=$restores blocked=$blocked")
-            assertTrue(purged > 200 && restores > 100 && blocked > 5, "too little reached: $purged $restores $blocked")
+            println("purge fuzz: erased=$purged stubs=$stubbed restores=$restores blocked=$blocked")
+            assertTrue(
+                purged > 200 && stubbed > 100 && restores > 100 && blocked > 5,
+                "too little reached: $purged $stubbed $restores $blocked",
+            )
         }
 
     /** Two identical histories; one purges as it goes. From the screens they must never be told apart. */
@@ -556,6 +716,7 @@ class TesterTrashPurgeTest {
     fun aPurgedAndAnUnpurgedTwinStayIndistinguishableThroughLaterUse() =
         run {
             var purged = 0
+            var stubbed = 0
             for (seed in 200L..230L) {
                 val kept = History(seed, imports = false)
                 val emptied = History(seed, imports = false)
@@ -567,14 +728,18 @@ class TesterTrashPurgeTest {
                         kept.step()
                         emptied.step()
                         if (n % 10 == 9) {
-                            emptied.purged +=
-                                emptied.planner.trash
-                                    .purge()
-                                    .items.size
+                            val result = emptied.planner.trash.purge()
+                            emptied.purged += result.items.size
+                            emptied.stubbed += result.stubbedItems.size
                             // forget in both what the purge took, so that later restores draw from the same rows
                             val left = emptied.items().map { it["id"] }.toSet()
                             val leftProjects = emptied.projects().map { it["id"] }.toSet()
-                            val gone = kept.deletedAt.keys.filter { if (it.project) it.id !in leftProjects else it.id !in left }
+                            // a stub can no longer be restored either (D57), while the twin still could
+                            val cut = result.stubbedItems.map { Key(it) } + result.stubbedProjects.map { Key(it, true) }
+                            val gone =
+                                kept.deletedAt.keys.filter {
+                                    it in cut || if (it.project) it.id !in leftProjects else it.id !in left
+                                }
                             gone.forEach {
                                 kept.deletedAt.remove(it)
                                 emptied.deletedAt.remove(it)
@@ -588,9 +753,10 @@ class TesterTrashPurgeTest {
                     throw AssertionError("seed $seed: ${failure.message}", failure)
                 }
                 purged += emptied.purged
+                stubbed += emptied.stubbed
             }
-            println("twin fuzz: items erased=$purged")
-            assertTrue(purged > 100, "too little erased: $purged")
+            println("twin fuzz: items erased=$purged stubbed=$stubbed")
+            assertTrue(purged > 100 && stubbed > 30, "too little reached: $purged $stubbed")
         }
 
     // ------------------------------------------------ age and clocks -------------------------------------------------
@@ -725,6 +891,39 @@ class TesterTrashPurgeTest {
         planner.projects.delete("p")
     }
 
+    /** The whole job on [fill]: the 12 habits (no time) erased, the 24 tasks and the project cut to stubs (D57). */
+    private fun assertWholeJob(
+        result: PurgeResult,
+        driver: SqlDriver,
+        before: Raw,
+        message: String,
+    ) {
+        fun ids(
+            raw: Raw,
+            table: String,
+            vararg first: Char,
+        ) = raw.getValue(table).filter { it["title"]?.first() in first.toList() }.mapTo(HashSet()) { it.getValue("id")!! }
+        val habits = ids(before, "item", 'h')
+        val tasks = ids(before, "item", 't', 'u')
+        assertEquals(12, habits.size)
+        assertEquals(24, tasks.size)
+        val project =
+            before
+                .getValue("project")
+                .single()
+                .getValue("id")!!
+        assertEquals(habits, result.items, message)
+        assertEquals(emptySet(), result.projects, message)
+        assertEquals(tasks, result.stubbedItems, message)
+        assertEquals(setOf(project), result.stubbedProjects, message)
+        val expected = Expected(habits, emptySet(), result.schedules, result.occurrences, tasks, setOf(project))
+        assertEquals(12, expected.schedules.size, message)
+        assertEquals(36, expected.occurrences.size, message)
+        val after = driver.raw().sorted()
+        val wanted = before.after(expected)
+        for (table in ALL_TABLES) assertEquals(wanted.getValue(table), after.getValue(table), "$message: $table")
+    }
+
     @Test
     fun aFailureAtAnyWriteStatementErasesNothingAndTheAppGoesOnWorking() =
         run {
@@ -749,13 +948,8 @@ class TesterTrashPurgeTest {
                     assertEquals(before, real.raw(), "statement $failAt left something erased")
                     // still usable, and the next try does the whole job
                     planner.items.update("live") { it.copy(title = "still writes") }
-                    assertEquals(
-                        36,
-                        planner.trash
-                            .purge()
-                            .items.size,
-                        "statement $failAt",
-                    )
+                    val next = real.raw()
+                    assertWholeJob(planner.trash.purge(), real, next, "statement $failAt")
                 }
                 // every third statement is enough past the first stretch: the statements repeat per row
                 if (failAt > 30) failAt += 6
@@ -777,7 +971,7 @@ class TesterTrashPurgeTest {
             val whole = readAll(original)
             var killed = 0
             var spilled = 0
-            for (killAt in listOf(1, 2, 3, 10, 40, 90, 150, 220, 300)) {
+            for (killAt in listOf(1, 2, 3, 10, 40, 90, 150, 190, 220, 260, 300, 330)) {
                 val file = dir.resolve("kill-$killAt.db")
                 Files.copy(original, file)
                 val process =
@@ -800,12 +994,7 @@ class TesterTrashPurgeTest {
                 JvmDriverFactory(file).create().let { driver ->
                     assertEquals("ok", driver.strings("PRAGMA integrity_check").single()["0"])
                     val planner = Planner(driver, TestClock(later), { TimeZone.UTC }, context = EmptyCoroutineContext)
-                    assertEquals(
-                        36,
-                        planner.trash
-                            .purge()
-                            .items.size,
-                    )
+                    assertWholeJob(planner.trash.purge(), driver, after, "after the kill at $killAt")
                     driver.close()
                 }
             }
