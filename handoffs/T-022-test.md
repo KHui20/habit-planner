@@ -86,3 +86,63 @@ None.
 - Is it acceptable that a wrong phone date (a month or more ahead) empties the trash early? The alternative is a
   cautious rule, for example erasing only what two starts on different days both find expired.
 - Should purged time keep its item and project name for the export (T-024), which would mean keeping a small stub?
+
+## Round 2 (D57 stubs, D56)
+
+Verdict: PASS · Gate: green twice at `cfc5dfe` (`bash scripts/gate.sh`, all 101 tasks rerun; desktop 596 tests with 4 skipped, Android host 168, 0 failures) · Criteria passed: 5/5, with D57 and D56
+
+Production code at `f0a119f`, unchanged by the Tester. `S` = `.../data/TesterStubTest.kt`; `P` and `U` as above.
+This round replaces limits 1 and 2 and both open questions of round 1: D56 accepts the clock risk, D57 keeps names.
+
+### Tester tests changed (superseded by D57, not regressions)
+Run first on the new code, unedited: exactly these five failed (33 of 38 in those three classes passed).
+
+| Test | Old | New |
+|---|---|---|
+| `P randomHistories…` | every due row is erased, its history gone; tables = before minus those rows | the oracle (its own rules, from D57) splits due rows into erased and stubs; all four result sets, schedules and lines must match; every table = before minus the erased rows, with each stub equal to its old row in name, kind, project, parent and `deleted`, every other column at its empty value (an unknown column fails), no history but the `deleted` clock and the mark. Added: names with logged time survive; no stub is listed, shown or restorable; no later operation changes a stub |
+| `P aPurgedAndAnUnpurgedTwin…` | restore draws from rows still present | also drops stubs from the draw; needs over 30 stubs besides the over 100 erased rows |
+| `P aFailureAtAnyWriteStatement…` | the retry erases 36 | the retry erases the 12 habits, stubs the 24 tasks and the project, and every table is compared row by row |
+| `P aProcessKilled…` | the retry erases 36 (9 kill points) | the same full comparison; 12 kill points, up to statement 330 |
+| `TesterProjectListUiTest.cancellingTheDelete…` | Stats says "Deleted item", "42 min" | Stats says "Paper", "42 min", and no "Deleted item" |
+
+Nothing else was loosened. The old thresholds (over 200 erased, 100 restores, 5 blocked, 100 kills or failures reached)
+stand.
+
+### Attacks on the stubs
+| Attack | Test(s) | Result |
+|---|---|---|
+| Exactly what is kept and scrubbed, history included; parent and project chains; no broken reference; totals by day, item and in all unchanged | P (60 histories: 866 rows erased, 259 stubbed, 615 restores, 22 blocked; twins: 238 and 102) | pass |
+| Idempotent; never touched by any later operation (ticks, moves, copies, timers, deletes, restores, imports) | P, S, and a second app start in the upgrade probe | pass |
+| Atomic under injected errors and a killed process (12 kills, 10 with a half-written file) | P | pass |
+| Not in the trash, Show deleted or Show moved data; Restore says gone and writes nothing | P, S | pass |
+| On screen with both switches on: Today, quick add, Plan, month, week, day, the past days of the erased lines; named in Stats only, and only what has time (parent and project names nowhere) | `U whatIsErasedWithLoggedTime…` (with a control: the same look finds the rows before the purge) | pass |
+| Undo move, copy day, copy week, add to day on a stub | S | nothing written |
+| Import preview and apply: the same file counts as on a phone that never had it; partial re-import; D48 restore of a trashed project that holds a stub | S | pass |
+| Rename, delete and restore of the project around a stub; project later stubbed; parent deleted later, restored, deleted again | S | pass, the stub is not resurrected or lost |
+| Time entry deleted on its own: the row is erased, no name kept | S | pass |
+
+- **Upgrade from 0.1.1** (scratch run on the database made by the shipped code): first start migrates to v3, the backup
+  holds all 8 items, the three old ones with time become stubs, the old one without time is erased, the recent one stays
+  in the trash, `time_entry` identical, total 80 min and every item named, `integrity_check` ok; a second start changes
+  no item or clock row.
+- **Release:** `assembleRelease --rerun-tasks` passes; `tools/check_release_dex.py`: 0 required items missing. `release-mappings/` and
+  `keystore/` have no diff against `main`; signer SHA-256 `2029dbde…acae74` as in the README; versionCode still 2.
+
+### Observations (not failures)
+1. Stats names a deleted item from the day it is deleted, also with "Show deleted" off (developer's choice, so the name
+   does not vanish for 30 days and come back).
+2. A parent or project without time of its own keeps its name when something under it has time. Stats and the screens do
+   not show it; the export (T-024) could.
+3. By code: any time entry that is not deleted counts, so a timer stopped within seconds keeps the name for good,
+   although Stats shows nothing for it.
+4. After an import of the same file, Stats can list the same name twice (the old stub and the new row).
+5. For T-012 and T-024, as the developer's handoff says: a synced change must not rebuild a stub unnoticed; the export
+   must leave stubs out of tasks and projects and still take titles from them. Not testable yet.
+6. Not run on a device or emulator. There are no reminders in this version to check.
+
+### Failures
+None.
+
+### OPEN QUESTIONS (spec ambiguity)
+- With "Show deleted" off, Stats now shows the name of a task or habit as soon as it is deleted (before: "Deleted
+  item"). Is that wanted?
