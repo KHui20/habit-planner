@@ -29,6 +29,8 @@ import com.kyle.planner.data.JvmDriverFactory
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.TestClock
 import com.kyle.planner.ui.model.AppEnv
+import com.kyle.planner.ui.model.FileDevicePrefs
+import com.kyle.planner.ui.model.InMemoryDevicePrefs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -54,6 +56,8 @@ internal fun uiDay(offset: Int) = THU.plus(offset, DateTimeUnit.DAY)
 internal class Phone(
     val ui: DesktopComposeUiTest,
     fontScale: Float,
+    /** Keep the device-only choices in files next to the database, as the desktop app does, so they survive [restart]. */
+    private val keepPrefs: Boolean = false,
 ) {
     val clock = TestClock(UI_NOW)
     private val file = Files.createTempDirectory("ui").resolve("planner.db")
@@ -66,7 +70,9 @@ internal class Phone(
 
     private fun open(): AppEnv {
         val driver = JvmDriverFactory(file).create().also { drivers += it }
-        return AppEnv(Planner(driver, clock, { TimeZone.UTC }, ids = { "ui-${ids.incrementAndGet()}" }), { TimeZone.UTC })
+        val planner = Planner(driver, clock, { TimeZone.UTC }, ids = { "ui-${ids.incrementAndGet()}" })
+        val prefs = if (keepPrefs) FileDevicePrefs(file.resolveSibling(FileDevicePrefs.FILE_NAME)) else InMemoryDevicePrefs()
+        return AppEnv(planner, { TimeZone.UTC }, prefs)
     }
 
     /** The app under test uses this one connection, so that its screens hear about its own writes. */
@@ -171,6 +177,13 @@ internal class Phone(
 
     fun tapText(text: String) = click(hasText(text))
 
+    /** Flips a switch on the Settings tab and comes back to Today. */
+    fun toggle(switchTag: String) {
+        tap(UiTags.NAV_SETTINGS)
+        tap(switchTag)
+        tap(UiTags.NAV_TODAY)
+    }
+
     fun type(
         tag: String,
         text: String,
@@ -233,9 +246,10 @@ internal class Phone(
 /** Runs [body] against a fresh install of the app. */
 internal fun onPhone(
     fontScale: Float = 1f,
+    keepPrefs: Boolean = false,
     body: Phone.() -> Unit,
 ) = runDesktopComposeUiTest(width = 420, height = 900) {
-    val phone = Phone(this, fontScale)
+    val phone = Phone(this, fontScale, keepPrefs)
     try {
         phone.body()
     } finally {

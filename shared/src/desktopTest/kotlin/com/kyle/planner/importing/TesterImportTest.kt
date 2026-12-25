@@ -125,9 +125,6 @@ private class World(
     val planning = Planning(planner)
     private var counter = 0
 
-    /** Items put in the trash by deleting their project, and not taken out again: the oracle for D29 kept time. */
-    val keptByProject = HashSet<String>()
-
     private fun items() = t.driver.table("item")
 
     private fun liveItems() = items().values.filter { it["deleted"] == "0" }
@@ -217,12 +214,7 @@ private class World(
                         )
                     }
                 14 -> if (random.nextBoolean()) liveItems().pick()?.let { planner.items.delete(it["id"]!!) }
-                15, 16 ->
-                    liveProjects().pick()?.let {
-                        val before = liveItems().map { row -> row["id"]!! }.toSet()
-                        planner.projects.delete(it["id"]!!)
-                        keptByProject += before - liveItems().map { row -> row["id"]!! }.toSet()
-                    }
+                15, 16 -> liveProjects().pick()?.let { planner.projects.delete(it["id"]!!) }
                 // D49: notes written in the app (Edit project), sometimes cleared
                 17 ->
                     liveProjects().pick()?.let {
@@ -310,17 +302,11 @@ private class World(
                 .keys
                 .filter { before.getValue("item").getValue(it)["deleted"] == "1" && after.getValue("item").getValue(it)["deleted"] == "0" }
                 .toSet()
-        keptByProject -= restored
-        val restoredEntries =
-            after
-                .getValue("time_entry")
-                .values
-                .filter { it["deleted"] == "0" && it["occurrence_id"]!!.substringBeforeLast(':') in restored }
-                .map { it["id"]!! }
-        assertEquals(countedBefore + restoredEntries, counted(planner), "Stats time changed by the import (restored=$restored)")
+        // D45: deleted items' minutes already count, so restoring them (or anything else an import does) changes nothing
+        assertEquals(countedBefore, counted(planner), "Stats time changed by the import (restored=$restored)")
     }
 
-    /** Stats counts exactly the time of live items and of items that left with their project. */
+    /** D45: Stats counts every entry not deleted on its own, deleted items included, except a timer running on one. */
     fun checkKeptTime() {
         val db = t.driver.db(listOf("item", "time_entry"))
         val expected =
@@ -329,11 +315,10 @@ private class World(
                 .values
                 .filter { entry ->
                     val item = entry["occurrence_id"]!!.substringBeforeLast(':')
-                    entry["deleted"] == "0" &&
-                        (db.getValue("item")[item]?.get("deleted") != "1" || item in keptByProject && entry["ended_at"] != null)
+                    entry["deleted"] == "0" && (db.getValue("item")[item]?.get("deleted") != "1" || entry["ended_at"] != null)
                 }.map { it["id"]!! }
                 .toSet()
-        assertEquals(expected, counted(planner), "kept=$keptByProject")
+        assertEquals(expected, counted(planner))
     }
 
     private fun check(

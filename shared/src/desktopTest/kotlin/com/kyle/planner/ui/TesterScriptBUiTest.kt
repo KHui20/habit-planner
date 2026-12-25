@@ -145,6 +145,10 @@ class TesterScriptBUiTest {
             val (lecture, lunch, review) = lectureLunchReview()
             rowMenu("Lunch", "Move to date…")
             tapText("OK")
+            // D25: the "Moved to" line is hidden until "Show moved" is on
+            awaitGone(hasTestTag(RowTags.row(lunch.id)))
+            assertFalse(exists(hasText("Undo move")), "Show moved is off by default")
+            toggle(UiTags.SHOW_MOVED)
             await(inRow(lunch.id, "Moved to Fri, Dec 25"))
             await(hasText("Undo move"))
             tapText("Undo move")
@@ -366,6 +370,9 @@ class TesterScriptBUiTest {
             await(inRow(item.id, "Running"))
             tick(90_000)
             tap(RowTags.tomorrow(item.id))
+            // D25: the "Moved to" line is hidden until "Show moved" is on
+            awaitGone(hasTestTag(RowTags.row(item.id)))
+            toggle(UiTags.SHOW_MOVED)
             await(inRow(item.id, "Moved to"))
             assertEquals(
                 emptyList(),

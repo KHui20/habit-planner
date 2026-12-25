@@ -297,7 +297,7 @@ class TesterScriptAUiTest {
 
     @Test
     fun a20_a21_a27_skipMoveToTomorrowAndForceStop() =
-        onPhone {
+        onPhone(keepPrefs = true) {
             val gym =
                 data {
                     val days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
@@ -319,6 +319,10 @@ class TesterScriptAUiTest {
             previousDay()
             await(hasTestTag(RowTags.row(gym.id)))
             tap(RowTags.tomorrow(gym.id))
+            // D25: the "Moved to" line is hidden until "Show moved" is on
+            awaitGone(hasTestTag(RowTags.row(gym.id)))
+            assertFalse(exists(hasText("Undo move")), "Show moved is off by default")
+            toggle(UiTags.SHOW_MOVED)
             await(inRow(gym.id, "Moved to Sat, Dec 26"))
             restart()
             awaitText("Thursday, December 24, 2026")
@@ -385,6 +389,10 @@ class TesterScriptAUiTest {
             await(hasTestTag(RowTags.row(b.id)))
             awaitGone(hasText("Missed"))
             previousDay()
+            // D25: hidden until "Show moved" is on
+            awaitText("Nothing planned")
+            assertFalse(exists(hasTestTag(RowTags.row(b.id))), "Show moved is off by default")
+            toggle(UiTags.SHOW_MOVED)
             await(inRow(b.id, "Moved to"))
         }
 
