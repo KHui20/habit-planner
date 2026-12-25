@@ -86,7 +86,7 @@ bash scripts/gate.sh
 The permission prompt, the notification itself and its icon, lock-screen hiding, tap-to-open, exact and inexact
 timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and the two settings links.
 
-## Phone test (about 5 minutes, plus one restart)
+## Phone test (about 20 minutes including waits and one restart)
 
 1. Open the app for the first time after installing over 0.1.1. On Android 14 or newer a "Reminders may be late" box
    appears: tap "Open settings", allow "Alarms & reminders", go back. Close and reopen the app: the box does not return.
@@ -95,8 +95,8 @@ timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and 
    notifications when asked.
 3. Lock the phone. At the start time a notification with the title and "Starts now (HH:mm)" appears. Tap it: the app opens.
 4. Add another starting in 4 minutes with "At start", then tick it at once: nothing rings.
-5. Add one starting in 8 minutes, "5 min before". Restart the phone and unlock it, do not open the app: it rings
-   3 minutes before the start.
+5. Add one starting in 10 minutes, "5 min before". Restart the phone at once and unlock it, do not open the app: it rings
+   5 minutes before the start.
 6. Add one starting in 5 minutes with a reminder, then change its time to 10 minutes later: it rings only at the new time.
 
 ## Known limits / follow-ups

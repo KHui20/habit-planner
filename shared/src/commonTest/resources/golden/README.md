@@ -14,7 +14,7 @@
 This writes `golden/v<current schema version>/` (and `v1/` while the current version is 2). Commit the result.
 
 - `v3/` (T-017) was added that way, so it holds the same rows as `v2/`, written by the app at schema v3: the new
-  columns (`external_id`, `project.notes`, `done_override`) are NULL on every row. `v1/` and `v2/` are the files of earlier releases
+  columns (`external_id`, `project.notes`, `done_override`, `reminder_minutes_before`) are NULL on every row. `v1/` and `v2/` are the files of earlier releases
   and were not regenerated. `GoldenV3MigrationTest` compares `v2` and `v1` migrated to v3 column by column.
 
 When a migration adds schema version N+1: keep `v1` ... `vN` exactly as they are, run the command once to
