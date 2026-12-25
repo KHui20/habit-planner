@@ -246,7 +246,7 @@ class ImportDaysAndTrashTest {
         }
 
     @Test
-    fun aTaskThatWasAlreadyInTheTrashBeforeItsProjectStillHasNoTimeAfterARestore() =
+    fun aTaskThatWasAlreadyInTheTrashBeforeItsProjectStillHasItsTimeAfterARestore() =
         runBlocking {
             apply(tree)
             planning.timeLog.logTime(id("A"), TODAY, 10)
@@ -265,8 +265,9 @@ class ImportDaysAndTrashTest {
             t.clock.nowMs += 60_000
             apply(importFile(projectJson("P", "Research", taskJson("B", "Beta"))))
             val stats = planning.stats.summary(TODAY, TODAY)
-            assertEquals(7, stats.minutes)
-            assertNull(stats.minutesByItem[alpha])
+            // D45: the task deleted on its own keeps its minutes too
+            assertEquals(17, stats.minutes)
+            assertEquals(10L, stats.minutesByItem[alpha])
         }
 
     @Test
