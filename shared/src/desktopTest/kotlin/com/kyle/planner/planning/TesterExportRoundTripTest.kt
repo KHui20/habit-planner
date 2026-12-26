@@ -128,6 +128,7 @@ private data class Expected(
 )
 
 /** What the file must hold for [from]..[to], from the three tables as they are. */
+@Suppress("CyclomaticComplexMethod") // one place that states, rule by rule, what belongs in a row
 private fun oracle(
     driver: SqlDriver,
     from: LocalDate,
@@ -138,7 +139,11 @@ private fun oracle(
     val projects = driver.raw("SELECT id, name FROM project", 2).associate { it[0]!! to it[1]!! }
     return driver
         .raw("SELECT id, occurrence_id, started_at, ended_at, manual, deleted FROM time_entry", 6)
-        .mapNotNull { (id, occurrence, started, ended, manual, deleted) ->
+        .mapNotNull { row6 ->
+            val (id, occurrence, started) = row6
+            val ended = row6[3]
+            val manual = row6[4]
+            val deleted = row6[5]
             if (deleted != "0" || occurrence == null || started == null) return@mapNotNull null
             val date = occurrence.substringAfterLast(':')
             val itemId = occurrence.substringBeforeLast(':')
@@ -166,12 +171,15 @@ private fun oracle(
         }.sortedWith(compareBy({ it.date }, { it.startMs }, { it.id }))
 }
 
-private operator fun <T> List<T>.component6(): T = this[5]
-
 private fun stamp(
     ms: Long,
     zone: ZoneId,
-): String = STAMP.format(java.time.Instant.ofEpochMilli(ms).atZone(zone))
+): String =
+    STAMP.format(
+        java.time.Instant
+            .ofEpochMilli(ms)
+            .atZone(zone),
+    )
 
 /** The file against the oracle, row for row, and the minutes by row, by day and by item and day. */
 private fun check(
@@ -198,7 +206,13 @@ private fun check(
         val actual = listOf(g[0], reveal(g[1]), g[2], reveal(g[3]), reveal(g[4]), g[5], g[6], g[8])
         assertEquals(expected, actual, "$context: entry ${w.id}")
         // the offset makes the wall-clock time name the instant exactly (to the second)
-        assertEquals(w.startMs / 1000, java.time.OffsetDateTime.parse(g[5]).toEpochSecond(), context)
+        assertEquals(
+            w.startMs / 1000,
+            java.time.OffsetDateTime
+                .parse(g[5])
+                .toEpochSecond(),
+            context,
+        )
         val minutes = g[7].toLong()
         assertTrue(minutes - w.durationMs / MINUTE in 0..1, "$context: ${w.id} has $minutes min for ${w.durationMs} ms")
     }
@@ -416,7 +430,9 @@ class TesterExportRoundTripTest {
                         val byItem = want.groupBy { it.itemId }.mapValues { (_, d) -> d.sumOf { it.durationMs } / MINUTE }
                         assertEquals(byItem, summary.minutesByItem, context)
                         val data = PlanningStore(h.t.planner).loadAll()
-                        val now = h.t.planner.dayClock.now()
+                        val now =
+                            h.t.planner.dayClock
+                                .now()
                         assertEquals(oldByDay(data, from, to, now), TimeStats.minutesByDay(data, from, to, now), context)
                         assertEquals(oldByItem(data, from, to, now), TimeStats.minutesByItem(data, from, to, now), context)
                     }
@@ -541,7 +557,8 @@ class TesterExportRoundTripTest {
             ).forEachIndexed { n, (day, at) ->
                 val line = OccurrenceId.of("a", LocalDate.parse(day))
                 val start = Instant.parse(at)
-                t.planner.timeEntries.create(TimeEntry("e$n", line, start, Instant.fromEpochMilliseconds(start.toEpochMilliseconds() + MINUTE)))
+                val end = Instant.fromEpochMilliseconds(start.toEpochMilliseconds() + MINUTE)
+                t.planner.timeEntries.create(TimeEntry("e$n", line, start, end))
             }
 
             val records = testerRecords(planning.export.timeLog(from, to).bytes)
