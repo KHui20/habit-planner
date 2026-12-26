@@ -100,8 +100,9 @@ timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and 
 6. Add one starting in 5 minutes with a reminder, then change its time to 10 minutes later: it rings only at the new time.
 7. Add one starting in 3 minutes with "At start". Let it ring and do not tap the notification; open the app from its
    icon and tick the task: the notification disappears. (Opening the app alone leaves it there.)
-8. Add a habit, "1 time per week", starting in 5 minutes, with "At start". On its page or on an earlier day of this week,
-   tick it once (on a Monday: tick today's, then untick it and it rings). With the tick in place nothing rings.
+8. Add a habit, "1 time per week", starting in 5 minutes, "At start". Tap the next-day arrow and tick it there: today's does not
+   ring. (On a Sunday, add the habit while the screen shows Saturday, then tick it there.)
+
 
 ## Known limits / follow-ups
 
