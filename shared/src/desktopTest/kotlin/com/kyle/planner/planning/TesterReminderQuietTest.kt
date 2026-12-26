@@ -1,4 +1,4 @@
-@file:Suppress("MaxLineLength", "LongMethod", "MagicNumber", "TooManyFunctions")
+@file:Suppress("MaxLineLength", "LongMethod", "MagicNumber", "TooManyFunctions", "ForEachOnRange", "SpreadOperator")
 
 package com.kyle.planner.planning
 
