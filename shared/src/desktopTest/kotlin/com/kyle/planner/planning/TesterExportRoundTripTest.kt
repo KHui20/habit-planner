@@ -407,9 +407,14 @@ class TesterExportRoundTripTest {
             var rows = 0
             var running = 0
             var deletedNames = 0
+            var stubs = 0
             repeat(150) { seed ->
                 val h = History(seed)
                 h.build()
+                stubs +=
+                    h.t.driver
+                        .raw("SELECT entity_id FROM field_clock WHERE field = 'erased'", 1)
+                        .size
                 val tables = listOf("time_entry", "item", "project", "settings", "change_log", "field_clock", "meta")
                 val before = tables.map { h.t.rows(it) }
                 h.ranges().forEach { (from, to) ->
@@ -439,7 +444,8 @@ class TesterExportRoundTripTest {
                 }
                 assertEquals(before, tables.map { h.t.rows(it) }, "seed $seed: the export wrote something")
             }
-            assertTrue(rows > 5_000 && running > 100 && deletedNames > 100, "weak histories: $rows $running $deletedNames")
+            println("TESTER: $rows rows compared, $running running, $deletedNames unnamed, $stubs purge stubs")
+            assertTrue(rows > 5_000 && running > 100 && deletedNames > 100 && stubs > 50, "weak histories")
         }
 
     @Test
