@@ -13,7 +13,6 @@ import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import javax.swing.UIManager
 import javax.swing.filechooser.FileNameExtensionFilter
-import kotlin.coroutines.resume
 
 private const val SUFFIX = "csv"
 
@@ -55,7 +54,8 @@ internal fun save(
 /** The system save dialog, on the UI thread in an event of its own. */
 private suspend fun chooseFile(name: String): File? =
     suspendCancellableCoroutine { waiting ->
-        SwingUtilities.invokeLater { waiting.resume(showSaveDialog(name)) }
+        // a failure reaches the caller instead of leaving it waiting
+        SwingUtilities.invokeLater { waiting.resumeWith(runCatching { showSaveDialog(name) }) }
     }
 
 private fun showSaveDialog(name: String): File? {
