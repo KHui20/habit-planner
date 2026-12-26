@@ -113,6 +113,7 @@ private fun RemWorld.reminderAt(
     val line = stored ?: if (scheduled) RemLine(OccurrenceStatus.OPEN, item.defaultStart, 0) else return null
     val start = line.start ?: return null
     if (line.status != OccurrenceStatus.OPEN) return null
+    if (quotaMet(item.id, date)) return null
     val day = date.plusDays((line.offset + if (start < dayStart) 1 else 0).toLong())
     // java.time: a skipped time moves on by the gap, a doubled time is the first
     return LocalDateTime
@@ -120,6 +121,19 @@ private fun RemWorld.reminderAt(
         .atZone(zone)
         .toInstant()
         .minusSeconds(before * 60L)
+}
+
+/** D60: a times-per-week line is quiet once its Monday-to-Sunday week holds the quota of ticks. */
+private fun RemWorld.quotaMet(
+    itemId: String,
+    date: LocalDate,
+): Boolean {
+    val rule = schedules.firstOrNull { it.item == itemId && it.covers(date) }?.rule
+    if (rule == null || rule.type != 3) return false
+    val monday = date.minusDays(date.dayOfWeek.value - 1L)
+    val ticks = (0L..6L).count { lines[itemId to monday.plusDays(it)]?.status == OccurrenceStatus.DONE }
+    // as `data()` builds the rule
+    return ticks >= 1 + rule.n % 7
 }
 
 private fun RemWorld.today(now: Instant): LocalDate {

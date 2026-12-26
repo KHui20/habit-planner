@@ -60,6 +60,9 @@ private fun SqlDriver.table(
         QueryResult.Value(rows)
     }, 0).value
 
+/** How often the oracle silenced a line for its quota (so that the histories are known to exercise D60). */
+private var quotaSilenced = 0
+
 /** What must ring according to the raw rows. */
 private class RawOracle(
     private val driver: SqlDriver,
@@ -76,7 +79,8 @@ private class RawOracle(
         )
     private val schedules =
         driver.table(
-            "SELECT item_id, rule, start_date, end_date FROM schedule WHERE deleted = 0 AND item_id IS NOT NULL AND start_date IS NOT NULL",
+            "SELECT item_id, rule, start_date, end_date FROM schedule WHERE deleted = 0 AND item_id IS NOT NULL AND start_date IS NOT NULL " +
+                "ORDER BY item_id, start_date, rowid",
             4,
         )
     private val lines =
@@ -125,12 +129,29 @@ private class RawOracle(
             if (schedules.none { it[0] == itemId && covers(it, date) }) return null
             start = item[1]?.let(LocalTime::parse) ?: return null
         }
+        if (quotaMet(itemId, date)) {
+            quotaSilenced++
+            return null
+        }
         val day = date.plusDays((offset + if (start < dayStart) 1 else 0).toLong())
         return LocalDateTime
             .of(day, start)
             .atZone(zone)
             .toInstant()
             .minusSeconds(before * 60)
+    }
+
+    /** D60: a times-per-week line is quiet once its Monday-to-Sunday week holds the quota of ticks. */
+    private fun quotaMet(
+        itemId: String,
+        date: LocalDate,
+    ): Boolean {
+        val row = schedules.firstOrNull { it[0] == itemId && covers(it, date) } ?: return false
+        val rule = Json.parseToJsonElement(row[1]!!).jsonObject
+        if (rule.getValue("type").jsonPrimitive.content != "timesPerWeek") return false
+        val monday = date.minusDays(date.dayOfWeek.value - 1L)
+        val ticks = (0L..6L).count { lines[itemId to monday.plusDays(it)]?.get(2) == "DONE" }
+        return ticks >= rule.getValue("n").jsonPrimitive.int
     }
 
     /** Every (line, instant) with `after < instant <= until`. */
@@ -320,7 +341,8 @@ class TesterReminderDeviceTest {
                 )
                 if (random.nextBoolean()) {
                     val rule =
-                        when (random.nextInt(3)) {
+                        when (random.nextInt(5)) {
+                            3, 4 -> Recurrence.TimesPerWeek(1 + random.nextInt(2))
                             0 -> Recurrence.Daily
                             1 -> Recurrence.Weekdays(setOf(DayOfWeek(1 + random.nextInt(7)), DayOfWeek(1 + random.nextInt(7))))
                             else -> Recurrence.EveryNDays(1 + random.nextInt(4), today)
@@ -507,8 +529,9 @@ class TesterReminderDeviceTest {
                 }
             }
         }
-        println("changes $counts refused $refused rung $rungTotal pending $pendingTotal")
+        println("changes $counts refused $refused rung $rungTotal pending $pendingTotal quota-silenced $quotaSilenced")
         assertTrue(rungTotal > 2000, "too little rang: $rungTotal")
+        assertTrue(quotaSilenced > 100, "the weekly quota hardly ever mattered: $quotaSilenced")
         assertTrue(counts.size >= 18, "not every kind of change happened: $counts")
     }
 
