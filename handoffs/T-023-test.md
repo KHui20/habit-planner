@@ -10,6 +10,8 @@ Tests: `O` = `shared/src/desktopTest/kotlin/com/kyle/planner/planning/TesterRemi
 `Ph` = `.../planning/TesterReminderDeviceTest.kt`, `S` = `.../data/TesterReminderSyncTest.kt`,
 `D` = the developer's `RemindersTest` / `ReminderServiceTest` / `ReminderUiTest` / `ExactAlarmAskTest`.
 
+Round 2 (D60, D61) is at the end; its verdict is current.
+
 ## Criteria
 | Criterion | Test(s) | Result | Notes |
 |---|---|---|---|
@@ -99,3 +101,64 @@ None.
 ## OPEN QUESTIONS (spec ambiguity)
 - A times-per-week habit still reminds after the week's quota is met. Should it go quiet?
 - A notification already on screen stays after the task is ticked (only pending alarms are cancelled). Is that fine?
+
+## Round 2 (D60, D61)
+
+Verdict: PASS. Criteria passed: 5/5 (phone-only parts unverified). Phone test step 8 in `T-023-dev.md` must be
+reworded before anyone follows it (below).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| D60: a met weekly quota quiets the rest of that Monday-start week; unticking restores | PASS | oracles and attacks below |
+| D61: a shown notification goes when its line is ticked, skipped, moved or deleted, and not otherwise | PASS (Android calls by review only) | attacks below |
+| Round 1 criteria still hold | PASS | whole gate, TesterReminder* |
+
+Gate: green twice at `c4e5113` (`bash scripts/gate.sh`; desktop 662 tests with 4 skipped, Android host 185,
+0 failures). One earlier run this round stopped on lint findings in the new Tester test file, fixed in that commit.
+The two round-1 oracle tests failed as expected before the oracles learned D60.
+
+### Tester tests changed (old -> new)
+| File (`planning/`) | Old | New |
+|---|---|---|
+| `TesterReminderOracleTest` `RemWorld.reminderAt` (used by `upcoming` and `plan`) | no quota | also quiet if the first covering schedule is times-per-week and the Monday-Sunday week has at least n ticked lines |
+| `TesterReminderDeviceTest` `RawOracle.reminderAt` | no quota | the same, from raw rows; schedule query now `ORDER BY item_id, start_date, rowid` |
+| `TesterReminderDeviceTest` new repeats in the histories | 1 of 3: daily, weekdays, every N days | 1 of 5: those, or times-per-week 1 or 2 (two shares). The random histories therefore differ from round 1 |
+| `TesterReminderDeviceTest` notifications | not modelled | what rings goes on screen; after every change it must equal "still an open line on the day screen"; time passing alone removes none |
+
+No assertion or threshold was removed or lowered. New thresholds: quota silenced a line more than 100 times (2188),
+removed notifications more than 300 (1231), surviving ones more than 3000. 4200 changes, 8389 rings, exact match.
+
+### Added attacks
+- `TesterReminderOracleTest.denselyTickedWeekly...`: 3000 worlds where every item is a weekly-quota habit with many
+  ticks, around clock changes and week ends; equal to the oracle.
+- `TesterReminderQuietTest` (11 tests). D60: Sunday and Monday edges, last week's ticks, skip and logged time and a
+  running timer do not count, other repeats never go quiet, quota raised, lowered and replaced, lines before the day
+  start and reminders that fire in the previous week, an alarm that was not yet cancelled shows nothing, an import
+  cannot fill the quota of a repeating task (D47). D61: tick, skip, move to tomorrow, calendar drag to another day,
+  remove (scheduled and one-off), delete item, parent with subtask and project, repeat removed, Undo move, import tick;
+  nothing removed for re-timing, resizing, reminder off, title, default time, day start, zone, timer, copy, another
+  line's delete, quota filled or changed, or keys that are not lines.
+
+### By review
+`ReminderWork.reschedule` calls `dismissOutdated` after every change (the change flow is not de-duplicated, so ticking
+a line that had no row also triggers it), on resume, start and alarm. Notifications are tagged with the line key, id 0;
+listing and cancelling use the same pair. `activeNotifications` needs API 23, minSdk is 26. Not run: no emulator.
+
+### Phone test steps added in round 2
+- Step 7 is right.
+- **Step 8 cannot be followed as written.** A habit's page has no tick box, and a habit just created is not listed on
+  earlier days (its repeat starts on the day shown when it was added). The Monday variant ticks the line itself, which
+  silences it with or without the quota. Suggested: "Add a habit, '1 time per week', starting in 5 minutes, 'At start'.
+  Tap the next-day arrow and tick it there: today's does not ring. (On a Sunday, add the habit while showing
+  Saturday, tick it on Saturday, and give it a time today.)"
+
+### Release
+Release APK builds; `tools/check_release_dex.py`: 0 required items missing. Signer SHA-1 `DA:2E:ED:...:1E:46`, the same
+key as before; `keystore/` and `release-mappings/` have no difference from `main`. Version still 2 / 0.1.1.
+
+### Notes (not failing)
+- Removing a repeat so that today's line leaves the day also removes its notification (read as "deleted").
+- "Reminders do not use weeks" in the round 1 edge cases no longer holds (D60).
+
+### Open questions
+- None.
