@@ -18,7 +18,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | done | orch | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
 | T-016 | v0.2 | Calendar view: month, week, day | done | orch | T-017 | | 1 | handoffs/T-016-dev.md, handoffs/T-016-test.md |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | done | orch | T-022 | | 0 | handoffs/T-023-dev.md, handoffs/T-023-test.md |
-| T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
+| T-024 | v0.2 | Time-log CSV export | in-dev | developer | T-023 | | 0 | |
 | T-025 | v0.2 | Undo and redo (mobile, session) | backlog | developer | T-024 | | 0 | |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | backlog | orch | T-025 | | 0 | README.md |
 | T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | backlog | kyle | T-026 | needs-kyle | 0 | |
