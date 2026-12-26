@@ -311,6 +311,84 @@ class TesterReminderOracleTest {
     }
 
     @Test
+    fun denselyTickedWeeklyHabitsEqualTheOracleAcrossWeekEnds() {
+        var silenced = 0
+        var rang = 0
+        repeat(3000) { seed ->
+            val random = Random(50_000 + seed)
+            val centre = REM_TRANSITIONS[random.nextInt(REM_TRANSITIONS.size)]
+            val base = random.world(centre)
+            val items =
+                base.items.map {
+                    it.copy(
+                        reminder = it.reminder ?: 1440,
+                        defaultStart = it.defaultStart ?: random.time(),
+                        archived = false,
+                    )
+                }
+            val density = 1 + random.nextInt(6)
+            val world =
+                base.copy(
+                    items = items,
+                    schedules =
+                        items.map {
+                            RemSchedule(
+                                it.id,
+                                RemRule(3, emptySet(), random.nextInt(7), centre),
+                                centre.minusDays(random.nextInt(8, 40).toLong()),
+                                null,
+                                false,
+                            )
+                        },
+                    lines =
+                        items
+                            .flatMap { item ->
+                                (-14L..45L).filter { random.nextInt(7) < density }.map { day ->
+                                    val status =
+                                        if (random.nextInt(3) ==
+                                            0
+                                        ) {
+                                            OccurrenceStatus.entries[random.nextInt(4)]
+                                        } else {
+                                            OccurrenceStatus.DONE
+                                        }
+                                    val start = if (random.nextInt(8) == 0) null else random.time()
+                                    (item.id to centre.plusDays(day)) to RemLine(status, start, if (random.nextInt(5) == 0) 1 else 0)
+                                }
+                            }.toMap(),
+                )
+            val now = LocalDateTime.of(centre.plusDays(random.nextInt(-10, 3).toLong()), random.time()).atZone(world.zone).toInstant()
+            val expected = world.upcoming(now)
+            val actual = Reminders.upcoming(world.data(), now.k(), TimeZone.of(world.zone.id))
+            assertEquals(
+                expected.map {
+                    it.key to it.at.toEpochMilli()
+                },
+                actual.map { it.key to it.fireAt.toEpochMilliseconds() },
+                "seed $seed ${world.zone} dayStart ${world.dayStart} now $now",
+            )
+            rang += expected.size
+            silenced +=
+                world
+                    .copy(
+                        lines =
+                            world.lines.mapValues { (_, l) ->
+                                if (l.status ==
+                                    OccurrenceStatus.DONE
+                                ) {
+                                    l.copy(status = OccurrenceStatus.SKIPPED)
+                                } else {
+                                    l
+                                }
+                            },
+                    ).upcoming(now)
+                    .size -
+                expected.size
+        }
+        assertTrue(rang > 10_000 && silenced > 10_000, "not a mix of quiet and ringing weeks: rang $rang, silenced $silenced")
+    }
+
+    @Test
     fun planCancelsExactlyTheStaleAlarmsAndKeepsThoseJustDue() {
         var kept = 0
         repeat(3000) { seed ->

@@ -79,8 +79,8 @@ private class RawOracle(
         )
     private val schedules =
         driver.table(
-            "SELECT item_id, rule, start_date, end_date FROM schedule WHERE deleted = 0 AND item_id IS NOT NULL AND start_date IS NOT NULL " +
-                "ORDER BY item_id, start_date, rowid",
+            "SELECT item_id, rule, start_date, end_date FROM schedule " +
+                "WHERE deleted = 0 AND item_id IS NOT NULL AND start_date IS NOT NULL ORDER BY item_id, start_date, rowid",
             4,
         )
     private val lines =
@@ -175,7 +175,17 @@ private class RawOracle(
 
 private class Phone :
     AlarmPort,
-    ReminderRegistry {
+    ReminderRegistry,
+    ShownReminders {
+    /** The notifications on screen; nobody swipes them away here. */
+    val shown = linkedSetOf<String>()
+
+    override fun keys() = shown.toList()
+
+    override fun dismiss(key: String) {
+        shown.remove(key)
+    }
+
     val pending = mutableMapOf<String, Reminder>()
     var topUpAt: kotlin.time.Instant? = null
     var remembered = emptyList<Reminder>()
@@ -244,14 +254,37 @@ private class Device(
                 phone.pending.remove(line.key)
                 planning.reminders.notice(line.itemId, line.date, line.fireAt)?.let {
                     rung += "${line.key}@${Instant.ofEpochMilli(line.fireAt.toEpochMilliseconds())}"
+                    phone.shown += line.key
                 }
             } else {
                 phone.topUpAt = null
             }
             reschedule()
+            val showing = phone.shown.toList()
+            planning.reminders.dismissOutdated(phone)
+            assertEquals(showing, phone.shown.toList(), "a notification left the screen although nothing was changed")
         }
         clock.nowMs = target.toEpochMilli()
         return rung.sorted()
+    }
+
+    /**
+     * D61: a notification stays exactly while its line is still an open line of that day, as the day screen lists it.
+     * Returns how many were removed.
+     */
+    suspend fun checkShown(what: String): Int {
+        val before = phone.shown.toList()
+        val expected =
+            before.filter { key ->
+                val date = kotlinx.datetime.LocalDate.parse(key.substringAfter(':'))
+                planning.days
+                    .day(date)
+                    .lines
+                    .any { it.item.id == key.substringBefore(':') && it.status == OccurrenceStatus.OPEN }
+            }
+        planning.reminders.dismissOutdated(phone)
+        assertEquals(expected, phone.shown.toList(), "notifications after $what at ${now()}, were $before")
+        return before.size - expected.size
     }
 
     /** The invariant after a reschedule: what is pending in the future is exactly what the rows say (capped, 30 days). */
@@ -489,6 +522,8 @@ class TesterReminderDeviceTest {
         var rungTotal = 0
         var pendingTotal = 0
         var refused = 0
+        var removed = 0
+        var stayed = 0
         repeat(60) { seed ->
             runBlocking {
                 val random = Random(seed)
@@ -508,6 +543,8 @@ class TesterReminderDeviceTest {
                         }
                     device.reschedule()
                     device.checkPending("seed $seed step $step $what")
+                    removed += device.checkShown("seed $seed step $step $what")
+                    stayed += device.phone.shown.size
                     pendingTotal += device.phone.pending.size
                     // time passes: minutes, hours, or now and then weeks without opening the app
                     val minutes =
@@ -529,8 +566,11 @@ class TesterReminderDeviceTest {
                 }
             }
         }
-        println("changes $counts refused $refused rung $rungTotal pending $pendingTotal quota-silenced $quotaSilenced")
+        println(
+            "changes $counts refused $refused rung $rungTotal pending $pendingTotal quota-silenced $quotaSilenced removed $removed stayed $stayed",
+        )
         assertTrue(rungTotal > 2000, "too little rang: $rungTotal")
+        assertTrue(removed > 300 && stayed > 3000, "notifications hardly came or went: removed $removed, stayed $stayed")
         assertTrue(quotaSilenced > 100, "the weekly quota hardly ever mattered: $quotaSilenced")
         assertTrue(counts.size >= 18, "not every kind of change happened: $counts")
     }
