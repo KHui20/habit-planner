@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only files the export's FileProvider can hand out: the latest export in cache/exports (T-024). -->
+<paths>
+    <cache-path
+        name="exports"
+        path="exports/" />
+</paths>

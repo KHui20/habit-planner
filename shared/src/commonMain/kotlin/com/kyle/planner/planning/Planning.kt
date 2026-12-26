@@ -19,6 +19,7 @@ class Planning(
     val stats = StatsService(planner, store)
     val timeLog = TimeLogService(planner, store)
     val importer = ImportService(planner)
+    val export = ExportService(planner, store)
     val calendar = CalendarService(planner, store, days, timeline)
     val reminders = ReminderService(planner, store)
 }

@@ -3,7 +3,6 @@ package com.kyle.planner.planning
 import com.kyle.planner.domain.DaySetting
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.Occurrence
-import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.Schedule
 import com.kyle.planner.domain.Settings
@@ -36,6 +35,4 @@ data class PlanningData(
 
     /** Per-day cascade toggle, falling back to `settings.cascade_default`. */
     fun cascadeOn(date: LocalDate): Boolean = cascadeByDate[date] ?: settings.cascadeDefault
-
-    fun dateOf(entry: TimeEntry): LocalDate? = OccurrenceId.parseOrNull(entry.occurrenceId)?.second
 }

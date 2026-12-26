@@ -114,6 +114,9 @@ private fun DataSettings(env: AppEnv) {
     ImportSettings(env) { pick ->
         SettingRow("Import projects", "Choose file", "Add or update projects and tasks from a JSON file", UiTags.IMPORT, pick)
     }
+    ExportSettings(env) { open ->
+        SettingRow("Export time log", "CSV", "Your logged time as a spreadsheet file, for the dates you choose", UiTags.EXPORT, open)
+    }
 }
 
 /** What Today, Plan and Calendar leave out unless asked (D25); saved on this device only. */
