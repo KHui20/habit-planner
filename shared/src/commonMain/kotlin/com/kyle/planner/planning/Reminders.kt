@@ -54,8 +54,9 @@ data class AlarmPlan(
  * Which alarms should exist, decided from a [PlanningData] snapshot alone (nothing is stored or written). A line
  * reminds if its item has a reminder and is not archived, and the line is on that day, still open, and has a start
  * time: ticked, skipped, moved-away and removed lines, and the lines of deleted items, do not. It does not matter
- * whether the line is stored or only projected from a repeat rule. Hiding a project's task list on the Plan tab is a
- * view choice and changes nothing here: the lines are still on Today.
+ * whether the line is stored or only projected from a repeat rule. A times-per-week line is also quiet once its
+ * Monday-to-Sunday week has the quota of ticks (D60), counted as the Today and Stats screens count it. Hiding a
+ * project's task list on the Plan tab is a view choice and changes nothing here: the lines are still on Today.
  */
 object Reminders {
     /** Alarms set at once; far under Android's limit of 500. Every one that fires tops the list up. */
@@ -96,28 +97,42 @@ object Reminders {
         return date.plus(days, DateTimeUnit.DAY).atTime(start).toInstant(zone)
     }
 
-    private fun reminderOf(
+    private fun quotaMet(
+        data: PlanningData,
         entry: PlanEntry,
-        dayStart: LocalTime,
+    ): Boolean {
+        val quota = entry.quotaTarget
+        return quota != null && Stats.doneInWeek(data, entry.item.id, entry.date) >= quota
+    }
+
+    private fun reminderOf(
+        data: PlanningData,
+        entry: PlanEntry,
         zone: TimeZone,
     ): Reminder? {
         val line = entry.occurrence
         val before = entry.item.reminderMinutesBefore.takeUnless { entry.item.archived || entry.item.deleted }
         val start = line.plannedStart.takeIf { line.status == OccurrenceStatus.OPEN && !line.deleted }
-        if (before == null || start == null) return null
-        val at = startOf(entry.date, start, line.startDayOffset, dayStart, zone) - before.minutes
+        if (before == null || start == null || quotaMet(data, entry)) return null
+        val at = startOf(entry.date, start, line.startDayOffset, data.settings.dayStart, zone) - before.minutes
         return Reminder(entry.item.id, entry.date, at)
     }
 
-    /** What the line of [itemId] on [date] reminds at, past or future; null if it does not remind. */
+    /**
+     * What the line of [itemId] on [date] reminds at, past or future; null if it does not remind. [data] must cover the
+     * week of [date].
+     */
     fun on(
         data: PlanningData,
         itemId: String,
         date: LocalDate,
         zone: TimeZone,
-    ): Reminder? = Entries.of(data, itemId, date)?.let { reminderOf(it, data.settings.dayStart, zone) }
+    ): Reminder? = Entries.of(data, itemId, date)?.let { reminderOf(data, it, zone) }
 
-    /** The next [max] reminders after [now] (never a past one), soonest first. [data] must cover [window]. */
+    /**
+     * The next [max] reminders after [now] (never a past one), soonest first. [data] must cover the whole weeks of
+     * [window], for the quotas.
+     */
     fun upcoming(
         data: PlanningData,
         now: Instant,
@@ -130,11 +145,33 @@ object Reminders {
         val (from, to) = window(data.settings, now, zone)
         return from
             .datesTo(to)
-            .flatMap { date -> Entries.on(reminding, date).mapNotNull { reminderOf(it, data.settings.dayStart, zone) } }
+            .flatMap { date -> Entries.on(reminding, date).mapNotNull { reminderOf(reminding, it, zone) } }
             .filter { it.fireAt > now }
             .sortedWith(compareBy({ it.fireAt }, { it.key }))
             .take(max)
     }
+
+    /**
+     * Of the notifications on screen ([shown], by line key), those to remove (D61): the line has been ticked, skipped
+     * or moved, or it or its item is gone. Nothing else removes one: not a new time, a switched-off reminder or a
+     * filled quota. A key that is not a line's is left alone. [data] must cover the dates of [shown].
+     */
+    fun outdated(
+        shown: List<String>,
+        data: PlanningData,
+    ): List<String> =
+        shown.filter { key ->
+            val (itemId, date) = OccurrenceId.parseOrNull(key) ?: return@filter false
+            val item = data.itemsById[itemId]
+            val line = data.storedOn(date)[itemId]
+            val open =
+                if (line != null) {
+                    !line.deleted && line.status == OccurrenceStatus.OPEN
+                } else {
+                    Entries.scheduleOn(data, itemId, date) != null
+                }
+            item == null || item.deleted || !open
+        }
 
     /**
      * From the alarms set before ([previous]) to the ones that should exist at [now]. Nothing past is ever set; an

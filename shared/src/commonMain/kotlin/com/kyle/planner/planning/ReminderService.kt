@@ -1,6 +1,7 @@
 package com.kyle.planner.planning
 
 import com.kyle.planner.data.Planner
+import com.kyle.planner.domain.OccurrenceId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,6 +29,13 @@ interface ReminderRegistry {
     fun load(): List<Reminder>
 
     fun save(reminders: List<Reminder>)
+}
+
+/** The reminder notifications on screen, each known by its line's key. */
+interface ShownReminders {
+    fun keys(): List<String>
+
+    fun dismiss(key: String)
 }
 
 /** What a notification says. */
@@ -69,9 +77,22 @@ class ReminderService(
         }
     }
 
+    /** Removes from the screen the notifications that [Reminders.outdated] names. Reads only, like [reschedule]. */
+    suspend fun dismissOutdated(shown: ShownReminders) =
+        mutex.withLock {
+            withContext(planner.context) {
+                val keys = shown.keys()
+                val dates = keys.mapNotNull { OccurrenceId.parseOrNull(it)?.second }
+                if (dates.isNotEmpty()) {
+                    Reminders.outdated(keys, store.loadRange(dates.min(), dates.max())).forEach(shown::dismiss)
+                }
+            }
+        }
+
     /**
      * What to show for the alarm of [itemId] on [date] that was set for [fireAt]; null when it no longer stands (the
-     * line was ticked, skipped, moved, re-timed or deleted, its reminder changed, or it arrives far too late).
+     * line was ticked, skipped, moved, re-timed or deleted, its reminder changed, its week's quota has been met, or it
+     * arrives far too late).
      */
     suspend fun notice(
         itemId: String,
@@ -80,7 +101,9 @@ class ReminderService(
     ): ReminderNotice? =
         withContext(planner.context) {
             val now = clock.now()
-            val data = store.loadRange(date, date)
+            // the whole week, for the quota
+            val (from, to) = weekOf(date)
+            val data = store.loadRange(from, to)
             // the line as it is now: a reminder exists only if it is open, timed and its item still reminds
             val reminder = Reminders.on(data, itemId, date, clock.zone(data.settings))
             val inTime = now >= fireAt - EARLY && now - fireAt <= Reminders.MAX_LATE
@@ -103,7 +126,9 @@ class ReminderService(
 
     private fun load(now: Instant): PlanningData {
         val settings = store.settings()
-        val (from, to) = Reminders.window(settings, now, clock.zone(settings))
+        val (first, last) = Reminders.window(settings, now, clock.zone(settings))
+        // whole weeks: a quota counts ticks from before the first day looked at
+        val (from, to) = windowOf(first, last)
         return store.loadRange(from, to)
     }
 

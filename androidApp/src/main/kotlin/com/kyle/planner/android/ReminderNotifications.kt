@@ -7,11 +7,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.kyle.planner.planning.ReminderNotice
+import com.kyle.planner.planning.ShownReminders
 import com.kyle.planner.ui.REMINDER_CHANNEL_ID
 import com.kyle.planner.ui.model.ReminderMessages
 
 /** The notification of one reminder. On a locked screen that hides private content it says only "Reminder". */
 internal object ReminderNotifications {
+    private const val ID = 0
+
     fun show(
         context: Context,
         notice: ReminderNotice,
@@ -39,8 +42,18 @@ internal object ReminderNotifications {
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(hidden)
                 .build()
-        // tagged with the line, so that a line has one notification
-        manager.notify(notice.reminder.key, 0, notification)
+        // tagged with the line, so that a line has one notification and it can be found again
+        manager.notify(notice.reminder.key, ID, notification)
+    }
+
+    /** The reminders now on screen, as the system lists them: they outlive the app's process. */
+    fun shown(context: Context): ShownReminders {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        return object : ShownReminders {
+            override fun keys() = manager.activeNotifications.filter { it.id == ID }.mapNotNull { it.tag }
+
+            override fun dismiss(key: String) = manager.cancel(key, ID)
+        }
     }
 
     /** Like tapping the launcher icon: brings the app forward, or starts it. */

@@ -8,7 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Keeps the alarms in step with the database. A failure is never logged (user content) and never crashes the app. */
+/**
+ * Keeps the alarms and the notifications on screen in step with the database. A failure is never logged (user content)
+ * and never crashes the app.
+ */
 object ReminderWork {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -34,9 +37,13 @@ object ReminderWork {
     suspend fun reschedule(
         context: Context,
         env: AppEnv,
-    ) = quietly {
-        val alarms = AndroidAlarms(context)
-        env.planning.reminders.reschedule(alarms, alarms)
+    ) {
+        quietly {
+            val alarms = AndroidAlarms(context)
+            env.planning.reminders.reschedule(alarms, alarms)
+        }
+        // a line ticked, skipped, moved or deleted takes its notification with it (D61)
+        quietly { env.planning.reminders.dismissOutdated(ReminderNotifications.shown(context)) }
     }
 
     /**

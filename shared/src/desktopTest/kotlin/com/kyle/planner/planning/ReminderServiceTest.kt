@@ -6,6 +6,7 @@ import com.kyle.planner.data.TestPlanner
 import com.kyle.planner.data.TrashRef
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
+import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.Recurrence
@@ -82,6 +83,18 @@ private class FakeAlarms :
     fun reboot() {
         alarms.clear()
         topUpAt = null
+    }
+}
+
+private class FakeShade(
+    initial: List<String>,
+) : ShownReminders {
+    private val shown = initial.toMutableList()
+
+    override fun keys() = shown.toList()
+
+    override fun dismiss(key: String) {
+        shown.remove(key)
     }
 }
 
@@ -326,6 +339,102 @@ class ReminderServiceTest {
                     .reminder_minutes_before,
             )
             assertEquals(emptyList(), alarms())
+        }
+
+    private suspend fun weeklyHabit(times: Int) {
+        planner.items.create(Item("h", ItemKind.HABIT, "h", defaultStartTime = at(9), reminderMinutesBefore = 0))
+        planner.schedules.create(Schedule("s", "h", Recurrence.TimesPerWeek(times), day(-21)))
+    }
+
+    /** The days of this week (Monday the 21st to Sunday the 27th) that have an alarm. */
+    private suspend fun thisWeek(): List<Int> {
+        reschedule()
+        return fake.alarms.keys
+            .map { LocalDate.parse(it.substringAfter(':')) }
+            .filter { it in day(-3)..day(3) }
+            .map { it.day }
+            .sorted()
+    }
+
+    @Test
+    fun aHabitsMetQuotaSilencesItForTheWeekAndUntickingBringsItBack(): Unit =
+        runBlocking {
+            weeklyHabit(times = 2)
+            assertEquals(listOf(24, 25, 26, 27), thisWeek())
+            planning.days.setStatus("h", day(-3), OccurrenceStatus.DONE)
+            assertEquals(listOf(24, 25, 26, 27), thisWeek(), "one of two")
+            planning.days.setStatus("h", day(-2), OccurrenceStatus.DONE)
+            val before = rows()
+            assertEquals(emptyList(), thisWeek(), "met")
+            assertTrue("h:${day(4)}" in fake.alarms.keys, "next week resumes")
+            clockAt("2026-12-24T09:00:00Z")
+            assertNull(planning.reminders.notice("h", TODAY, t.clock.now()), "an alarm already on its way shows nothing")
+            assertEquals(before, rows(), "scheduling writes nothing")
+            clockAt("2026-12-24T07:00:00Z")
+            planning.days.setStatus("h", day(-2), OccurrenceStatus.OPEN)
+            assertEquals(listOf(24, 25, 26, 27), thisWeek(), "below the quota again")
+        }
+
+    @Test
+    fun theQuotaCountsTicksFromBeforeTheDaysThatAreLookedAt(): Unit =
+        runBlocking {
+            weeklyHabit(times = 2)
+            // last Thursday's line, pushed a week on, would ring today at 09:00
+            planner.writer.write {
+                it.writeOccurrence(Occurrence("h", day(-7), plannedStart = at(9), startDayOffset = 7))
+            }
+            reschedule()
+            assertTrue("h:${day(-7)}" in fake.alarms.keys)
+            // that week (the 14th to the 20th) is met by ticks on Monday and Tuesday, before the window's first day
+            planning.days.setStatus("h", day(-10), OccurrenceStatus.DONE)
+            planning.days.setStatus("h", day(-9), OccurrenceStatus.DONE)
+            reschedule()
+            assertTrue("h:${day(-7)}" !in fake.alarms.keys)
+        }
+
+    @Test
+    fun aShownNotificationGoesWhenItsLineIsDealtWithAndOtherwiseStays(): Unit =
+        runBlocking {
+            planner.projects.create(Project("p", "P"))
+            listOf("done", "skipped", "moved", "removed", "kept", "retimed", "off").forEachIndexed { n, id ->
+                item(id)
+                timed(id, start = at(9 + n))
+            }
+            item("inProject", projectId = "p")
+            timed("inProject", start = at(17))
+            val ids = listOf("done", "skipped", "moved", "removed", "kept", "retimed", "off", "inProject")
+            val screen = FakeShade(ids.map { "$it:$TODAY" } + "unrelated")
+
+            planning.reminders.dismissOutdated(screen)
+            assertEquals(9, screen.keys().size, "opening the app clears nothing")
+
+            planning.days.setStatus("done", TODAY, OccurrenceStatus.DONE)
+            planning.days.setStatus("skipped", TODAY, OccurrenceStatus.SKIPPED)
+            planning.days.moveToDate("moved", TODAY, day(1))
+            planning.backlog.removeFromDay("removed", TODAY)
+            planning.timeline.setTimeFrame("retimed", TODAY, at(20), 30)
+            planner.items.update("off") { it.copy(reminderMinutesBefore = null) }
+            planner.projects.delete("p")
+            val before = rows()
+            planning.reminders.dismissOutdated(screen)
+            assertEquals(listOf("kept:$TODAY", "retimed:$TODAY", "off:$TODAY", "unrelated"), screen.keys())
+            assertEquals(before, rows())
+        }
+
+    @Test
+    fun anImportThatTicksALineClearsItsNotification(): Unit =
+        runBlocking {
+            fun file(done: Boolean) = ImportFile(listOf(ImportProject("x:p", "P", tasks = listOf(ImportTask("x:t", "T", done = done)))))
+            planning.importer.apply(file(false))
+            val task =
+                planner.items
+                    .loadDisplayTree()
+                    .single()
+            timed(task.id)
+            val screen = FakeShade(listOf("${task.id}:$TODAY"))
+            planning.importer.apply(file(true))
+            planning.reminders.dismissOutdated(screen)
+            assertEquals(emptyList(), screen.keys())
         }
 
     @Test

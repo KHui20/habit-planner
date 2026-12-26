@@ -168,6 +168,62 @@ class RemindersTest {
         assertEquals(listOf("2026-12-21T09:00:00Z", "2027-01-11T09:00:00Z"), fireTimes(data))
     }
 
+    /** MON..day(6) is one week; a 3-a-week habit every day at 09:00, ticked on [done]. */
+    private fun quotaWeek(
+        vararg done: Int,
+        settings: Settings = Settings(),
+        start: Int = at(9).hour,
+    ) = planningData(
+        listOf(habit("h").copy(defaultStartTime = at(start)).reminding()),
+        done.map { line("h", day(it), at(start), status = OccurrenceStatus.DONE) },
+        listOf(daily("h", from = day(-14), rule = Recurrence.TimesPerWeek(3))),
+        settings = settings,
+    )
+
+    private fun dates(
+        data: PlanningData,
+        now: Instant = morning,
+    ) = Reminders.upcoming(data, now, UTC).map { it.date }
+
+    @Test
+    fun aMetQuotaSilencesTheRestOfItsWeekOnly() {
+        assertEquals((0..6).map { day(it) }, dates(quotaWeek()).take(7))
+        assertEquals(listOf(day(2), day(3)), dates(quotaWeek(0, 1)).take(2), "two of three")
+        assertEquals(day(7), dates(quotaWeek(0, 1, 2), instant("2026-12-23T07:00:00Z")).first(), "next Monday")
+        assertEquals(day(7), dates(quotaWeek(4, 5, 6)).first(), "ticks on later days of the week count too")
+        // three ticks spread over two weeks fill neither
+        assertEquals(day(2), dates(quotaWeek(-1, 0, 1)).first())
+        assertNull(Reminders.on(quotaWeek(0, 1, 2), "h", day(3), UTC))
+    }
+
+    @Test
+    fun theQuotaWeekIsThatOfTheLinesDayNotOfTheClockTime() {
+        // day start 02:00: Sunday's 01:00 line rings on Monday's calendar date and still belongs to the met week
+        val data = quotaWeek(0, 1, 2, settings = Settings(dayStart = at(2)), start = 1)
+        assertEquals(day(7), dates(data, instant("2026-12-27T03:00:00Z")).first())
+    }
+
+    @Test
+    fun onlyATickedSkippedMovedOrGoneLineLosesItsNotification() {
+        val shown = listOf("a:2026-12-21")
+
+        fun outdated(data: PlanningData) = Reminders.outdated(shown, data).isNotEmpty()
+
+        assertEquals(false, outdated(one(10)))
+        for (status in listOf(OccurrenceStatus.DONE, OccurrenceStatus.SKIPPED, OccurrenceStatus.MOVED)) {
+            assertEquals(true, outdated(one(status = status)), "$status")
+        }
+        assertEquals(true, outdated(planningData(emptyList(), listOf(line("a", start = at(9))))), "item deleted")
+        assertEquals(true, outdated(planningData(listOf(task("a").reminding()), emptyList())), "line removed")
+        assertEquals(false, outdated(one(null)), "reminder switched off")
+        assertEquals(false, outdated(one(start = 15)), "re-timed")
+        assertEquals(false, outdated(one(start = null)), "time cleared")
+        val projected = planningData(listOf(task("a").reminding()), schedules = listOf(daily("a", from = MON)))
+        assertEquals(false, outdated(projected), "projected from its rule")
+        assertEquals(emptyList(), Reminders.outdated(listOf("h:2026-12-24"), quotaWeek(0, 1, 2)), "quota filled elsewhere")
+        assertEquals(emptyList(), Reminders.outdated(listOf("something else"), one(10)))
+    }
+
     @Test
     fun theAlarmListRoundTripsAsText() {
         val reminder = Reminders.upcoming(one(10), morning, UTC).single()
