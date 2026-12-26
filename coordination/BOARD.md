@@ -17,7 +17,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | done | orch | T-016 | | 0 | handoffs/T-022-dev.md, handoffs/T-022-test.md |
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | done | orch | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
 | T-016 | v0.2 | Calendar view: month, week, day | done | orch | T-017 | | 1 | handoffs/T-016-dev.md, handoffs/T-016-test.md |
-| T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | in-test | tester | T-022 | | 0 | |
+| T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | done | orch | T-022 | | 0 | handoffs/T-023-dev.md, handoffs/T-023-test.md |
 | T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
 | T-025 | v0.2 | Undo and redo (mobile, session) | backlog | developer | T-024 | | 0 | |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | backlog | orch | T-025 | | 0 | README.md |
@@ -141,3 +141,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - T-012 (sync): stubs of erased items have no change-log rows, so a first sync must send them as state; an incoming change to a stub must be ignored or clear the mark. Purge needs peer-aware safeguards before sync is enabled.
 - T-024 (export): read names from all rows including stubs; task/project exports leave stubs out. A parent or project with no time of its own keeps its name if something under it has time.
 - A timer stopped within seconds counts as logged time, so that item's name is kept (from code reading, untested). Re-importing the same file after a purge can list a name twice in Stats.
+
+### Notes carried from T-023 testing (not failures)
+- Android receivers, notifications, permission prompts and timing are untested until run on a phone (phone test in handoffs/T-023-dev.md goes into the T-027 script).
+- Android backup restores the "already asked" flag, so a new phone would not show the exact-alarm prompt. A 1440-min notification does not say the start is tomorrow. Rotating during the notification permission prompt loses the "Notifications are off" message.
