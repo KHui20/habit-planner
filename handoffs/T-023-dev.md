@@ -98,6 +98,10 @@ timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and 
 5. Add one starting in 10 minutes, "5 min before". Restart the phone at once and unlock it, do not open the app: it rings
    5 minutes before the start.
 6. Add one starting in 5 minutes with a reminder, then change its time to 10 minutes later: it rings only at the new time.
+7. Add one starting in 3 minutes with "At start". Let it ring and do not tap the notification; open the app from its
+   icon and tick the task: the notification disappears. (Opening the app alone leaves it there.)
+8. Add a habit, "1 time per week", starting in 5 minutes, with "At start". On its page or on an earlier day of this week,
+   tick it once (on a Monday: tick today's, then untick it and it rings). With the tick in place nothing rings.
 
 ## Known limits / follow-ups
 
@@ -106,7 +110,8 @@ timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and 
   the app has been opened once (receivers do not migrate).
 - Inexact alarms can be several minutes late or more; in deep sleep Android also spaces even exact ones about 9 minutes apart.
 - A reminder missed while the phone was off is not shown afterwards; one delivered over 12 hours late is dropped.
-- A times-per-week habit still reminds after the week's quota is met.
+- A notification cleared because its line was ticked, skipped, moved or deleted is not shown again on untick or Undo.
+- A week's quota filled on another day does not clear a notification already showing (its line is not ticked).
 - Lines pushed more than 7 days past their own date are not looked at.
 - A development database already at v3 (from a T-017 or T-022 build) lacks the new column, because `2.sqm` changed
   inside the unreleased v3. Released data (v2) migrates normally.
@@ -114,3 +119,27 @@ timing, Doze, the broadcasts (reboot, app update, clock, zone, permission), and 
 ## OPEN QUESTIONS
 
 - None. (The two from the first handoff are answered: D58, D59.)
+
+## Round 2 (D60, D61)
+
+Gate: red, only from the 2 Tester oracle tests below (650 desktop tests; 185 Android host tests pass).
+`check --continue` shows no other failing task. Release build and `check_release_dex.py` pass (0 missing). The round 1
+gate note and Tester table above are history: the Tester has since updated those four files.
+
+| Criterion | Where (file:line) | Unit test |
+|---|---|---|
+| (D60) Quota met for the Monday-to-Sunday week of the line's date: no reminders for the rest of that week; next week resumes; unticking restores; read-only | in the pure function, `S/planning/Reminders.kt:100,116`, counted with `Stats.doneInWeek`; whole weeks are loaded, `ReminderService.kt:105,131` | R `aMetQuotaSilences...`, `theQuotaWeek...`; RS `aHabitsMetQuota...`, `theQuotaCountsTicksFromBefore...` |
+| (D61) A shown notification is removed when its line is ticked, skipped, moved or deleted, and not otherwise | decision `S/planning/Reminders.kt:159` (`outdated`); `ReminderService.kt:81` (`dismissOutdated`), run with every reschedule `A/ReminderWork.kt:46`; on-screen list `A/ReminderNotifications.kt:50` | R `onlyATickedSkippedMovedOrGone...`; RS `aShownNotification...`, `anImportThatTicks...` |
+
+- D60 applies to any item with a times-per-week repeat, as the quota count on Today and Stats does.
+- D61 removes for: a tick (by hand, timer or import), skip, "Remove from day", move to another day, and deleting the
+  item or its project. It does not remove for a new time, a reminder switched off, or a quota filled elsewhere.
+  The system's list of shown notifications is read; nothing extra is stored.
+- Only on a phone: that the system lists and cancels the notifications as expected (`activeNotifications`).
+
+### Tester tests that now fail (not edited)
+
+`planning/TesterReminderOracleTest.kt`, 2 tests (`upcomingEqualsTheOracle...`, `planCancelsExactly...`): the oracle's
+`RemWorld.reminderAt` has no quota rule, and its random worlds contain times-per-week rules with ticked days. In a
+scratch clone, adding the D60 rule to that oracle and to `RawOracle` in `TesterReminderDeviceTest.kt` made all 11
+`TesterReminder*` tests pass. `TesterReminderDeviceTest` passes unchanged too (its histories never depend on it).
