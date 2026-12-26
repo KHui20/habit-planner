@@ -71,3 +71,5 @@ Format: `D# | date | decision | consequences`.
 | D57 | 2026-12-25 | An erased item that has logged time keeps its name, project and type, so Stats and export stay readable | Everything else about it is erased; T-022 rework, affects T-024 |
 | D58 | 2026-12-25 | Exact alarms stay a manual switch (`SCHEDULE_EXACT_ALARM`); the app prompts the user on first start to turn it on, with a button to the system setting | No `USE_EXACT_ALARM`; T-023 |
 | D59 | 2026-12-25 | Reminders follow the day's own tick: an unticked line still reminds even if an import marked the task done | As built |
+| D60 | 2026-12-26 | A times-per-week habit whose weekly quota is met does not remind again that week; unticking one brings reminders back | T-023 |
+| D61 | 2026-12-26 | A notification already showing is cleared when its line is ticked, skipped, moved or deleted | T-023 |

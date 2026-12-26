@@ -17,7 +17,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-022 | v0.2 | Trash and hidden rows: Show deleted / Show moved, restore, 30-day purge | done | orch | T-016 | | 0 | handoffs/T-022-dev.md, handoffs/T-022-test.md |
 | T-017 | v0.2 | Project import from fixed JSON file (schema v3, part 1) | done | orch | T-018 | | 0 | handoffs/T-017-dev.md, handoffs/T-017-test.md |
 | T-016 | v0.2 | Calendar view: month, week, day | done | orch | T-017 | | 1 | handoffs/T-016-dev.md, handoffs/T-016-test.md |
-| T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | in-test | tester | T-022 | | 0 | |
+| T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | in-dev | developer | T-022 | | 0 | |
 | T-024 | v0.2 | Time-log CSV export | backlog | developer | T-023 | | 0 | |
 | T-025 | v0.2 | Undo and redo (mobile, session) | backlog | developer | T-024 | | 0 | |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | backlog | orch | T-025 | | 0 | README.md |
@@ -93,6 +93,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Per timed item: reminder off by default; "At start" or N minutes before (nullable `item.reminder_minutes_before`, schema v3 part 2, same migration rules).
 - Android: notification at the right instant (exact alarm if permitted, otherwise inexact with a note in Settings); re-scheduled after reboot, time change, time-zone change, day-start change and any edit/cascade/move that changes the start; cancelled for done, skipped, moved or deleted lines. Android 13+ requests POST_NOTIFICATIONS on first use.
 - (D58) On the first app start (Android), if exact alarms are not allowed, a one-time prompt asks the user to turn on "Alarms & reminders", with a button to that system setting and a way to dismiss; never shown when already allowed or on desktop. (D59) An unticked line reminds even if the task is marked done by import.
+- (D60) A times-per-week habit with its quota met for the (Monday-start) week does not remind for the rest of that week; unticking brings reminders back. (D61) A shown notification is removed when its line is ticked, skipped, moved or deleted (and not otherwise).
 - Acceptance 3 of the white paper's T-023 line passes.
 
 ### T-024
