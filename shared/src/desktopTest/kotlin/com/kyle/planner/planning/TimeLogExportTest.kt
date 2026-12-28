@@ -81,7 +81,7 @@ private data class Parsed(
     val kind: String,
     val project: String,
     val parent: String,
-    val start: Instant,
+    val start: Instant?,
     val end: Instant?,
     val minutes: Long,
     val manual: Boolean,
@@ -100,7 +100,7 @@ private fun read(file: ExportFile): List<Parsed> {
             f[2],
             unguard(f[3]),
             unguard(f[4]),
-            Instant.parse(f[5]),
+            f[5].takeIf { it.isNotEmpty() }?.let { Instant.parse(it) },
             f[6].takeIf { it.isNotEmpty() }?.let { Instant.parse(it) },
             f[7].toLong(),
             f[8] == "yes",
@@ -214,10 +214,13 @@ class TimeLogExportTest {
         return stored()
             .map { row ->
                 val item = items.getValue(row[1]!!.dropLast(11))
-                val start = row[2]!!.toLong()
-                val end = row[3]?.toLong()
-                listOf(row[1]!!.takeLast(10), item.title, item.kind.lowercase(), start, end, row[4] == "1")
-            }.sortedWith(compareBy({ it[0] as String }, { it[3] as Long }))
+                val manual = row[4] == "1"
+                // a manual entry is exported without its times (D62), but still takes its place by them
+                val start = row[2]!!.toLong().takeUnless { manual }
+                val end = row[3]?.toLong()?.takeUnless { manual }
+                row[2]!!.toLong() to listOf(row[1]!!.takeLast(10), item.title, item.kind.lowercase(), start, end, manual)
+            }.sortedWith(compareBy({ it.second[0] as String }, { it.first }))
+            .map { it.second }
     }
 
     @Test
@@ -238,7 +241,7 @@ class TimeLogExportTest {
                         it.date.toString(),
                         it.item,
                         it.kind,
-                        it.start.toEpochMilliseconds(),
+                        it.start?.toEpochMilliseconds(),
                         it.end?.toEpochMilliseconds(),
                         it.manual,
                     )
@@ -285,6 +288,25 @@ class TimeLogExportTest {
             assertTrue(cells.none { it.first() in "=+-@\t\r\n" })
             assertEquals(names.sorted(), cells.map { unguard(it) }.sorted())
             assertTrue("'=1+1" in cells && "''=already quoted" in cells && "'plain apostrophe" in cells)
+        }
+
+    @Test
+    fun aManualEntryHasNoStartOrEndAndEverythingElseOfATimedOne() =
+        runTest {
+            t.planner.projects.create(Project("p", "Home"))
+            item("a", "A", project = "p")
+            // typed on the 24th for the line of the 1st: the stored times are those of the typing
+            log("a", "2026-12-01", "2026-12-24T09:35:00Z", "2026-12-24T10:00:00Z", manual = true)
+            log("a", "2026-12-01", "2026-12-01T08:00:00Z", "2026-12-01T08:10:00Z")
+
+            val file = planning.export.timeLog(from, to)
+
+            assertEquals(
+                "2026-12-01,A,task,Home,,2026-12-01T08:00:00+00:00,2026-12-01T08:10:00+00:00,10,no\r\n" +
+                    "2026-12-01,A,task,Home,,,,25,yes\r\n",
+                file.bytes.decodeToString().substringAfter("\r\n"),
+            )
+            assertEquals(35, planning.stats.summary(from, to).minutes)
         }
 
     @Test

@@ -79,8 +79,8 @@ class ExportUiTest {
 
         val (name, text) = sent.single()
         assertEquals("planner-time-log_2026-12-21_to_2026-12-27.csv", name)
-        assertTrue("2026-12-24,\"Read, then rest\",task,,," in text, text)
-        assertTrue(",25,yes\r\n" in text, text)
+        // logged by hand, so no start or end (D62)
+        assertTrue("2026-12-24,\"Read, then rest\",task,,,,,25,yes\r\n" in text, text)
     }
 
     @Test

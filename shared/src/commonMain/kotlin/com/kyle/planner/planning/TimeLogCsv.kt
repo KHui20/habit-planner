@@ -37,7 +37,7 @@ object TimeLogCsv {
                     row.kind,
                     harmless(row.project),
                     harmless(row.parentTask),
-                    time(row.start, zone),
+                    row.start?.let { time(it, zone) }.orEmpty(),
                     row.end?.let { time(it, zone) }.orEmpty(),
                     row.minutes.toString(),
                     if (row.manual) "yes" else "no",

@@ -20,14 +20,17 @@ data class ExportNames(
     val projects: Map<String, String>,
 )
 
-/** One time entry as a line of the export. [end] is null while the timer is running. */
+/**
+ * One time entry as a line of the export. A manual entry has no [start] or [end] (D62): all it stores is when it was
+ * typed. A running timer has no [end].
+ */
 data class TimeLogRow(
     val date: LocalDate,
     val item: String,
     val kind: String,
     val project: String,
     val parentTask: String,
-    val start: Instant,
+    val start: Instant?,
     val end: Instant?,
     val minutes: Long,
     val manual: Boolean,
@@ -62,8 +65,8 @@ object TimeLogExport {
                     kind = item?.kind?.lowercase().orEmpty(),
                     project = projectOf(id, names.items)?.let { names.projects[it] }.orEmpty(),
                     parentTask = item?.parentId?.let { names.items[it]?.title ?: NO_NAME }.orEmpty(),
-                    start = entry.startedAt,
-                    end = entry.endedAt,
+                    start = entry.startedAt.takeUnless { entry.manual },
+                    end = entry.endedAt.takeUnless { entry.manual },
                     minutes = minutes.getValue(entry.id),
                     manual = entry.manual,
                 )

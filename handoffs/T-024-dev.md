@@ -1,4 +1,4 @@
-# T-024 — Dev handoff (round 1)
+# T-024 — Dev handoff (round 2, D62)
 
 Branch: `t-024-export` · Gate: green (`bash scripts/gate.sh`, `check --rerun-tasks`)
 
@@ -14,9 +14,10 @@ Short paths: `C` = `shared/src/commonMain/kotlin/com/kyle/planner`, `A` = `share
 | End before start: message, Export disabled; service refuses too | `C/ui/ExportSection.kt:101`, `C/planning/ExportService.kt:27` | UI `anEndBeforeTheStart…`, ET `anEmptyRange…` |
 | Empty range: a message, nothing is written or shared | `C/ui/ExportSection.kt:69` | UI `aRangeWithNothingLogged…` |
 | One row per time entry, the same entries Stats counts | one shared selection `C/planning/TimeStats.kt:18` (used by both Stats sums, `:38`, `:49`), over the same query `selectForTotals` (`C/planning/ExportService.kt:32`) | ET `everyRowOfTheTimeLog…` |
-| Columns: logical date, item, kind, project, parent task, start, end, minutes, manual | `C/planning/TimeLogCsv.kt:14,25`, `C/planning/TimeLogExport.kt:45` | ET |
-| Deleted items' entries (D45); names from stubs (D57); "Deleted item" only with no row | `C/planning/ExportService.kt:38,43` (all rows), `C/planning/TimeLogExport.kt:45-75`, project via nearest parent `:98` | ET `deletedAndPurgedItems…` |
-| Minutes add up to Stats | `C/planning/TimeLogExport.kt:79` | ET `minutesAddUpToStats…`, `manyEntriesKeepTheirSum` |
+| Columns: logical date, item, kind, project, parent task, start, end, minutes, manual | `C/planning/TimeLogCsv.kt:14,25`, `C/planning/TimeLogExport.kt:48` | ET |
+| Manual entries: start and end empty, every other column as for timed ones (D62) | `C/planning/TimeLogExport.kt:68-69` (export only; data and Stats untouched) | ET `aManualEntryHasNoStartOrEnd…`, round trip; UI `thisWeekIsExportedByDefault` |
+| Deleted items' entries (D45); names from stubs (D57); "Deleted item" only with no row | `C/planning/ExportService.kt:38,43` (all rows), `C/planning/TimeLogExport.kt:48-78`, project via nearest parent `:101` | ET `deletedAndPurgedItems…` |
+| Minutes add up to Stats | `C/planning/TimeLogExport.kt:82` | ET `minutesAddUpToStats…`, `manyEntriesKeepTheirSum` |
 | UTF-8, RFC 4180 quoting | `C/planning/TimeLogCsv.kt:25,84` | ET (strict parser) |
 | Times unambiguous across midnight and DST | `C/planning/TimeLogCsv.kt:61` | ET `offsetsWestOfUtc…`, repeated hour and +1 day in `everyRow…` |
 | Formula injection neutralised, reversibly | `C/planning/TimeLogCsv.kt:55` | ET `formulaNamesAreNever…` (+ reversal in round trip) |
@@ -29,11 +30,12 @@ Short paths: `C` = `shared/src/commonMain/kotlin/com/kyle/planner`, `A` = `share
 | Round trip: parse and compare row for row (commas, quotes, line breaks, +1 day) | | ET `everyRowOfTheTimeLogComesBackFromTheFile` |
 
 Gate extras: release APK builds; `tools/check_release_dex.py` passes (0 missing) and lists `androidx.core.content.FileProvider`
-among the manifest components. No schema, version or Tester-file change. No new library: `androidx.core` 1.18.0 (FileProvider)
+among the manifest components. No schema, version or Tester-file change (one Tester test predates D62, below). No new library: `androidx.core` 1.18.0 (FileProvider)
 was already on the classpath, through `activity-compose`.
 
 ## The file
-`planner-time-log_<from>_to_<to>.csv`, rows ordered by logical date, then start.
+`planner-time-log_<from>_to_<to>.csv`, rows ordered by logical date, then the entry's stored start (for a manual row that
+is the time it was typed less its minutes, which the file does not show).
 
 | Column | Content |
 |---|---|
@@ -41,7 +43,7 @@ was already on the classpath, through `activity-compose`.
 | item / kind | title; `task` or `habit`. An item with no row at all: `Deleted item`, kind empty |
 | project | name of the item's project, else of its nearest parent's; else empty |
 | parent task | title of the immediate parent; else empty |
-| start / end | `2026-12-24T10:00:00+01:00`: wall-clock time in the app's time zone plus the UTC offset at that instant. End is empty for a running timer |
+| start / end | `2026-12-24T10:00:00+01:00`: wall-clock time in the app's time zone plus the UTC offset at that instant. Both are empty for a manual entry (D62). End is empty for a running timer |
 | minutes | whole minutes, see below |
 | manual | `yes` / `no` |
 
@@ -79,19 +81,27 @@ bash scripts/gate.sh
 1. Log 25 min by hand on a task named `Test, "quotes"` that is in a project, and run a timer on a habit for 2 minutes.
 2. Settings → Export time log. Dates show this Monday and Sunday. Tap Export.
 3. The share sheet opens. Send it to Drive (or email it to yourself) and open it: one row per entry, the name intact.
-4. Export again with a timer running: its row has an empty end.
+   The 25-minute row you logged by hand says `yes` under manual, has 25 minutes, and its start and end are empty; the
+   timer's row has both.
+4. Export again with a timer running: its row has a start and an empty end.
 5. Set From and To to a day with nothing logged: a "nothing to export" message, no share sheet.
 6. Set From to after To: a red message and Export is greyed.
 7. Set From to six days ago and To to today: each day's minutes add up to the bar in Stats → "Minutes, last 7 days".
 
 ## Known limits
-- A manual "Log time…" entry's start and end are when it was typed (end = then, start = that minus the minutes), so on a
-  past or future day they do not match the logical date. That is how the time log stores it.
+- A manual "Log time…" entry stores only when it was typed, so the export leaves its start and end empty (D62).
 - Stats refreshes when data changes, so with a timer running its number can lag the export by the time since then.
 - The latest export stays in the app's private cache until the next export (or Android clears the cache). It is not in
   Android backup.
 - In an Excel set to `;` as list separator, a comma-separated file does not split into columns (use Data → From Text/CSV).
   A name containing `;=` could then start a cell of its own; the formula guard covers the start of a name only.
+
+## Round 2: D62
+Changed in the export only: `TimeLogRow.start`/`end` are null for a manual entry and the CSV writes them empty.
+
+One Tester test now fails, not edited: `TesterExportRoundTripTest.randomHistoriesComeBackRowForRowAndStatsAgree`, whose
+oracle expects start and end on manual rows. Checked with a temporary edit of that oracle (manual rows expect both
+empty; then restored): all `TesterExport*` tests pass.
 
 ## OPEN QUESTIONS
 - None blocking.
