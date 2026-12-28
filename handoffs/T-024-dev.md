@@ -1,6 +1,7 @@
 # T-024 — Dev handoff (round 2, D62)
 
-Branch: `t-024-export` · Gate: green (`bash scripts/gate.sh`, `check --rerun-tasks`)
+Branch: `t-024-export` · Gate: **red**, only from 1 Tester test that predates D62 (see "Round 2"). `check --rerun-tasks
+--continue`: that one failure and no other (tests, ktlint, detekt, lint). Release APK builds; dex check 0 missing.
 
 Short paths: `C` = `shared/src/commonMain/kotlin/com/kyle/planner`, `A` = `shared/src/androidMain/kotlin/com/kyle/planner`,
 `D` = `shared/src/desktopMain/kotlin/com/kyle/planner`. Tests: `ET` = `shared/src/desktopTest/.../planning/TimeLogExportTest.kt`,
