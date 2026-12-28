@@ -26,6 +26,10 @@ VALUES (?, ?, ?, ?, ?, ?);
 selectByField:
 SELECT * FROM field_clock WHERE field = ?;
 
+-- One field of one kind of entity (the days whose setting was undone, data/RowStates).
+selectByEntityField:
+SELECT * FROM field_clock WHERE entity = ? AND field = ?;
+
 -- Trash purge only (data/TrashPurge).
 deleteEntity:
 DELETE FROM field_clock WHERE entity = ? AND entity_id = ?;

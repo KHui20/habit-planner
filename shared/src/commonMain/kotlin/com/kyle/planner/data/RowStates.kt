@@ -36,9 +36,9 @@ internal fun PlannerDatabase.gone(): Stubs {
 /** The days (ISO dates) whose setting was undone and not set since: they follow the default again. */
 internal fun PlannerDatabase.unsetDays(): Set<String> =
     fieldClockQueries
-        .selectByField(UNDONE_FIELD)
+        .selectByEntityField(DaySpec.entity, UNDONE_FIELD)
         .executeAsList()
-        .filter { it.entity == DaySpec.entity && it.value_json == "true" }
+        .filter { it.value_json == "true" }
         .filter { mark ->
             val set = fieldClockQueries.select(DaySpec.entity, mark.entity_id, DaySpec.cascadeTimes.field).executeAsOneOrNull()
             set == null || set.hlc < mark.hlc
