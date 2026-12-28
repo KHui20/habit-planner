@@ -192,6 +192,8 @@ private fun check(
     assertEquals(want.size, got.size, "$context: rows")
     want.zip(got).forEach { (w, g) ->
         listOf(g[1], g[3], g[4]).forEach { assertTrue(it.isEmpty() || it[0] !in FORMULA, "$context: formula cell $it") }
+        // a manual entry has no times in the file (D62); its stored start still decides its place
+        val manual = w.manual == "yes"
         val expected =
             listOf(
                 w.date,
@@ -199,20 +201,22 @@ private fun check(
                 w.kind,
                 w.project,
                 w.parent,
-                stamp(w.startMs, zone),
-                w.endMs?.let { stamp(it, zone) } ?: "",
+                if (manual) "" else stamp(w.startMs, zone),
+                if (manual) "" else w.endMs?.let { stamp(it, zone) } ?: "",
                 w.manual,
             )
         val actual = listOf(g[0], reveal(g[1]), g[2], reveal(g[3]), reveal(g[4]), g[5], g[6], g[8])
         assertEquals(expected, actual, "$context: entry ${w.id}")
         // the offset makes the wall-clock time name the instant exactly (to the second)
-        assertEquals(
-            w.startMs / 1000,
-            java.time.OffsetDateTime
-                .parse(g[5])
-                .toEpochSecond(),
-            context,
-        )
+        if (!manual) {
+            assertEquals(
+                w.startMs / 1000,
+                java.time.OffsetDateTime
+                    .parse(g[5])
+                    .toEpochSecond(),
+                context,
+            )
+        }
         val minutes = g[7].toLong()
         assertTrue(minutes - w.durationMs / MINUTE in 0..1, "$context: ${w.id} has $minutes min for ${w.durationMs} ms")
     }
@@ -406,6 +410,7 @@ class TesterExportRoundTripTest {
         runTest {
             var rows = 0
             var running = 0
+            var manual = 0
             var deletedNames = 0
             var stubs = 0
             repeat(150) { seed ->
@@ -426,6 +431,7 @@ class TesterExportRoundTripTest {
                     check(file.bytes, want, h.zone, context)
                     rows += want.size
                     running += want.count { it.endMs == null }
+                    manual += want.count { it.manual == "yes" }
                     deletedNames += want.count { it.item == "Deleted item" }
 
                     if (from.toEpochDays() + 1000 > to.toEpochDays()) {
@@ -444,8 +450,8 @@ class TesterExportRoundTripTest {
                 }
                 assertEquals(before, tables.map { h.t.rows(it) }, "seed $seed: the export wrote something")
             }
-            println("TESTER: $rows rows compared, $running running, $deletedNames unnamed, $stubs purge stubs")
-            assertTrue(rows > 5_000 && running > 100 && deletedNames > 100 && stubs > 50, "weak histories")
+            println("TESTER: $rows rows compared, $manual manual, $running running, $deletedNames unnamed, $stubs purge stubs")
+            assertTrue(rows > 5_000 && manual > 1_000 && running > 100 && deletedNames > 100 && stubs > 50, "weak histories")
         }
 
     @Test
