@@ -29,7 +29,11 @@ object Env {
 
     /** The app was closed, not just rotated or left: Undo history does not outlive it (D28), even if the process does. */
     fun closed() {
-        cached?.planner?.writer?.history?.clear()
+        cached
+            ?.planner
+            ?.writer
+            ?.history
+            ?.clear()
     }
 
     private fun open(context: Context): AppEnv =

@@ -38,6 +38,7 @@ import kotlin.time.Instant
  * The only way to change data. Every write runs in one database transaction, ticks the hybrid logical
  * clock, appends field-level change rows and updates the tables; listeners are notified after commit.
  */
+@Suppress("TooManyFunctions") // every write and its Undo go through one lock and one clock
 class Writer(
     private val db: PlannerDatabase,
     private val driver: SqlDriver,

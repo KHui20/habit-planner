@@ -95,24 +95,20 @@ private fun MutableMap<RowKey, RowStep>.add(diff: RowDiff) {
         }
     val trashedBefore = if (earlier == null) diff.trashedBefore else earlier.trashedBefore
     val reused = (earlier as? RowStep.Created)?.reused ?: diff.reused
-    val next = compact(diff.key.spec, before, diff.after, trashedBefore, diff.trashedAfter, reused)
+    val next = compact(RowDiff(diff.key, before, diff.after, trashedBefore, diff.trashedAfter, reused = reused))
     val restamp = if (diff.restamp || earlier is RowStep.Restamp) RowStep.Restamp(trashedBefore) else null
     val kept = next ?: restamp
     if (kept == null) remove(diff.key) else put(diff.key, kept)
 }
 
-private fun compact(
-    spec: EntitySpec,
-    before: Fields?,
-    after: Fields?,
-    trashedBefore: String?,
-    trashedAfter: String?,
-    reused: Boolean,
-): RowStep? =
-    when {
+private fun compact(diff: RowDiff): RowStep? {
+    val before = diff.before
+    val after = diff.after
+    return when {
         before == null ->
             after?.let {
-                RowStep.Created(stampOf(spec, it), if (reused) it else it.filterKeys(::overwrittenByRemoval), reused)
+                val hidden = if (diff.reused) it else it.filterKeys(::overwrittenByRemoval)
+                RowStep.Created(stampOf(diff.key.spec, it), hidden, diff.reused)
             }
         after == null -> RowStep.Removed(before)
         else -> {
@@ -120,10 +116,11 @@ private fun compact(
             if (changed.isEmpty()) {
                 null
             } else {
-                RowStep.Changed(before.only(changed), after.only(changed), trashedBefore, trashedAfter)
+                RowStep.Changed(before.only(changed), after.only(changed), diff.trashedBefore, diff.trashedAfter)
             }
         }
     }
+}
 
 private fun Fields.only(columns: Set<Column>): Fields = columns.associateWith { getValue(it) }
 

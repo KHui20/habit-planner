@@ -170,7 +170,19 @@ internal class Undoable(
         vararg tasks: ImportTask,
         name: String = "Imported",
         project: String = "p-1",
-    ) = ImportFile(listOf(ImportProject(project, name, tasks = tasks.toList())))
+    ) = importFile(tasks.toList(), name, project)
+
+    fun importFile(
+        tasks: List<ImportTask>,
+        name: String = "Imported",
+        project: String = "p-1",
+    ) = ImportFile(listOf(ImportProject(project, name, tasks = tasks)))
+
+    suspend fun firstTimed(date: LocalDate) =
+        planning.days
+            .day(date)
+            .timed
+            .first()
 
     suspend fun idOf(externalId: String): String =
         planner.db.itemQueries

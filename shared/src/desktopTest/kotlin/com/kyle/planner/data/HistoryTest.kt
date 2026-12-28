@@ -156,7 +156,7 @@ class HistoryTest {
             roundTrip("cascade on again") { timeline.setCascade(THU, true) }
             roundTrip("drag in the calendar to another day and time") { planning.calendar.drop(a.id, THU, FRI, at(14), 30) }
             roundTrip("drag in the calendar to another time") { planning.calendar.drop(a.id, FRI, FRI, at(15), 30) }
-            roundTrip("copy a line") { Commands.copyTo(env, planning.days.day(THU).timed.first(), SAT) }
+            roundTrip("copy a line") { Commands.copyTo(env, firstTimed(THU), SAT) }
             roundTrip("copy a day") { planning.copy.copyDay(THU, NEXT_MON) }
             roundTrip("copy a week") { planning.copy.copyWeek(THU, NEXT_MON.plusWeek()) }
         }
@@ -316,10 +316,10 @@ class HistoryTest {
     @Test
     fun anImportOfThousandsOfRowsIsOneSmallStep() =
         undoable {
-            val tasks = (1..3_000).map { ImportTask("t$it", "Task $it", notes = "n".repeat(200)) }
+            val tasks = List(3_000) { ImportTask("t$it", "Task $it", notes = "n".repeat(200)) }
             val before = snapshot()
 
-            planning.importer.apply(importFile(*tasks.toTypedArray()))
+            planning.importer.apply(importFile(tasks))
             val after = snapshot()
 
             val step =
@@ -393,7 +393,7 @@ class HistoryTest {
     fun onlyTheLastFiftyChangesAreKept() =
         undoable {
             val item = task("0")
-            (1..60).forEach { n -> planner.items.update(item.id) { it.copy(title = "$n") } }
+            for (n in 1..60) planner.items.update(item.id) { it.copy(title = "$n") }
 
             var undone = 0
             while (writer.undo() == ReplayResult.DONE) undone++
