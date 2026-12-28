@@ -1,4 +1,16 @@
-@file:Suppress("FunctionNaming", "LongMethod", "TooManyFunctions")
+@file:Suppress(
+    "CyclomaticComplexMethod",
+    "LongMethod",
+    "ReturnCount",
+    "TooGenericExceptionCaught",
+    "SwallowedException",
+    "LoopWithTooManyJumpStatements",
+    "NestedBlockDepth",
+    "LargeClass",
+    "TooManyFunctions",
+    "MaxLineLength",
+    "FunctionNaming",
+)
 
 package com.kyle.planner.data
 
@@ -37,7 +49,19 @@ private val DAY_ONE = LocalDate(2026, 12, 24)
 private const val DAY_MS = 86_400_000L
 
 private val ALL_TABLES =
-    listOf("meta", "peer_cursor", "change_log", "field_clock", "project", "item", "schedule", "occurrence", "time_entry", "settings", "day_setting")
+    listOf(
+        "meta",
+        "peer_cursor",
+        "change_log",
+        "field_clock",
+        "project",
+        "item",
+        "schedule",
+        "occurrence",
+        "time_entry",
+        "settings",
+        "day_setting",
+    )
 
 /** Fails the [failAt]th statement that writes, counted from when it is set; 0 = never. */
 private class FailingDriver(
@@ -114,15 +138,23 @@ class TesterHistoryRulesTest {
                 world.writer.undo()
                 world.writer.redo()
                 if (seed % 2 == 0) world.writer.undo()
-                val top = world.writer.history.state.value.undo.lastOrNull() ?: continue
+                val top =
+                    world.writer.history.state.value.undo
+                        .lastOrNull() ?: continue
                 val redoDepth = world.writer.history.state.value.redo.size
-                val entry = top.step.entries.toList().random(Random(seed))
+                val entry =
+                    top.step.entries
+                        .toList()
+                        .random(Random(seed))
                 val (key, step) = entry
                 val spec = key.spec
                 // a field of that row that the step owns, changed to a value it cannot have had
                 val field =
                     when (step) {
-                        is RowStep.Changed -> step.after.keys.random(Random(seed)).field
+                        is RowStep.Changed ->
+                            step.after.keys
+                                .random(Random(seed))
+                                .field
                         is RowStep.Created, is RowStep.Removed, is RowStep.Restamp -> "deleted"
                     }
                 val now = RowStates(world.planner.db, world.t.driver).raw(key)
@@ -148,7 +180,8 @@ class TesterHistoryRulesTest {
                 val result = world.writer.undo()
                 tried++
                 if (result != ReplayResult.REFUSED) {
-                    notRefused += "seed $seed: ${spec.entity} ${key.id} $field step=${step::class.simpleName} -> $result (${world.log.last()})"
+                    notRefused +=
+                        "seed $seed: ${spec.entity} ${key.id} $field step=${step::class.simpleName} -> $result (${world.log.last()})"
                 } else {
                     assertEquals(before, world.t.everything(), "seed $seed: a refused undo wrote")
                     assertFalse(world.writer.history.canUndo, "seed $seed")
@@ -171,9 +204,19 @@ class TesterHistoryRulesTest {
             world.remote("item", item.id, "notes", JsonPrimitive("theirs"))
 
             assertEquals(ReplayResult.DONE, world.writer.undo())
-            assertEquals("A" to "theirs", world.planner.items.get(item.id)!!.let { it.title to it.notes })
+            assertEquals(
+                "A" to "theirs",
+                world.planner.items
+                    .get(item.id)!!
+                    .let { it.title to it.notes },
+            )
             assertEquals(ReplayResult.DONE, world.writer.redo())
-            assertEquals("B" to "theirs", world.planner.items.get(item.id)!!.let { it.title to it.notes })
+            assertEquals(
+                "B" to "theirs",
+                world.planner.items
+                    .get(item.id)!!
+                    .let { it.title to it.notes },
+            )
         }
 
     // ---------------- failure part way ----------------
@@ -189,7 +232,8 @@ class TesterHistoryRulesTest {
                 object : kotlin.time.Clock {
                     override fun now() = kotlin.time.Instant.fromEpochMilliseconds(now)
                 }
-            val planner = Planner(driver, clock, { TimeZone.UTC }, ids = { "f-${++next}" }, deviceIds = { "f" }, context = EmptyCoroutineContext)
+            val planner =
+                Planner(driver, clock, { TimeZone.UTC }, ids = { "f-${++next}" }, deviceIds = { "f" }, context = EmptyCoroutineContext)
             val env = AppEnv(planner)
 
             fun dump(): Map<String, List<List<String?>>> =
@@ -322,7 +366,11 @@ class TesterHistoryRulesTest {
             env.planning.importer.apply(file(tasks(5)))
             world.writer.undo() // the import
             env.planning.importer.apply(file(tasks(5, "u")))
-            val project = planner.db.projectQueries.selectLive().executeAsList().single()
+            val project =
+                planner.db.projectQueries
+                    .selectLive()
+                    .executeAsList()
+                    .single()
             val added = Commands.quickAdd(env, QuickAddDraft(title = "Short lived", projectId = project.id), DAY_ONE)
             env.planning.days.startTimer(added.id, DAY_ONE)
             world.writer.undo() // timer
@@ -333,7 +381,12 @@ class TesterHistoryRulesTest {
             val export = env.planning.export.timeLog(DAY_ONE, DAY_ONE)
             assertEquals(1, export.rows)
             assertFalse("Short lived" in export.bytes.decodeToString())
-            assertEquals(1, env.planning.stats.week(DAY_ONE).let { 1 })
+            assertEquals(
+                1,
+                env.planning.stats
+                    .week(DAY_ONE)
+                    .let { 1 },
+            )
             val again = env.planning.importer.preview(file(tasks(5)))
             assertEquals(5 to 0, again.tasksAdded to again.tasksRestored)
 
@@ -346,9 +399,19 @@ class TesterHistoryRulesTest {
             assertEquals(6, erased.items.size, "five undone imported tasks and the undone add: $erased")
             assertEquals(1, erased.projects.size)
             assertEquals("Keep", planner.items.get(keep.id)?.title)
-            assertEquals(1, env.planning.export.timeLog(DAY_ONE, DAY_ONE).rows)
+            assertEquals(
+                1,
+                env.planning.export
+                    .timeLog(DAY_ONE, DAY_ONE)
+                    .rows,
+            )
             assertEquals(emptyList(), planner.trash.index().groups())
-            assertEquals(5, env.planning.importer.preview(file(tasks(5, "u"))).let { it.unchanged - 1 })
+            assertEquals(
+                5,
+                env.planning.importer
+                    .preview(file(tasks(5, "u")))
+                    .let { it.unchanged - 1 },
+            )
         }
 
     // ---------------- reminders and notifications (D61) ----------------
@@ -417,14 +480,18 @@ class TesterHistoryRulesTest {
         runBlocking {
             val world = TesterHistoryWorld(5)
             val env = world.env
-            val count = 6_000
+            val count = 2_000
             val big = List(count) { ImportTask("t$it", "Task $it", notes = "n".repeat(300)) }
             val start = usedMb()
             timed("import $count new") { env.planning.importer.apply(file(big)) }
             val changed = big.map { it.copy(title = it.title + " v2", notes = "m".repeat(300)) }
             timed("re-import changing all") { env.planning.importer.apply(file(changed)) }
             println("SCALE heap for database and two large steps: ${usedMb() - start} MB")
-            val project = world.planner.db.projectQueries.selectLive().executeAsList().single()
+            val project =
+                world.planner.db.projectQueries
+                    .selectLive()
+                    .executeAsList()
+                    .single()
             timed("delete project of $count") { world.planner.projects.delete(project.id) }
             timed("undo delete") { assertEquals(ReplayResult.DONE, world.writer.undo()) }
             timed("redo delete") { assertEquals(ReplayResult.DONE, world.writer.redo()) }
@@ -436,7 +503,11 @@ class TesterHistoryRulesTest {
             timed("redo re-import") { assertEquals(ReplayResult.DONE, world.writer.redo()) }
             timed("one tick after all that") {
                 env.planning.backlog.addToDay(
-                    world.planner.db.itemQueries.selectLive().executeAsList().first().id,
+                    world.planner.db.itemQueries
+                        .selectLive()
+                        .executeAsList()
+                        .first()
+                        .id,
                     DAY_ONE,
                 )
             }

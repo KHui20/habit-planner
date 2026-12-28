@@ -1,3 +1,17 @@
+@file:Suppress(
+    "CyclomaticComplexMethod",
+    "LongMethod",
+    "ReturnCount",
+    "TooGenericExceptionCaught",
+    "SwallowedException",
+    "LoopWithTooManyJumpStatements",
+    "NestedBlockDepth",
+    "LargeClass",
+    "TooManyFunctions",
+    "MaxLineLength",
+    "FunctionNaming",
+)
+
 package com.kyle.planner.data
 
 import com.kyle.planner.domain.Item
@@ -43,6 +57,10 @@ internal class TesterHistoryWorld(
     val writer = planner.writer
     val random = Random(seed)
     val log = mutableListOf<String>()
+
+    /** The autosave group of the last write, when it was a text field's autosave; null otherwise. */
+    var group: Any? = null
+    private val visits = listOf(Any(), Any())
     private val store = PlanningStore(planner)
 
     private val thursday = LocalDate(2026, 12, 24)
@@ -52,7 +70,8 @@ internal class TesterHistoryWorld(
         val names = mutableListOf<String>()
         t.driver.executeQuery(null, "PRAGMA table_info($table)", { cursor ->
             while (cursor.next().value) names += cursor.getString(1)!!
-            app.cash.sqldelight.db.QueryResult.Value(Unit)
+            app.cash.sqldelight.db.QueryResult
+                .Value(Unit)
         }, 0)
         return names
     }
@@ -204,6 +223,7 @@ internal class TesterHistoryWorld(
     /** One random user change through the same entry points the screens use. Returns its name. */
     suspend fun randomWrite(): String {
         t.clock.nowMs += 1_000
+        group = null
         val op = random.nextInt(OPS)
         val name = run(op)
         log += name
@@ -237,7 +257,11 @@ internal class TesterHistoryWorld(
                 )
                 return "quickAdd habit"
             }
-            3 -> item()?.let { Commands.addSubtask(env, it, word()); return "addSubtask ${it.id}" }
+            3 ->
+                item()?.let {
+                    Commands.addSubtask(env, it, word())
+                    return "addSubtask ${it.id}"
+                }
             4 -> {
                 Commands.createProject(env, word())
                 return "createProject"
@@ -295,7 +319,11 @@ internal class TesterHistoryWorld(
                     planning.backlog.addToDay(it.id, day, start, 30)
                     return "addToDay ${it.id} $day $start"
                 }
-            14 -> line()?.let { (id, day) -> planning.backlog.removeFromDay(id, day); return "removeFromDay $id $day" }
+            14 ->
+                line()?.let { (id, day) ->
+                    planning.backlog.removeFromDay(id, day)
+                    return "removeFromDay $id $day"
+                }
             15, 16 ->
                 line()?.let { (id, day) ->
                     val to = date()
@@ -305,7 +333,11 @@ internal class TesterHistoryWorld(
             17 -> {
                 for (offset in (-3..7).shuffled(random)) {
                     val day = thursday.plus(offset, DateTimeUnit.DAY)
-                    val moved = planning.days.day(day).lines.filter { it.status == OccurrenceStatus.MOVED }
+                    val moved =
+                        planning.days
+                            .day(day)
+                            .lines
+                            .filter { it.status == OccurrenceStatus.MOVED }
                     if (moved.isNotEmpty()) {
                         val id = moved.random(random).item.id
                         val ok = planning.days.undoMove(id, day)
@@ -326,7 +358,11 @@ internal class TesterHistoryWorld(
                     planning.timeline.setTimeFrame(id, day, if (random.nextInt(4) == 0) null else start, 30)
                     return "setTimeFrame $id $day $start"
                 }
-            20 -> line()?.let { (id, day) -> planning.timeline.resize(id, day, random.nextInt(1, 12) * 15); return "resize $id $day" }
+            20 ->
+                line()?.let { (id, day) ->
+                    planning.timeline.resize(id, day, random.nextInt(1, 12) * 15)
+                    return "resize $id $day"
+                }
             21 ->
                 line()?.let { (id, day) ->
                     val index = random.nextInt(5)
@@ -341,7 +377,11 @@ internal class TesterHistoryWorld(
             }
             23 ->
                 line()?.let { (id, day) ->
-                    val source = planning.days.day(day).lines.first { it.item.id == id }
+                    val source =
+                        planning.days
+                            .day(day)
+                            .lines
+                            .first { it.item.id == id }
                     val to = date()
                     Commands.copyTo(env, source, to)
                     return "copyTo $id $day->$to"
@@ -358,23 +398,45 @@ internal class TesterHistoryWorld(
                 planning.copy.copyWeek(from, to)
                 return "copyWeek $from->$to"
             }
-            26 -> line()?.let { (id, day) -> planning.days.startTimer(id, day); return "startTimer $id $day" }
+            26 ->
+                line()?.let { (id, day) ->
+                    planning.days.startTimer(id, day)
+                    return "startTimer $id $day"
+                }
             27 ->
                 planner.timeEntries
                     .observeAll()
                     .first()
                     .filter { it.running }
                     .randomOrNull(random)
-                    ?.let { planning.days.stopTimer(it.id); return "stopTimer ${it.id}" }
-            28 -> line()?.let { (id, day) -> Commands.logTime(env, id, day, random.nextInt(1, 90)); return "logTime $id $day" }
-            29 -> item()?.let { planner.items.delete(it.id); return "delete item ${it.id}" }
-            30 -> projects().randomOrNull(random)?.let { planner.projects.delete(it.id); return "delete project ${it.id}" }
+                    ?.let {
+                        planning.days.stopTimer(it.id)
+                        return "stopTimer ${it.id}"
+                    }
+            28 ->
+                line()?.let { (id, day) ->
+                    Commands.logTime(env, id, day, random.nextInt(1, 90))
+                    return "logTime $id $day"
+                }
+            29 ->
+                item()?.let {
+                    planner.items.delete(it.id)
+                    return "delete item ${it.id}"
+                }
+            30 ->
+                projects().randomOrNull(random)?.let {
+                    planner.projects.delete(it.id)
+                    return "delete project ${it.id}"
+                }
             31, 32 ->
                 planner.trash
                     .index()
                     .groups()
                     .randomOrNull(random)
-                    ?.let { val r = planner.trash.restore(it.root); return "restore ${it.root} ${r::class.simpleName}" }
+                    ?.let {
+                        val r = planner.trash.restore(it.root)
+                        return "restore ${it.root} ${r::class.simpleName}"
+                    }
             33 -> {
                 val kind = random.nextInt(3)
                 planner.settings.update {
@@ -391,12 +453,45 @@ internal class TesterHistoryWorld(
                 planning.importer.apply(file)
                 return "import $file"
             }
+            36, 37 -> {
+                // the autosaves of one visit to a text field (ItemDetailScreen.AutoSaveField)
+                val visit = random.nextInt(visits.size)
+                val id =
+                    planner.db.itemQueries
+                        .selectLive()
+                        .executeAsList()
+                        .getOrNull(visit)
+                        ?.id ?: return "autosave: no item"
+                val text = "t" + random.nextInt(3)
+                val title = random.nextBoolean()
+                group = visits[visit] to id
+                writer.asOneStep(group!!) {
+                    planner.items.update(id) { if (title) it.copy(title = text) else it.copy(notes = text) }
+                }
+                return "autosave $id $text title=$title visit=$visit"
+            }
         }
         return "none($op)"
     }
 
+    /** Some data to start from, so that most operations find something; then the history starts empty. */
+    suspend fun seedData() {
+        repeat(40) {
+            t.clock.nowMs += 1_000
+            try {
+                run(listOf(0, 1, 2, 3, 4, 0, 2, 9, 13, 26, 28, 34, 24, 8, 29)[random.nextInt(15)])
+            } catch (refused: IllegalStateException) {
+                log += "seed refused: ${refused.message}"
+            } catch (refused: IllegalArgumentException) {
+                log += "seed refused: ${refused.message}"
+            }
+        }
+        writer.history.clear()
+        log.clear()
+    }
+
     companion object {
-        const val OPS = 36
+        const val OPS = 38
     }
 }
 
