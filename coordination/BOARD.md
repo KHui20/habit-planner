@@ -19,7 +19,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-016 | v0.2 | Calendar view: month, week, day | done | orch | T-017 | | 1 | handoffs/T-016-dev.md, handoffs/T-016-test.md |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | done | orch | T-022 | | 0 | handoffs/T-023-dev.md, handoffs/T-023-test.md |
 | T-024 | v0.2 | Time-log CSV export | done | orch | T-023 | | 0 | handoffs/T-024-dev.md, handoffs/T-024-test.md |
-| T-025 | v0.2 | Undo and redo (mobile, session) | in-dev | developer | T-024 | | 0 | |
+| T-025 | v0.2 | Undo and redo (mobile, session) | in-test | tester | T-024 | | 0 | |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | backlog | orch | T-025 | | 0 | README.md |
 | T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | backlog | kyle | T-026 | needs-kyle | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
