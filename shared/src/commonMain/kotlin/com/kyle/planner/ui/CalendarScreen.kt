@@ -89,8 +89,8 @@ private const val WEEK = 7
 private const val LONG_TITLE_MAX_SCALE = 1.3f
 
 /** The switches in a row that they share with the title, and their shares of a row of their own. */
-private val MODE_WIDTH = 176.dp
-private val VIEW_WIDTH = 204.dp
+private val MODE_WIDTH = 204.dp // with the one Undo / Redo button beside its switch
+private val VIEW_WIDTH = 180.dp
 private const val MODE_SHARE = 17f
 private const val VIEW_SHARE = 19f
 

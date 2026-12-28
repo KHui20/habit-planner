@@ -25,8 +25,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -62,6 +64,11 @@ class Writer(
 
     val deviceId: String get() = clock.deviceId
 
+    /** What [undo] and [redo] can take back: every [write] of this session. */
+    val history = UndoHistory()
+
+    private val rows = RowStates(db, driver)
+
     /** True while the stored clock is more than a day ahead of this device's clock (behaviour-rules §9). */
     val clockWarning: Flow<Boolean> =
         combine(
@@ -75,7 +82,46 @@ class Writer(
             wall > physicalMs() + HlcClock.DEFAULT_MAX_DRIFT_MS
         }.distinctUntilChanged()
 
-    suspend fun <R> write(block: (Tx) -> R): R = transact { touched -> block(Tx(WriteScope(touched), db, ::now)) }
+    /** A change made by the user: it goes into [history], and takes redo away if it changed anything. */
+    suspend fun <R> write(block: (Tx) -> R): R {
+        val group = currentCoroutineContext()[StepGroup]?.group
+        var diffs = emptyList<RowDiff>()
+        return locked(committed = { history.record(diffs, group) }) { touched ->
+            val recorder = Recorder(db, rows)
+            block(Tx(WriteScope(touched, recorder), db, ::now)).also { diffs = recorder.diffs() }
+        }
+    }
+
+    /**
+     * Runs [block], whose writes one Undo takes back together. Writes under an equal [group] join the latest step
+     * even when they are made later (the autosaves of one text field); redo, undo or another change ends that.
+     */
+    suspend fun <R> asOneStep(
+        group: Any = Any(),
+        block: suspend () -> R,
+    ): R = if (currentCoroutineContext()[StepGroup] != null) block() else withContext(StepGroup(group)) { block() }
+
+    /** Takes the latest step back, as one ordinary change. */
+    suspend fun undo(): ReplayResult = replay(undo = true)
+
+    /** Makes the step last undone again. */
+    suspend fun redo(): ReplayResult = replay(undo = false)
+
+    private suspend fun replay(undo: Boolean): ReplayResult {
+        var entry: HistoryEntry? = null
+        var result = ReplayResult.NOTHING
+        return locked(committed = { entry?.let { history.replayed(it, undo, result == ReplayResult.DONE) } }) { touched ->
+            entry = history.next(undo)
+            entry?.let { result = Replay(db, rows, WriteScope(touched), undo).run(it.step) }
+            result
+        }
+    }
+
+    private class StepGroup(
+        val group: Any,
+    ) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<StepGroup>
+    }
 
     /** Applies remote changes with the same validators as local writes; one outcome per change. */
     suspend fun applyRemote(changes: List<Change>): List<ApplyOutcome> =
@@ -135,22 +181,35 @@ class Writer(
 
     fun now(): Instant = Instant.fromEpochMilliseconds(physicalMs())
 
-    /** Runs [body] in one transaction under the writer lock; [body] collects the tables it touched. */
-    suspend fun <R> transact(body: (MutableSet<String>) -> R): R =
+    /**
+     * Runs [body] in one transaction under the writer lock; [body] collects the tables it touched. Not a user change
+     * (the purge, sync): nothing goes into [history].
+     */
+    suspend fun <R> transact(body: (MutableSet<String>) -> R): R = locked(body = body)
+
+    /** [committed] runs under the lock once the transaction has committed, even if the caller has been cancelled. */
+    private suspend fun <R> locked(
+        committed: () -> Unit = {},
+        body: (MutableSet<String>) -> R,
+    ): R =
         mutex.withLock {
             withContext(context) {
-                db.transactionWithResult {
-                    val touched = linkedSetOf<String>()
-                    val result = body(touched)
-                    db.metaQueries.updateLastHlc(clock.last.encode())
-                    afterCommit { touched.forEach { driver.notifyListeners(it) } }
-                    result
-                }
+                val done =
+                    db.transactionWithResult {
+                        val touched = linkedSetOf<String>()
+                        val result = body(touched)
+                        db.metaQueries.updateLastHlc(clock.last.encode())
+                        afterCommit { touched.forEach { driver.notifyListeners(it) } }
+                        result
+                    }
+                committed()
+                done
             }
         }
 
-    inner class WriteScope(
+    inner class WriteScope internal constructor(
         private val touched: MutableSet<String>,
+        private val recorder: Recorder? = null,
     ) {
         /** Writes [fields] of one entity as local changes; refuses values a remote change could not carry. */
         internal fun put(
@@ -164,13 +223,31 @@ class Writer(
                     throw IllegalArgumentException("refused local write: $it")
                 }
             }
-            for ((column, value) in fields) {
-                val hlc = clock.tick()
-                val change = Change(ids.newId(), hlc.deviceId, hlc, FieldKey(spec.entity, entityId, column.field), value)
-                check(!db.changeLogQueries.containsId(change.id).executeAsOne()) { "IdGenerator reused change id ${change.id}" }
-                applier.log(change, applied = true)
-                applier.merge(change, touched)
-            }
+            recorder?.touch(RowKey(spec, entityId))
+            for ((column, value) in fields) change(FieldKey(spec.entity, entityId, column.field), value)
+        }
+
+        /** Logs [field], which is no column, for a row: only its clock holds it (see [UNDONE_FIELD]). */
+        internal fun mark(
+            spec: EntitySpec,
+            entityId: String,
+            field: String,
+            value: Boolean,
+        ) {
+            change(FieldKey(spec.entity, entityId, field), JsonPrimitive(value))
+            // no column is written, but what is shown may change
+            touched += spec.table
+        }
+
+        private fun change(
+            key: FieldKey,
+            value: JsonElement,
+        ) {
+            val hlc = clock.tick()
+            val change = Change(ids.newId(), hlc.deviceId, hlc, key, value)
+            check(!db.changeLogQueries.containsId(change.id).executeAsOne()) { "IdGenerator reused change id ${change.id}" }
+            applier.log(change, applied = true)
+            applier.merge(change, touched)
         }
 
         /**

@@ -15,6 +15,11 @@ class MainActivity : ComponentActivity() {
         setContent { App(createEnv = { Env.get(context) }) }
     }
 
+    override fun onDestroy() {
+        if (isFinishing) Env.closed()
+        super.onDestroy()
+    }
+
     /** Coming back may follow a change the app is not told of, such as exact alarms being allowed or withdrawn. */
     override fun onResume() {
         super.onResume()

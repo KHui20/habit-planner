@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.kyle.planner.data.Writer
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.planning.Crumb
 import com.kyle.planner.planning.ItemDetail
@@ -87,7 +89,10 @@ fun ItemDetailScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.BACK)) { Icon(PlannerIcons.back, "Back") }
                 },
-                actions = { DetailMenu(env, ref.itemId) { dialog = it } },
+                actions = {
+                    UndoRedoButtons()
+                    DetailMenu(env, ref.itemId) { dialog = it }
+                },
                 windowInsets = WindowInsets(0, 0, 0, 0),
             )
         },
@@ -163,35 +168,68 @@ private fun TextFields(
 ) {
     val items = env.planner.items
     val id = d.item.id
-    AutoSaveField(id, ItemText.TITLE, d.item.title) { text ->
+    val writer = env.planner.writer
+    AutoSaveField(writer, id, ItemText.TITLE, d.item.title, { items.get(id)?.title }) { text ->
         if (text.isNotBlank()) items.update(id) { it.copy(title = text.trim()) }
     }
-    AutoSaveField(id, ItemText.NOTES, d.item.notes) { text -> items.update(id) { it.copy(notes = text) } }
+    AutoSaveField(writer, id, ItemText.NOTES, d.item.notes, { items.get(id)?.notes }) { text ->
+        items.update(id) { it.copy(notes = text) }
+    }
 }
 
-/** A text field that writes to the database 600 ms after the last key press, and when it leaves the screen. */
+/**
+ * A text field that writes to the database 600 ms after the last key press, and when it leaves the screen or Undo is
+ * asked for. The autosaves of one visit are one Undo step. After an Undo or Redo it shows what [read] finds.
+ */
 @Composable
 private fun AutoSaveField(
+    writer: Writer,
     itemId: String,
     field: ItemText,
     stored: String,
+    read: suspend () -> String?,
     save: suspend (String) -> Unit,
 ) {
     val actions = LocalActions.current
+    val pending = LocalPendingEdits.current
     val key = itemId + "_" + field.name
     var text by rememberSaveable(key) { mutableStateOf(stored) }
-    val latest = rememberUpdatedState(text)
-    val storedNow = rememberUpdatedState(stored)
+    // what is known to be in the database: the text is unsaved while it differs
+    var saved by rememberSaveable(key + "_saved") { mutableStateOf(stored) }
+    val visit = remember(key) { Any() }
     val saver = rememberUpdatedState(save)
+    val flush: suspend () -> Unit =
+        remember(key) {
+            suspend {
+                val typed = text
+                if (typed != saved) {
+                    writer.asOneStep(visit) { saver.value(typed) }
+                    saved = typed
+                }
+            }
+        }
     LaunchedEffect(key, text) {
-        if (text != stored) {
+        if (text != saved) {
             delay(SAVE_DELAY_MS)
-            saver.value(text)
+            flush()
+        }
+    }
+    val history by writer.history.state.collectAsState()
+    var replays by remember(key) { mutableStateOf(writer.history.state.value.replays) }
+    LaunchedEffect(key, history.replays) {
+        if (history.replays != replays) {
+            read()?.let {
+                text = it
+                saved = it
+            }
+            replays = history.replays
         }
     }
     DisposableEffect(key) {
+        val remove = pending.add(flush)
         onDispose {
-            if (latest.value != storedNow.value) actions.run { saver.value(latest.value) }
+            remove()
+            if (text != saved) actions.run { flush() }
         }
     }
     OutlinedTextField(

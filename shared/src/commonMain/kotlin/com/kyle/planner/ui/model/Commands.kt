@@ -24,12 +24,14 @@ object Commands {
         val p = env.planner
         val item = draft.item(p.ids.newId(), nextSortKey(p))
         val rule = draft.repeat.rule(date)
-        p.writer.write { write ->
-            write.items.create(item)
-            if (rule != null) write.schedules.create(Schedule(p.ids.newId(), item.id, rule, date))
-        }
-        if (rule == null && draft.placeOnDay) {
-            env.planning.backlog.addToDay(item.id, date, draft.startTime, draft.duration)
+        p.writer.asOneStep {
+            p.writer.write { write ->
+                write.items.create(item)
+                if (rule != null) write.schedules.create(Schedule(p.ids.newId(), item.id, rule, date))
+            }
+            if (rule == null && draft.placeOnDay) {
+                env.planning.backlog.addToDay(item.id, date, draft.startTime, draft.duration)
+            }
         }
         return item
     }
@@ -49,8 +51,10 @@ object Commands {
         }
         // a copy is a new task: it is not the imported row, and it starts not done
         val copy = line.item.copy(id = p.ids.newId(), sortKey = nextSortKey(p), externalId = null, doneOverride = null)
-        p.items.create(copy)
-        return env.planning.backlog.addToDay(copy.id, date, line.start, line.minutes, line.startDayOffset) != null
+        return p.writer.asOneStep {
+            p.items.create(copy)
+            env.planning.backlog.addToDay(copy.id, date, line.start, line.minutes, line.startDayOffset) != null
+        }
     }
 
     suspend fun logTime(

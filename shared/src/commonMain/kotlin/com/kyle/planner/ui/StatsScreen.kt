@@ -77,7 +77,9 @@ private const val FILL = 0.85f
 fun StatsScreen(env: AppEnv) {
     val today by rememberFlow<LocalDate?>(null, env) { env.planning.days.observeTodayDate() }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Stats") }, windowInsets = WindowInsets(0, 0, 0, 0)) },
+        topBar = {
+            TopAppBar(title = { Text("Stats") }, actions = { UndoRedoButtons() }, windowInsets = WindowInsets(0, 0, 0, 0))
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         val day = today ?: return@Scaffold

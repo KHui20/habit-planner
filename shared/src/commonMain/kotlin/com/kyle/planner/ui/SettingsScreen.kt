@@ -58,7 +58,9 @@ fun SettingsScreen(env: AppEnv) {
     val actions = LocalActions.current
     val update: ((Settings) -> Settings) -> Unit = { change -> actions.run { env.planner.settings.update(change) } }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Settings") }, windowInsets = WindowInsets(0, 0, 0, 0)) },
+        topBar = {
+            TopAppBar(title = { Text("Settings") }, actions = { UndoRedoButtons() }, windowInsets = WindowInsets(0, 0, 0, 0))
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         val s = settings ?: return@Scaffold

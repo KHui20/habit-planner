@@ -12,6 +12,7 @@ import kotlin.time.Clock
 
 /** Builds the app's one [AppEnv] (database included) the first time it is asked for; later calls reuse it. */
 object Env {
+    @Volatile
     private var cached: AppEnv? = null
     private val lock = Mutex()
 
@@ -25,6 +26,11 @@ object Env {
         lock.withLock {
             cached ?: if (AndroidDriverFactory(context.applicationContext).isCurrent()) open(context.applicationContext) else null
         }
+
+    /** The app was closed, not just rotated or left: Undo history does not outlive it (D28), even if the process does. */
+    fun closed() {
+        cached?.planner?.writer?.history?.clear()
+    }
 
     private fun open(context: Context): AppEnv =
         AppEnv(

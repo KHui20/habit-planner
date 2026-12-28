@@ -65,6 +65,14 @@ class UiActions(
         scope.launch { snackbar.showSnackbar(message) }
     }
 
+    /** [message] instead of whatever is showing. */
+    fun replace(message: String) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message)
+        }
+    }
+
     /** [message] with an Undo button that runs [undo]; it replaces whatever is showing. */
     fun offerUndo(
         message: String,

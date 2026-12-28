@@ -2,7 +2,7 @@ package com.kyle.planner.importing
 
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.Tx
-import com.kyle.planner.data.stubs
+import com.kyle.planner.data.gone
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.OccurrenceStatus
@@ -41,13 +41,13 @@ class ImportService(
     }
 
     private fun rows(): ImportRows {
-        // what the trash purge left as a stub is gone for the file: a row with its old externalId is added afresh
-        val stubs = db.stubs()
+        // what the trash purge left as a stub, and what was undone, is gone for the file: its rows are added afresh
+        val gone = db.gone()
         val items =
             db.itemQueries
                 .selectAll()
                 .executeAsList()
-                .filter { it.id !in stubs.items }
+                .filter { it.id !in gone.items || !it.deleted }
                 .map { it.toDomain() }
         val withDoneDay =
             db.occurrenceQueries
@@ -58,7 +58,7 @@ class ImportService(
             db.projectQueries
                 .selectAll()
                 .executeAsList()
-                .filter { it.id !in stubs.projects }
+                .filter { it.id !in gone.projects || !it.deleted }
                 .map { it.toDomain() },
             items,
             DoneState.doneItemIds(withDoneDay, items),

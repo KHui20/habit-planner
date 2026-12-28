@@ -8,7 +8,7 @@ import com.kyle.planner.data.TrashIndex
 import com.kyle.planner.data.TrashPurge
 import com.kyle.planner.data.TrashRef
 import com.kyle.planner.data.Writer
-import com.kyle.planner.data.stubs
+import com.kyle.planner.data.gone
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.sync.DELETED_FIELD
@@ -85,18 +85,18 @@ class TrashRepo(
                 .executeAsList()
                 .filter { it.entity == ItemSpec.entity || it.entity == ProjectSpec.entity }
                 .associate { TrashRef(it.entity_id, it.entity == ProjectSpec.entity) to it.hlc }
-        // a purged stub is not in the trash (D57)
-        val stubs = db.stubs()
+        // neither a purged stub (D57) nor a row whose creation was undone is in the trash
+        val gone = db.gone()
         return TrashIndex(
             db.itemQueries
                 .selectAll()
                 .executeAsList()
-                .filter { it.id !in stubs.items }
+                .filter { it.id !in gone.items || !it.deleted }
                 .map { it.toDomain() },
             db.projectQueries
                 .selectAll()
                 .executeAsList()
-                .filter { it.id !in stubs.projects }
+                .filter { it.id !in gone.projects || !it.deleted }
                 .map { it.toDomain() },
             clocks,
         )

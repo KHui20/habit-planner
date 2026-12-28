@@ -137,6 +137,8 @@ private fun Shell(env: AppEnv) {
     val scope = rememberCoroutineScope()
     val actions = remember { UiActions(scope, snackbar) }
     val options = remember(env) { ViewOptions(env.devicePrefs) }
+    val pending = remember { PendingEdits() }
+    val undo = remember(env) { UndoControls(env.planner.writer, actions, pending) }
     val tabs = rememberSaveableStateHolder()
     // A project page that is left forgets its place, so that the next visit scrolls to the project again.
     val forget = { depth: Int -> (stack[depth - 1] as? ProjectRef)?.let { tabs.removeState(it.stateKey(depth)) } }
@@ -153,7 +155,12 @@ private fun Shell(env: AppEnv) {
     }
     SystemBackHandler(stack.isNotEmpty(), back)
     ExactAlarmPrompt(env.devicePrefs)
-    CompositionLocalProvider(LocalActions provides actions, LocalViewOptions provides options) {
+    CompositionLocalProvider(
+        LocalActions provides actions,
+        LocalViewOptions provides options,
+        LocalPendingEdits provides pending,
+        LocalUndo provides undo,
+    ) {
         val top = stack.lastOrNull()
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },

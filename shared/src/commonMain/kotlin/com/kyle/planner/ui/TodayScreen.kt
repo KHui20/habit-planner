@@ -102,9 +102,13 @@ fun TodayScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = if (calendar) CalendarLayout.of(maxWidth, maxHeight) else CalendarLayout.TALL
         val modeSwitch: @Composable (Modifier) -> Unit = { modifier ->
-            Switcher(TodayMode.entries, mode, { it.label }, { it.tag }, modifier, layout.switchMargin) {
-                if (it == TodayMode.CALENDAR && mode != it) picked = date
-                mode = it
+            // the top bar of the Today tab, list and calendar alike
+            Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                Switcher(TodayMode.entries, mode, { it.label }, { it.tag }, Modifier.weight(1f), layout.switchMargin) {
+                    if (it == TodayMode.CALENDAR && mode != it) picked = date
+                    mode = it
+                }
+                UndoRedoButtons(compact = layout.short)
             }
         }
         Column(Modifier.fillMaxSize()) {

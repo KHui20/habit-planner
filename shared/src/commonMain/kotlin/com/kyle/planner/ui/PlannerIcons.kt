@@ -46,6 +46,18 @@ object PlannerIcons {
             "M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zM21,13v-2H11v2h10z" +
                 "M15,9h2V7h4V5h-4V3h-2v6z",
         )
+    val undo: ImageVector =
+        icon(
+            "Undo",
+            "M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5" +
+                "l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z",
+        )
+    val redo: ImageVector =
+        icon(
+            "Redo",
+            "M18.4,10.6C16.55,8.99 14.15,8 11.5,8c-4.65,0 -8.58,3.03 -9.96,7.22L3.9,16c1.05,-3.19 4.05,-5.5 7.6,-5.5 1.95,0 " +
+                "3.73,0.72 5.12,1.88L13,16h9V7l-3.6,3.6z",
+        )
     val back: ImageVector = icon("Back", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
     val tomorrow: ImageVector = icon("Tomorrow", "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z")
     val expandMore: ImageVector = icon("ExpandMore", "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z")

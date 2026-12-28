@@ -145,11 +145,19 @@ private fun SubtaskRow(
     }
 }
 
+/** A subtask's checkbox: however many lines it changes, one Undo takes it back. */
+internal suspend fun setDone(
+    env: AppEnv,
+    item: Item,
+    date: LocalDate,
+    done: Boolean,
+) = env.planner.writer.asOneStep { setDoneLines(env, item, date, done) }
+
 /**
  * Ticking marks the line done on [date]. Unticking reopens every done day of a task, but only [date] for a habit
  * (a habit's other days are separate lines).
  */
-internal suspend fun setDone(
+private suspend fun setDoneLines(
     env: AppEnv,
     item: Item,
     date: LocalDate,

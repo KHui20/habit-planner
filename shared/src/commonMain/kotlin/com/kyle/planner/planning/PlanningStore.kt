@@ -4,9 +4,10 @@ import app.cash.sqldelight.coroutines.asFlow
 import com.kyle.planner.data.ItemSpec
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.SettingsSpec
-import com.kyle.planner.data.stubs
+import com.kyle.planner.data.gone
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.data.toDomainOrNull
+import com.kyle.planner.data.unsetDays
 import com.kyle.planner.domain.DaySetting
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.domain.time.LogicalDay
@@ -60,10 +61,12 @@ class PlanningStore(
                 .executeAsList()
                 .mapNotNull { it.toDomainOrNull() }
         val settings = settings()
+        val unset = db.unsetDays()
         val daySettings =
             db.daySettingQueries
                 .selectBetween(from.toString(), to.toString())
                 .executeAsList()
+                .filter { it.id !in unset }
                 .map { DaySetting(LocalDate.parse(it.id), it.cascade_times) }
         return PlanningData(items, projects, schedules, occurrences, open, done, entries, settings, daySettings)
     }
@@ -103,12 +106,12 @@ class PlanningStore(
         to: LocalDate,
     ): DeletedRows {
         val settings = settings()
-        val stubs = db.stubs().items
+        val gone = db.gone().items
         val items =
             db.itemQueries
                 .selectAll()
                 .executeAsList()
-                .filter { it.deleted && it.id !in stubs }
+                .filter { it.deleted && it.id !in gone }
                 .map { it.toDomain() }
         val schedules =
             db.scheduleQueries

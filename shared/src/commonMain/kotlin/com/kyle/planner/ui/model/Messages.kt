@@ -12,6 +12,13 @@ object Messages {
     /** Stats streak section when nothing repeats yet. The two spaces after the dash are 0.1.0's. */
     const val NO_STREAKS = "—  Repeating items show their streaks here."
 
+    const val UNDONE = "Undone"
+    const val REDONE = "Redone"
+
+    /** A step is refused when something other than the user has changed what it wrote; its stack is dropped. */
+    const val CANNOT_UNDO = "Can't undo: it has changed since. Undo history cleared."
+    const val CANNOT_REDO = "Can't redo: it has changed since. Redo history cleared."
+
     /** "k of n done" (Today card); a dash when there is nothing to count. */
     fun doneOf(count: Pair<Int, Int>?): String {
         if (count == null || count.second <= 0) return Format.DASH

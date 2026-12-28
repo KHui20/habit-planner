@@ -138,7 +138,10 @@ private fun PlanTopBar(
                 IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.BACK)) { Icon(PlannerIcons.back, "Back") }
             }
         },
-        actions = { TextButton(onClick = onNewProject) { Text("New project") } },
+        actions = {
+            UndoRedoButtons()
+            TextButton(onClick = onNewProject) { Text("New project") }
+        },
         windowInsets = WindowInsets(0, 0, 0, 0),
     )
 }
