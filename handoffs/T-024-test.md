@@ -72,3 +72,35 @@ build from this branch or later installed over the current app.
 ## OPEN QUESTIONS (spec ambiguity)
 - None blocking. Optional for Kyle: should a manual entry's start and end be left empty, since they are only when it was
   typed (observation 2)?
+
+## Round 2 (D62)
+
+Verdict: PASS · Gate: green (one run) · Criteria passed: 3/3 (the two above and D62)
+
+| Criterion | Test(s) | Result |
+|---|---|---|
+| (D62) manual entries have empty start and end; every other column as for timed entries | `TesterExportRoundTripTest` (3,140 manual rows of 11,927), `TimeLogExportTest.aManualEntryHasNoStartOrEnd…` | pass |
+
+Expectations changed in `TesterExportRoundTripTest` (manual rows only):
+
+| What | Old | New |
+|---|---|---|
+| start cell of a manual row | stored start, formatted | empty |
+| end cell of a manual row | stored end, formatted | empty |
+| start cell names the stored instant (to the second) | every row | timed rows |
+
+Added: the histories must hold more than 1,000 manual rows.
+
+- Unchanged, against the same raw-table oracle: every other cell, timed rows' start and end, the order (day, stored start,
+  id, also for manual rows), minutes, Stats by day and item, no writes.
+- The production change since round 1 is in `TimeLogExport.kt` and `TimeLogCsv.kt` only: no schema, query, data or Stats
+  code.
+- `bash scripts/gate.sh`: green, 880 tests, 0 failures, 4 skipped (D17). It took 21 min against about 13 in round 1; the
+  existing Compose UI tests ran slowly but all finished.
+- Release APK builds; dex check 0 missing; `planner.jks` certificate; `keystore/` and `release-mappings/` as on `main`.
+- Phone test step 3 (manual row has empty start and end, the timer's row has both) can be followed.
+
+Observation 2 and the optional question of round 1 are settled by D62. Observations 1, 3 and 4 stand.
+
+## OPEN QUESTIONS (round 2)
+- None.
