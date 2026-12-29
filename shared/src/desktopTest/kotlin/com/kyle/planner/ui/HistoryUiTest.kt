@@ -126,7 +126,6 @@ class HistoryUiTest {
 
             fun titlesNow() = titles().sorted()
 
-
             ui.mainClock.autoAdvance = false
             ui.onNodeWithTag(UiTags.TITLE_FIELD).performTextReplacement("Kid")
             ui.mainClock.advanceTimeByFrame()

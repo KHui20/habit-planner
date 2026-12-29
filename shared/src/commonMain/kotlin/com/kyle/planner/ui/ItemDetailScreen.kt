@@ -47,8 +47,10 @@ import com.kyle.planner.planning.ItemDetail
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Messages
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
 private const val SAVE_DELAY_MS = 600L
@@ -197,7 +199,7 @@ private fun AutoSaveField(
     val pending = LocalPendingEdits.current
     val key = itemId + "_" + field.name
     var text by rememberSaveable(key) { mutableStateOf(stored) }
-    // what is known to be in the database: the text is unsaved while it differs
+    // what was last handed to the database: later text that differs from it still has to be written
     var saved by rememberSaveable(key + "_saved") { mutableStateOf(stored) }
     val visit = remember(key) { Any() }
     // Fixed when the field is made for this item: text still unsaved must never go through another item's save.
@@ -206,9 +208,18 @@ private fun AutoSaveField(
         remember(key) {
             suspend {
                 val typed = text
-                if (typed != saved) {
-                    writer.asOneStep(visit) { saver(typed) }
+                val before = saved
+                if (typed != before) {
+                    // Noted before the write, and the write is not cancellable: a key press cancels the autosave that
+                    // is under way, and what is typed back meanwhile must still count as a change.
                     saved = typed
+                    var written = false
+                    try {
+                        withContext(NonCancellable) { writer.asOneStep(visit) { saver(typed) } }
+                        written = true
+                    } finally {
+                        if (!written && saved == typed) saved = before
+                    }
                 }
             }
         }
