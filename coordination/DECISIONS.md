@@ -74,3 +74,5 @@ Format: `D# | date | decision | consequences`.
 | D60 | 2026-12-26 | A times-per-week habit whose weekly quota is met does not remind again that week; unticking one brings reminders back | T-023 |
 | D61 | 2026-12-26 | A notification already showing is cleared when its line is ticked, skipped, moved or deleted | T-023 |
 | D62 | 2026-12-28 | Time-log export leaves start and end empty for hand-entered (manual) rows | They only record when the entry was typed; date, minutes and the manual flag remain |
+| D63 | 2026-12-29 | Timer start/stop stay undoable; undoing a stop resumes the timer and counts the time in between | T-025 |
+| D64 | 2026-12-29 | Undo history lasts while the app process/activity lives; Android Back or Home does not clear it | T-025, as built |
