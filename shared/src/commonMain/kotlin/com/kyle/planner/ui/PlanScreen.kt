@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.data.TrashGroup
@@ -65,6 +68,14 @@ import kotlinx.datetime.LocalDate
 
 private const val FAB_SPACE = 88
 private const val INDENT = 20
+private const val PLAN_TITLE = "Plan"
+private const val NEW_PROJECT = "New project"
+
+/** What the top bar holds besides its words: 48 dp buttons (Undo, Redo, Back), and its own and the text button's padding. */
+private const val BAR_BUTTON = 48
+private const val BAR_BUTTONS = 2
+private const val BAR_BUTTONS_WITH_BACK = 3
+private const val BAR_PADDING = 48
 
 /**
  * The Plan tab: the project tree (an "Inbox" of unscheduled tasks first), then habits. Opened from an item's path it
@@ -126,24 +137,38 @@ fun PlanScreen(
     dialog?.let { PlanDialogs(env, it, day, folds::show) { dialog = null } }
 }
 
+/** "New project" moves to a row of its own when beside the title it would squeeze it (small screen, large text). */
 @Composable
 private fun PlanTopBar(
     onBack: (() -> Unit)?,
     onNewProject: () -> Unit,
 ) {
-    TopAppBar(
-        title = { Text("Plan") },
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.BACK)) { Icon(PlannerIcons.back, "Back") }
-            }
-        },
-        actions = {
-            UndoRedoButtons()
-            TextButton(onClick = onNewProject) { Text("New project") }
-        },
-        windowInsets = WindowInsets(0, 0, 0, 0),
-    )
+    val newProject: @Composable () -> Unit = { TextButton(onClick = onNewProject) { Text(NEW_PROJECT) } }
+    BoxWithConstraints {
+        val measurer = rememberTextMeasurer()
+        val typography = MaterialTheme.typography
+        val words =
+            measurer.measure(PLAN_TITLE, typography.titleLarge).size.width +
+                measurer.measure(NEW_PROJECT, typography.labelLarge).size.width
+        val buttons = if (onBack != null) BAR_BUTTONS_WITH_BACK else BAR_BUTTONS
+        val oneRow = (BAR_PADDING + BAR_BUTTON * buttons).dp + with(LocalDensity.current) { words.toDp() } <= maxWidth
+        Column {
+            TopAppBar(
+                title = { Text(PLAN_TITLE, maxLines = 1, softWrap = false) },
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.BACK)) { Icon(PlannerIcons.back, "Back") }
+                    }
+                },
+                actions = {
+                    UndoRedoButtons()
+                    if (oneRow) newProject()
+                },
+                windowInsets = WindowInsets(0, 0, 0, 0),
+            )
+            if (!oneRow) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { newProject() }
+        }
+    }
 }
 
 /** Which projects' task lists are folded away on this device; saved as soon as it changes. */

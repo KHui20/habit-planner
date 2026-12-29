@@ -87,7 +87,14 @@ fun ItemDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (detail?.item?.kind == ItemKind.HABIT) "Habit" else "Task") },
+                // beside Back and three buttons the word has little room on a small screen: it grows to 1.3x at most
+                title = {
+                    Text(
+                        if (detail?.item?.kind == ItemKind.HABIT) "Habit" else "Task",
+                        maxLines = 1,
+                        fontSize = cappedSize(MaterialTheme.typography.titleLarge.fontSize),
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.BACK)) { Icon(PlannerIcons.back, "Back") }
                 },
