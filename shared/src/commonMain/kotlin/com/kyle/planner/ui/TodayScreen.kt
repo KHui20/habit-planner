@@ -104,7 +104,8 @@ fun TodayScreen(
         val modeSwitch: @Composable (Modifier) -> Unit = { modifier ->
             // the top bar of the Today tab, list and calendar alike
             Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                Switcher(TodayMode.entries, mode, { it.label }, { it.tag }, Modifier.weight(1f), layout.switchMargin) {
+                val grow = Modifier.weight(1f)
+                Switcher(TodayMode.entries, mode, { it.label }, { it.tag }, grow, layout.switchMargin, layout.switchPadding) {
                     if (it == TodayMode.CALENDAR && mode != it) picked = date
                     mode = it
                 }

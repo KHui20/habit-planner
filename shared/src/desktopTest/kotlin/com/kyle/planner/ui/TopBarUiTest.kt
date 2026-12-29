@@ -79,4 +79,18 @@ class TopBarUiTest {
             }
         }
     }
+
+    /** A phone on its side shares one row between the switches: the words of the List / Calendar switch stay whole. */
+    @Test
+    fun theSwitchesOfAPhoneOnItsSideKeepTheirWords() {
+        for ((width, height) in listOf(560 to 336, 600 to 340, 640 to 360, 915 to 412)) {
+            for (scale in listOf(1f, 1.3f, 2f)) {
+                sized(width, height, scale) {
+                    quickAdd("Task")
+                    tap(CalendarTags.MODE_CALENDAR)
+                    for (word in listOf("List", "Calendar", "Month", "Week", "Day")) assertWhole(word, "${width}dp x$scale")
+                }
+            }
+        }
+    }
 }

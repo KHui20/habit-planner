@@ -90,7 +90,7 @@ private const val LONG_TITLE_MAX_SCALE = 1.3f
 
 /** The switches in a row that they share with the title, and their shares of a row of their own. */
 private val MODE_WIDTH = 204.dp // with the one Undo / Redo button beside its switch
-private val VIEW_WIDTH = 180.dp
+private val VIEW_WIDTH = 176.dp
 private const val MODE_SHARE = 17f
 private const val VIEW_SHARE = 19f
 
@@ -103,6 +103,7 @@ internal fun <T> Switcher(
     tag: (T) -> String,
     modifier: Modifier = Modifier.fillMaxWidth(),
     margin: Dp = 16.dp,
+    padding: Dp = 4.dp,
     onSelect: (T) -> Unit,
 ) {
     val size = cappedLabelSize()
@@ -114,7 +115,7 @@ internal fun <T> Switcher(
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 modifier = Modifier.testTag(tag(option)),
                 icon = {},
-                contentPadding = PaddingValues(horizontal = 4.dp),
+                contentPadding = PaddingValues(horizontal = padding),
             ) { Text(label(option), maxLines = 1, fontSize = size) }
         }
     }
@@ -167,6 +168,7 @@ internal fun CalendarScreen(
                     { CalendarTags.calendarView(it.name) },
                     modifier,
                     frame.layout.switchMargin,
+                    frame.layout.switchPadding,
                 ) {
                     cameFrom = null
                     onView(it)

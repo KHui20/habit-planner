@@ -27,6 +27,9 @@ internal enum class CalendarLayout {
     /** Space at the sides of a switch: less when it shares its row. */
     val switchMargin: Dp get() = if (short) 4.dp else 16.dp
 
+    /** Space beside a word inside its segment: none in a shared row, where "Calendar" would be cut at large text. */
+    val switchPadding: Dp get() = if (short) 0.dp else 4.dp
+
     companion object {
         fun of(
             width: Dp,
