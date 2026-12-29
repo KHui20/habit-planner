@@ -9,7 +9,9 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.kyle.planner.data.UndoHistory
 import com.kyle.planner.ui.model.Messages
@@ -106,6 +108,35 @@ class HistoryUiTest {
             ui.waitUntil(timeoutMillis = 5_000) { notes() == "" }
             ui.waitForIdle()
             ui.onNodeWithTag(UiTags.NOTES_FIELD).assertTextContains("")
+        }
+
+    /** Round 2: the page is reused for the next item, and what was still unsaved must stay with its own. */
+    @Test
+    fun textStillUnsavedWhenTheBreadcrumbIsTappedStaysWithItsItem() =
+        onPhone {
+            quickAdd("Parent")
+            val parent = id("Parent")
+            tap(RowTags.row(parent))
+            tap(UiTags.ADD_SUBTASK)
+            type(UiTags.PROMPT_FIELD, "Child")
+            tapText("Save")
+            await(hasText("Child"))
+            click(hasText("Child"))
+            await(hasTestTag(UiTags.TITLE_FIELD) and hasText("Child"))
+
+            fun titlesNow() = titles().sorted()
+
+
+            ui.mainClock.autoAdvance = false
+            ui.onNodeWithTag(UiTags.TITLE_FIELD).performTextReplacement("Kid")
+            ui.mainClock.advanceTimeByFrame()
+            ui.onNodeWithTag(UiTags.crumb(parent)).performClick()
+            ui.mainClock.autoAdvance = true
+
+            await(hasTestTag(UiTags.TITLE_FIELD) and hasText("Parent"))
+            ui.waitUntil(timeoutMillis = 5_000) { titlesNow() == listOf("Kid", "Parent") }
+            tap(UiTags.UNDO)
+            ui.waitUntil(timeoutMillis = 5_000) { titlesNow() == listOf("Child", "Parent") }
         }
 
     @Test

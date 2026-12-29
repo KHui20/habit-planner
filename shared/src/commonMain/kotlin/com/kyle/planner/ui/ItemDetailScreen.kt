@@ -32,9 +32,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -169,11 +169,14 @@ private fun TextFields(
     val items = env.planner.items
     val id = d.item.id
     val writer = env.planner.writer
-    AutoSaveField(writer, id, ItemText.TITLE, d.item.title, { items.get(id)?.title }) { text ->
-        if (text.isNotBlank()) items.update(id) { it.copy(title = text.trim()) }
-    }
-    AutoSaveField(writer, id, ItemText.NOTES, d.item.notes, { items.get(id)?.notes }) { text ->
-        items.update(id) { it.copy(notes = text) }
+    // the page is reused from one item to the next: each item gets fields of its own
+    key(id) {
+        AutoSaveField(writer, id, ItemText.TITLE, d.item.title, { items.get(id)?.title }) { text ->
+            if (text.isNotBlank()) items.update(id) { it.copy(title = text.trim()) }
+        }
+        AutoSaveField(writer, id, ItemText.NOTES, d.item.notes, { items.get(id)?.notes }) { text ->
+            items.update(id) { it.copy(notes = text) }
+        }
     }
 }
 
@@ -197,13 +200,14 @@ private fun AutoSaveField(
     // what is known to be in the database: the text is unsaved while it differs
     var saved by rememberSaveable(key + "_saved") { mutableStateOf(stored) }
     val visit = remember(key) { Any() }
-    val saver = rememberUpdatedState(save)
+    // Fixed when the field is made for this item: text still unsaved must never go through another item's save.
+    val saver = remember(key) { save }
     val flush: suspend () -> Unit =
         remember(key) {
             suspend {
                 val typed = text
                 if (typed != saved) {
-                    writer.asOneStep(visit) { saver.value(typed) }
+                    writer.asOneStep(visit) { saver(typed) }
                     saved = typed
                 }
             }
