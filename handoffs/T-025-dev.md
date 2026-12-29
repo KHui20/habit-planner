@@ -106,3 +106,33 @@ bash scripts/gate.sh
 ## OPEN QUESTIONS
 - Timer start and stop are undoable, like every other change. Undoing a stop restarts the timer and counts the time in
   between. Keep, or leave timers out of undo?
+
+## Round 2 (after `handoffs/T-025-test.md`)
+
+Gate: green (`bash scripts/gate.sh` at `f45fe5b`; 752 desktop tests with 4 skipped, 185 Android host tests, 0 failures)
+Release build and `tools/check_release_dex.py`: pass, signed with `planner.jks`. No version, schema or dependency change.
+Kyle's answers: timers stay in undo (D63); history behaviour stays as built (D64). The questions above are closed.
+
+### Addressed from the test report
+| FAIL item | Fix (file:line) | Test |
+|---|---|---|
+| 1. Text typed on one item saved into another | Each item gets its own fields (`ui/ItemDetailScreen.kt:182`), and a field's save is fixed when the field is made (`:213`) | `TesterItemPageEditTest`; `HistoryUiTest.textStillUnsavedWhenTheBreadcrumbIsTappedStaysWithItsItem` |
+| 2. A typo taken back during its autosave stays saved | The text is noted as handed over before the write, and the write cannot be cancelled (`ui/ItemDetailScreen.kt:222`, `:225`) | `TesterAutoSaveRaceTest`; `AutoSaveUiTest` (same case without leaving the page) |
+| 3. "Plan" title wraps | "New project" moves to its own row when the bar has no room (`ui/PlanScreen.kt:142`) | `TesterHistoryUiTest.thePlanTitleStaysOnOneLine`; `TopBarUiTest` (project page, 320 dp) |
+| 4. "Calendar" cut on a phone on its side | No padding beside the words of a shared-row switch (`ui/CalendarLayout.kt:31`); view switch 176 dp, so the row is as wide as before T-025 | `TesterHistoryUiTest.theCalendarSwitchLabelIsNotCutOnAPhoneOnItsSide`; `TopBarUiTest` |
+
+- The older loss of unsaved text on leaving a page (`t-024-export`) is fixed by item 1: the text is now saved to its own item.
+- Other editors: title and notes of an item are the only autosaved fields. Project name and notes, and the other dialogs,
+  write only when Save is tapped.
+- Also fixed, found while checking item 3: the "Habit" title broke in two at 320 dp with 2x text. The title of the item
+  page now grows to 1.3x at most (`ui/ItemDetailScreen.kt:95`).
+- No `Tester*` file changed.
+
+### Known limits
+- Seen while checking item 4, also so before this task: on a phone on its side 600 to 700 dp wide, the calendar's month or
+  week title is shortened, and at 600 dp "Today" in the day view is cut.
+
+### Phone test steps (added)
+1. Open a task with a subtask, open the subtask, type a new title and tap Back at once. Only the subtask is renamed.
+2. With the largest text size, open Plan: the title reads "Plan" on one line.
+3. Turn the phone on its side, open Calendar: "Calendar" is whole.
