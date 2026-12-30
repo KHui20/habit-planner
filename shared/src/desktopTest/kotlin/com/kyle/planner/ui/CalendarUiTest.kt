@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import app.cash.sqldelight.db.QueryResult
 import com.kyle.planner.data.JvmDriverFactory
@@ -384,6 +385,21 @@ class CalendarUiTest {
             assertEquals(LocalTime(14, 0), occurrences.single().plannedStart)
             assertEquals(30, occurrences.single().plannedMinutes)
             awaitTag(CalendarTags.block(id, TODAY))
+        }
+
+    @Test
+    fun aLandscapePhoneShortensTheMonthInsteadOfCuttingIt() =
+        calendarTest(640, 360) {
+            calendar(CalendarView.MONTH)
+            awaitTag(CalendarTags.CAL_TITLE)
+            val layouts = mutableListOf<TextLayoutResult>()
+            ui
+                .onNodeWithTag(CalendarTags.CAL_TITLE)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val drawn = layouts.single()
+            val words = drawn.layoutInput.text
+            assertEquals("Dec 2026", words.text)
+            assertTrue(!drawn.isLineEllipsized(0), "the month title is cut off")
         }
 
     @Test

@@ -4,6 +4,7 @@ package com.kyle.planner.ui
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -297,24 +299,30 @@ private fun PeriodTitle(
     val step = { by: Int -> onDate(date.plus(by, if (month) DateTimeUnit.MONTH else DateTimeUnit.WEEK)) }
     val style = MaterialTheme.typography.titleMedium
     // in a shared row neither text may push the row taller
+    val shown = if (short) style.copy(fontSize = cappedSize(style.fontSize), lineHeight = TextUnit.Unspecified) else style
+    val measurer = rememberTextMeasurer()
     val todaySize = if (short) cappedSize(MaterialTheme.typography.labelLarge.fontSize) else TextUnit.Unspecified
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { step(-1) }, modifier = Modifier.testTag(CalendarTags.CAL_PREV)) {
             Icon(PlannerIcons.chevronLeft, if (month) "Previous month" else "Previous week")
         }
-        Text(
-            when {
-                !month && long -> Dates.weekTitle(date.isoWeekStart())
-                !month -> Dates.monthDay(date.isoWeekStart())
-                long -> Dates.monthTitle(date)
-                else -> Dates.monthShortTitle(date)
-            },
-            modifier = Modifier.weight(1f).testTag(CalendarTags.CAL_TITLE),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = if (short) style.copy(fontSize = cappedSize(style.fontSize), lineHeight = TextUnit.Unspecified) else style,
-        )
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // the month is shortened rather than cut off ("Decembe...")
+            val fits = !month || measurer.measure(Dates.monthTitle(date), shown).size.width <= constraints.maxWidth
+            Text(
+                when {
+                    !month && long -> Dates.weekTitle(date.isoWeekStart())
+                    !month -> Dates.monthDay(date.isoWeekStart())
+                    long && fits -> Dates.monthTitle(date)
+                    else -> Dates.monthShortTitle(date)
+                },
+                modifier = Modifier.fillMaxWidth().testTag(CalendarTags.CAL_TITLE),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = shown,
+            )
+        }
         IconButton(onClick = { step(1) }, modifier = Modifier.testTag(CalendarTags.CAL_NEXT)) {
             Icon(PlannerIcons.chevronRight, if (month) "Next month" else "Next week")
         }
