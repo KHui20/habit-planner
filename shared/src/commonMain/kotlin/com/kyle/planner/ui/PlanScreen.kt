@@ -275,7 +275,7 @@ private fun NodeRow(
                         modifier = Modifier.testTag(UiTags.toggle(item.id)),
                     ) {
                         Icon(
-                            if (row.expanded) PlannerIcons.expandLess else PlannerIcons.expandMore,
+                            PlannerIcons.fold(shown = row.expanded),
                             if (row.expanded) "Hide subtasks" else "Show subtasks",
                         )
                     }

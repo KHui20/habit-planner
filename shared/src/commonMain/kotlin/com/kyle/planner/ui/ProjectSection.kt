@@ -105,7 +105,7 @@ private fun ProjectTitle(
             modifier = Modifier.testTag(UiTags.projectArrow(project.id)),
         ) {
             Icon(
-                if (hidden) PlannerIcons.chevronLeft else PlannerIcons.expandMore,
+                PlannerIcons.fold(shown = !hidden),
                 (if (hidden) "Show tasks of " else "Hide tasks of ") + project.name,
             )
         }

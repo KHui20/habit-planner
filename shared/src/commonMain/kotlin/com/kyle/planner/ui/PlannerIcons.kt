@@ -61,5 +61,7 @@ object PlannerIcons {
     val back: ImageVector = icon("Back", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
     val tomorrow: ImageVector = icon("Tomorrow", "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z")
     val expandMore: ImageVector = icon("ExpandMore", "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z")
-    val expandLess: ImageVector = icon("ExpandLess", "M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.58L18,14z")
+
+    /** The arrow that folds a list away: right while it is hidden, down while it is shown (D65). */
+    fun fold(shown: Boolean): ImageVector = if (shown) expandMore else chevronRight
 }
