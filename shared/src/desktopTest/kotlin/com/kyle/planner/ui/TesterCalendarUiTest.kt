@@ -437,6 +437,16 @@ class TesterCalendarUiTest {
 
     // ------------------------------------------------------------------ browsing writes nothing
 
+    /** A quick swipe over the Day view's grid: it scrolls, and writes nothing. */
+    private fun Cal.flickDayGrid() {
+        ui.onNodeWithTag(CalendarTags.WEEK_GRID).performTouchInput {
+            down(Offset(200f, height / 2f))
+            for (i in 1..6) moveTo(Offset(200f - 25f * i, height / 2f - 30f * i))
+            up()
+        }
+        ui.waitForIdle()
+    }
+
     @Test
     fun heavyBrowsingOfAllViewsLeavesTheDatabaseFilesByteIdentical() =
         cal(420, 900) {
@@ -477,12 +487,7 @@ class TesterCalendarUiTest {
             // the week's columns are gone and the day's line is there
             awaitNoTag(CalendarTags.weekHeader(NOW))
             awaitTag(CalendarTags.block("rent", NOW))
-            ui.onNodeWithTag(CalendarTags.WEEK_GRID).performTouchInput {
-                down(Offset(200f, height / 2f))
-                for (i in 1..6) moveTo(Offset(200f - 25f * i, height / 2f - 30f * i))
-                up()
-            }
-            ui.waitForIdle()
+            flickDayGrid()
             tap(CalendarTags.calendarView(CalendarView.WEEK.name))
             awaitTag(CalendarTags.block("rent", NOW))
             tap(CalendarTags.block("rent", NOW))
