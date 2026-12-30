@@ -2,5 +2,5 @@ package com.kyle.planner
 
 object AppInfo {
     const val NAME = "Planner"
-    const val VERSION = "0.2.0"
+    const val VERSION = "0.2.1"
 }

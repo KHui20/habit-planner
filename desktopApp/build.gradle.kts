@@ -31,7 +31,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "Planner"
-            packageVersion = "0.2.0"
+            packageVersion = "0.2.1"
         }
     }
 }
