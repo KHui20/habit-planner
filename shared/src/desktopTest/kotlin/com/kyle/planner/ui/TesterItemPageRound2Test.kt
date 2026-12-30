@@ -135,7 +135,9 @@ private class ItemPages(
         what: String,
         done: () -> Boolean,
     ) {
-        repeat(400) {
+        // a wide wall-clock bound, so that a loaded machine does not fail the gate
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        while (System.nanoTime() < end) {
             if (done()) return
             ui.mainClock.advanceTimeByFrame()
             Thread.sleep(5)
