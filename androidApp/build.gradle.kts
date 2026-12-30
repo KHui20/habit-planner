@@ -33,8 +33,8 @@ android {
                 .get()
                 .toInt()
         // 0.1.0 (CP1) was versionCode 1. Always raise versionCode (D24).
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
     }
 
     signingConfigs {
