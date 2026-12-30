@@ -18,6 +18,7 @@ If recovered code disagrees with a rule here, do not guess: report it to the Orc
 - Occurrence id = `itemId:yyyy-MM-dd` (D9), so a habit appears at most once per day, even across devices.
 - Status: OPEN, DONE, SKIPPED, MOVED. A tick writes status + `completed_at` as one logical action.
 - Unfinished tasks stay on their day as **Missed** with "Move to today"; nothing rolls over (D3).
+  From 0.2.1, tapping a Missed row opens that day in List view (D68).
   Today's Missed lists stored open tasks only; recurring misses show on their own day.
 - Sub-items are ticked manually; the parent never auto-completes and shows k/n (D12).
   Sub-items count toward completion % only via the parent's k/n.
@@ -104,5 +105,5 @@ If recovered code disagrees with a rule here, do not guess: report it to the Orc
   `item.done_override`, `item.reminder_minutes_before` (`2.sqm`).
 
 ## 11. Rules added in 0.2.0
-This file records what was verified at CP1. The rules for the 0.2.0 features are decisions D38–D64 in
+This file records what was verified at CP1. The rules for the 0.2.0 features are decisions D38–D68 in
 `coordination/DECISIONS.md` and the criteria on the board. Where one differs from a section above, the decision wins.

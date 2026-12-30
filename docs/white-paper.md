@@ -2,7 +2,7 @@
 
 Oct 17, 2026 · @Kyle
 
-Repository copy, updated 2026-12-30 for version 0.2.0 (the live copy has not been changed).
+Repository copy, updated 2026-12-30 for version 0.2.1 (the live copy has not been changed).
 
 ## Executive summary
 
@@ -10,9 +10,10 @@ We will build a local-first habit and daily-planning app for Android and Windows
 
 - **Product:** checklists of tasks and habits, a timer on every item, one-tap duplication and recurrence across days and weeks, and streak/time tracking.
 - **Stack (proposed):** Kotlin Multiplatform with Compose Multiplatform for one shared codebase on Android and Windows; SQLDelight for local storage.
-- **Sync (proposed):** an append-only change log per device, merged with hybrid logical clocks (last-writer-wins per field), shipped through the Google Drive `appDataFolder`. The sync layer sits behind one interface, so the transport can be swapped for Firestore or Supabase later without touching the data model.
+- **Sync (decided, D67; not built yet):** an append-only change log per device, merged with hybrid logical clocks (last-writer-wins per field), shipped through the hidden Google Drive `appDataFolder` with Google OAuth sign-in. The sync layer sits behind one interface, so the transport can be swapped for Firestore or Supabase later without touching the data model.
 - **How it gets built:** three Claude Code subagents — Researcher, Developer, Tester — coordinate through a shared task board and written handoffs, with Kyle as the decision-maker at defined checkpoints.
 - **Version 0.2.0:** a calendar view for adding and rescheduling items on any date (F10), a file import that fills the Plan list with projects and subtasks (F11), editable and reorderable projects with collapsible task lists (F12, F13), reminders (F7), time-log CSV export (F8), undo and redo (F14) and a 30-day trash (F15). The source code was first recovered from the installed 0.1.0 APK (T-019).
+- **Version 0.2.1:** a Missed task opens its day, the calendar Day view is a time grid with tick boxes, hidden-list arrows point right, and undo or redo keeps the original deletion date (D65, D66, D68).
 
 ## Problem and goals
 
@@ -45,7 +46,7 @@ The v1 scope is five feature areas; anything not listed is post-v1.
 | F9 | Widgets | Android home-screen widget for today's checklist | Could |
 | F10 | Calendar view | Month, week and day views; add, move and resize tasks and habits on any date from the calendar | Must |
 | F11 | Project import | Import projects, tasks and nested subtasks from one fixed-format JSON file; repeatable without duplicates | Should |
-| F12 | Project list | Reorder projects by drag; each project’s task list hides and shows from an arrow (down when shown, left when hidden); order is saved and synced, hidden/shown state stays on the device | Must |
+| F12 | Project list | Reorder projects by drag; each project’s task list hides and shows from an arrow (down when shown, right when hidden); order is saved and synced, hidden/shown state stays on the device | Must |
 | F13 | Project editing | Rename, recolour and delete projects; deleting a project moves it and its tasks to the trash | Must |
 | F14 | Undo and redo | Undo and redo every change from the top bar on mobile; history lasts for the session | Must |
 | F15 | Trash and hidden rows | Deleted and moved rows hidden by default with show toggles; deleted rows restorable for 30 days, then erased | Must |
@@ -66,7 +67,7 @@ A List | Calendar switch on the Today screen opens month, week and day views, fr
 | --- | --- | --- |
 | Month | One cell per day with up to three item chips and a “+N” overflow; a dot shows completion for past days and load for future days | Tap a day to open it in Day view; tap “+” on a cell, or long-press it, to add an item dated to that day |
 | Week | Seven day columns (Monday start, D5) over a time grid; untimed items sit in an all-day row above it | Drag on an empty slot to create a timed item of that length; drag a block to move it; drag its bottom edge to resize it |
-| Day | The existing Today timeline for any chosen date | Same actions as Today |
+| Day | One-column time grid in the style of Week view, with an all-day row and a tick box on every block and chip (0.2.1, D68) | Tap an empty slot to add; long-press to move; drag the bottom edge to resize; tap a block to open the item. Timer, move to tomorrow, row menu and cascade switch are in List view |
 
 **Behaviour.**
 
@@ -75,6 +76,7 @@ A List | Calendar switch on the Today screen opens month, week and day views, fr
 - Day columns follow the logical day (the day-start setting, D14): with a 2 am day start, an item at 1 am appears under the previous day.
 - Moves reuse the existing move-to-date and cascade rules, so the cascade toggle is respected and Undo works. Dropping a habit on a day where it already has an occurrence is refused (one copy per day, D9).
 - Windows: mouse drag, arrow keys step by day or week, T jumps to today. Android: long-press, then drag.
+- Tapping a Missed task opens its day in List view, where it can be ticked (0.2.1, D68).
 - Past dates accept new items (D39). Phone month cells show up to three item titles, then +N (D41).
 - Data: no new stored fields. One new read is expected on the planning service, a range query for a date span (up to 42 days for a month); the Developer confirms this in the task plan.
 
@@ -142,8 +144,8 @@ Five more features complete v0.2. The upgrade rewrites no existing row; only rem
 
 | Feature | Behaviour | Storage |
 | --- | --- | --- |
-| Project editing | Rename, change colour, drag to reorder, hide or show the task list (arrow down when shown, left when hidden), delete | project name, color and sort\_key already exist; hidden/shown state is a device-only preference |
-| Delete and trash | Deleting a task, subtask or project hides it with all its descendants (a project takes its tasks). Deleted rows stay hidden unless “Show deleted” is on; then they show greyed with Restore, which brings back the same tree. Rows deleted for 30 days are erased on the next app start, including rows deleted before 0.2.0 (D55); an erased item with logged time keeps its name, project and type (D57), and the time stays in stats and export | Existing deleted flag; deletion time comes from the field clock, so no new column |
+| Project editing | Rename, change colour, drag to reorder, hide or show the task list (arrow down when shown, right when hidden), delete | project name, color and sort\_key already exist; hidden/shown state is a device-only preference |
+| Delete and trash | Deleting a task, subtask or project hides it with all its descendants (a project takes its tasks). Deleted rows stay hidden unless “Show deleted” is on; then they show greyed with Restore, which brings back the same tree. Rows deleted for 30 days are erased on the next app start, including rows deleted before 0.2.0 (D55); an erased item with logged time keeps its name, project and type (D57), and the time stays in stats and export | Existing deleted flag; deletion time comes from the field clock, so no new column. Undo or redo keeps the original deletion date, so the 30 days do not restart (0.2.1, D66) |
 | Moved rows | “Moved to …” rows are hidden by default; “Show moved” reveals them with Undo move | None |
 | Reminders | Per timed item, off by default: at the start time or N minutes before. Re-scheduled after reboot, time-zone or day-start changes and any edit that moves the item; never fire for done, skipped, moved or deleted lines (an unticked line still reminds, D59; a times-per-week habit stays quiet once that week’s quota is met, D60), and a shown notification clears when its line is ticked, skipped, moved or deleted (D61). Exact alarms are a manual Android switch, offered once at first start (D58). Android 13+ asks for notification permission the first time one is switched on | item.reminder\_minutes\_before (nullable) |
 | Time-log CSV export | Settings → Export time log; date range, default this week (Monday–Sunday). One row per time entry: logical date, item, kind, project, parent task, start, end, minutes, manual. start and end are empty for hand-entered rows (D62). UTF-8 with standard CSV quoting; Android share sheet, Windows save dialog | None |
