@@ -1,5 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -63,8 +65,8 @@ android {
     }
 }
 
-// D36: the R8 mapping of every SHIPPED release APK is committed as release-mappings/<versionName>-mapping.txt, so a
-// crash from that exact APK can be decoded later. Ordinary release builds must not touch those files: saving one is an
+// D36: the R8 mapping of every SHIPPED release APK is committed, gzipped, as
+// release-mappings/<versionName>-mapping.txt.gz, so a crash from that exact APK can be decoded later. Ordinary release builds must not touch those files: saving one is an
 // explicit step, run for the build that is handed out (`assembleRelease -PsaveReleaseMapping`), and it refuses to
 // replace a different mapping already saved for the same version.
 val saveReleaseMapping = providers.gradleProperty("saveReleaseMapping").isPresent
@@ -73,18 +75,24 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         val versionName = android.defaultConfig.versionName
         val mapping = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE)
-        val saved = rootProject.layout.projectDirectory.file("release-mappings/$versionName-mapping.txt")
+        val saved = rootProject.layout.projectDirectory.file("release-mappings/$versionName-mapping.txt.gz")
         val copyMapping =
             tasks.register("copyReleaseMapping") {
                 inputs.file(mapping)
                 doLast {
-                    val from = mapping.get().asFile
+                    val from = mapping.get().asFile.readBytes()
                     val to = saved.asFile
-                    check(!to.exists() || to.readBytes().contentEquals(from.readBytes())) {
-                        "$to holds the mapping of another build of version $versionName; it is not overwritten. " +
-                            "Raise versionName, or delete the file if that build was never handed out."
+                    if (to.exists()) {
+                        // compared uncompressed; a file that holds this mapping already is left as it is
+                        check(GZIPInputStream(to.inputStream()).use { it.readBytes() }.contentEquals(from)) {
+                            "$to holds the mapping of another build of version $versionName; it is not overwritten. " +
+                                "Raise versionName, or delete the file if that build was never handed out."
+                        }
+                    } else {
+                        to.parentFile.mkdirs()
+                        // Java's gzip header carries no name or time: the same mapping gives the same bytes
+                        GZIPOutputStream(to.outputStream()).use { it.write(from) }
                     }
-                    from.copyTo(to, overwrite = true)
                 }
             }
         if (saveReleaseMapping) {
