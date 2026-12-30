@@ -66,9 +66,10 @@ android {
 }
 
 // D36: the R8 mapping of every SHIPPED release APK is committed, gzipped, as
-// release-mappings/<versionName>-mapping.txt.gz, so a crash from that exact APK can be decoded later. Ordinary release builds must not touch those files: saving one is an
-// explicit step, run for the build that is handed out (`assembleRelease -PsaveReleaseMapping`), and it refuses to
-// replace a different mapping already saved for the same version.
+// release-mappings/<versionName>-mapping.txt.gz, so a crash from that exact APK can be decoded later. Ordinary
+// release builds must not touch those files: saving one is an explicit step, run for the build that is handed out
+// (`assembleRelease -PsaveReleaseMapping`), and it refuses to replace a different mapping already saved for the same
+// version.
 val saveReleaseMapping = providers.gradleProperty("saveReleaseMapping").isPresent
 
 androidComponents {
