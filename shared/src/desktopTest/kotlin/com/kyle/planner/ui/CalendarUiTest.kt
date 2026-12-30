@@ -45,6 +45,7 @@ import com.kyle.planner.domain.Recurrence
 import com.kyle.planner.domain.Schedule
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.ui.model.AppEnv
+import com.kyle.planner.ui.model.Dates
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -385,6 +386,35 @@ class CalendarUiTest {
             assertEquals(LocalTime(14, 0), occurrences.single().plannedStart)
             assertEquals(30, occurrences.single().plannedMinutes)
             awaitTag(CalendarTags.block(id, TODAY))
+        }
+
+    @Test
+    fun aTapOnAMissedTaskShowsItsDayWhereItCanBeTicked() =
+        calendarTest {
+            task("late", day(-3))
+            awaitTag(RowTags.missed("late"))
+
+            tap(RowTags.missed("late"))
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText(Dates.dayTitle(day(-3), TODAY)))
+            tap(RowTags.check("late"))
+            until("ticked on its own day") { line("late", day(-3))?.status == OccurrenceStatus.DONE }
+
+            // back on today it is missed no longer; Back itself is Android's, and a no-op on the desktop
+            ui.onNode(hasText("Today") and !hasTestTag(UiTags.NAV_TODAY)).performClick()
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText("Today"))
+            awaitGone(hasTestTag(RowTags.missed("late")))
+        }
+
+    @Test
+    fun moveToTodayOnAMissedRowStillMovesTheTaskAndStaysOnToday() =
+        calendarTest {
+            task("late", day(-3))
+            awaitTag(RowTags.missedMove("late"))
+
+            tap(RowTags.missedMove("late"))
+            until("moved") { line("late", TODAY) != null }
+            await(hasTestTag(RowTags.row("late")))
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText("Today"))
         }
 
     @Test

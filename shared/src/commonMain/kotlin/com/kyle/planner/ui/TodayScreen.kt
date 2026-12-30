@@ -22,7 +22,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +56,7 @@ import com.kyle.planner.ui.model.QuickAddDraft
 import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.RepeatKind
 import com.kyle.planner.ui.model.nestUnderParents
+import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -99,6 +100,11 @@ fun TodayScreen(
     val host = DayHost(env, LocalActions.current, current, onOpenItem) { dialog = it }
     val calendarDate = picked ?: date
     val calendar = mode == TodayMode.CALENDAR
+    val openMissed =
+        missedOpener(date, current, calendar) {
+            shown = it
+            mode = TodayMode.LIST
+        }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = if (calendar) CalendarLayout.of(maxWidth, maxHeight) else CalendarLayout.TALL
         val modeSwitch: @Composable (Modifier) -> Unit = { modifier ->
@@ -118,7 +124,7 @@ fun TodayScreen(
                 val frame = CalendarFrame(layout, modeSwitch, calendarDayBar(host, calendarDate) { picked = it })
                 CalendarPane(host, view, calendarDate, { view = it }, { picked = it }, dialog != null, frame)
             } else {
-                DayScaffold(host, date, { shown = it }) { dialog = it }
+                DayScaffold(host, date, { shown = it }, onMissed = openMissed) { dialog = it }
             }
         }
     }
@@ -149,6 +155,7 @@ internal fun DayScaffold(
     date: LocalDate,
     onShow: (LocalDate) -> Unit,
     bar: Boolean = true,
+    onMissed: (LocalDate) -> Unit = {},
     onDialog: (TodayDialog) -> Unit,
 ) {
     val env = host.env
@@ -156,6 +163,13 @@ internal fun DayScaffold(
     val anyItems by rememberFlow<List<com.kyle.planner.domain.Item>?>(null, env) { env.planner.items.observeAll() }
     val options = LocalViewOptions.current
     val deleted by rememberDeletedLines(env, date, options.showDeleted)
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val openMissed = { day: LocalDate ->
+        // the Missed rows are at the bottom; the day they lead to is read from the top
+        scope.launch { scroll.scrollTo(0) }
+        onMissed(day)
+    }
     Scaffold(
         topBar = {
             if (bar) {
@@ -175,7 +189,7 @@ internal fun DayScaffold(
             ) { Icon(PlannerIcons.add, "Add task or habit") }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(scroll)) {
             // "Moved to" lines are left out unless "Show moved" is on (D25)
             val shownPlan = plan?.let { if (options.showMoved) it else it.withoutMoved() }
             if (shownPlan != null) {
@@ -195,7 +209,7 @@ internal fun DayScaffold(
                         )
                     }
                 } else {
-                    DayContent(host, shownPlan)
+                    DayContent(host, shownPlan, openMissed)
                 }
                 DeletedSection(host, deleted)
                 Spacer(Modifier.height(FAB_CLEARANCE.dp))
@@ -307,6 +321,7 @@ private fun FirstLaunchHint(onAdd: () -> Unit) {
 private fun DayContent(
     host: DayHost,
     plan: DayPlan,
+    onMissed: (LocalDate) -> Unit,
 ) {
     val running = plan.lines.any { it.timer.running }
     val now by rememberNow(host.env, running)
@@ -339,7 +354,7 @@ private fun DayContent(
     if (plan.missed.isNotEmpty()) {
         SectionHeader("Missed", inset = false)
         plan.missed.forEach { line ->
-            MissedRow(line, plan.today) {
+            MissedRow(line, plan.today, { onMissed(line.occurrence.date) }) {
                 host.actions.run {
                     host.env.planning.days
                         .moveToDate(line.item.id, line.occurrence.date, plan.today)
@@ -350,26 +365,3 @@ private fun DayContent(
 }
 
 private fun DayPlan.withoutMoved(): DayPlan = copy(timed = timed.filterNot { it.readOnly }, untimed = untimed.filterNot { it.readOnly })
-
-@Composable
-private fun MissedRow(
-    line: DayLine,
-    today: LocalDate,
-    onMove: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(line.item.title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "From " + Dates.dayTitle(line.occurrence.date, today),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        TextButton(onClick = onMove, modifier = Modifier.testTag(RowTags.missedMove(line.item.id))) { Text("Move to today") }
-    }
-    HorizontalDivider()
-}
