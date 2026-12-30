@@ -2,6 +2,8 @@
 
 Oct 17, 2026 · @Kyle
 
+Repository copy, updated 2026-12-30 for version 0.2.0 (the live copy has not been changed).
+
 ## Executive summary
 
 We will build a local-first habit and daily-planning app for Android and Windows that costs nothing to run: each device keeps a full SQLite copy, and devices sync through a hidden folder in the user's own Google Drive, with no server of our own.
@@ -10,7 +12,7 @@ We will build a local-first habit and daily-planning app for Android and Windows
 - **Stack (proposed):** Kotlin Multiplatform with Compose Multiplatform for one shared codebase on Android and Windows; SQLDelight for local storage.
 - **Sync (proposed):** an append-only change log per device, merged with hybrid logical clocks (last-writer-wins per field), shipped through the Google Drive `appDataFolder`. The sync layer sits behind one interface, so the transport can be swapped for Firestore or Supabase later without touching the data model.
 - **How it gets built:** three Claude Code subagents — Researcher, Developer, Tester — coordinate through a shared task board and written handoffs, with Kyle as the decision-maker at defined checkpoints.
-- **Next update (v0.2):** a calendar view for adding and rescheduling items on any date (F10), a file import that fills the Plan list with projects and subtasks (F11), editable and reorderable projects with collapsible task lists (F12, F13), reminders (F7), time-log CSV export (F8), undo and redo (F14) and a 30-day trash (F15). Work starts by recovering the source code from the installed APK (T-019).
+- **Version 0.2.0:** a calendar view for adding and rescheduling items on any date (F10), a file import that fills the Plan list with projects and subtasks (F11), editable and reorderable projects with collapsible task lists (F12, F13), reminders (F7), time-log CSV export (F8), undo and redo (F14) and a 30-day trash (F15). The source code was first recovered from the installed 0.1.0 APK (T-019).
 
 ## Problem and goals
 
@@ -56,7 +58,7 @@ Non-functional requirements:
 - **Accessibility:** system font scaling, dark mode, keyboard shortcuts on desktop.
 - **Update safety:** an update never changes existing tasks, habits, occurrences, time entries or calendar days. Every schema change ships with a migration, a database backup taken before it runs, and a test that migrates a populated database from the previous release and compares it row for row. Every build is signed with the same key, kept in the private repository, so an update installs over the previous version and keeps its data.
 
-## Calendar view (next update)
+## Calendar view (0.2.0)
 
 A List | Calendar switch on the Today screen opens month, week and day views, from which tasks and habits are added, moved and rescheduled on any date. It is built in the shared Compose UI, so Android and Windows get it together. It is separate from the history calendar in F5, which only reports past results.
 
@@ -73,9 +75,10 @@ A List | Calendar switch on the Today screen opens month, week and day views, fr
 - Day columns follow the logical day (the day-start setting, D14): with a 2 am day start, an item at 1 am appears under the previous day.
 - Moves reuse the existing move-to-date and cascade rules, so the cascade toggle is respected and Undo works. Dropping a habit on a day where it already has an occurrence is refused (one copy per day, D9).
 - Windows: mouse drag, arrow keys step by day or week, T jumps to today. Android: long-press, then drag.
+- Past dates accept new items (D39). Phone month cells show up to three item titles, then +N (D41).
 - Data: no new stored fields. One new read is expected on the planning service, a range query for a date span (up to 42 days for a month); the Developer confirms this in the task plan.
 
-**Acceptance (proposed task T-016).**
+**Acceptance (task T-016).**
 
 1. Month view over a 42-day span shows correct completion dots and recurring habits against a reference computation.
 2. Dragging a 30-minute slot at 14:00 in Week view creates one occurrence with plannedStart 14:00 and plannedMinutes 30.
@@ -84,7 +87,7 @@ A List | Calendar switch on the Today screen opens month, week and day views, fr
 5. With day start 02:00, an item at 01:00 appears under the previous day.
 6. Dark mode and 2× font stay usable, and tap targets are at least 48 dp.
 
-## Project import (next update)
+## Project import (0.2.0)
 
 Settings → Import projects reads one JSON file in a fixed format and fills the Plan list with projects, tasks and nested subtasks. The importer only reads the file and never contacts another service. A project planned elsewhere, for example in Asana, can be loaded by producing a file in this format; Claude can generate it from Asana through its Asana connector.
 
@@ -126,29 +129,29 @@ Settings → Import projects reads one JSON file in a fixed format and fills the
 **Rules.**
 
 - The file is validated in full first. A file with any error imports nothing, and the app lists the first errors with their JSON paths.
-- Import is repeatable. A row whose externalId already exists is updated (title, notes, due date, done); new rows are added; rows absent from the file are left alone. Times, schedules, timers and occurrences are never touched.
+- Import is repeatable. A row whose externalId already exists is updated (title, notes, due date, done); new rows are added; rows absent from the file are left alone. A field absent from the file keeps the app’s value (D50). The file’s done state also ticks or unticks the days the task is scheduled on (D47); times, schedules and timers are never touched. A matching row that is in the trash is restored and updated (D48).
 - The whole import is one atomic write, so a crash leaves the Plan list as it was.
 - Imported rows are ordinary changes in the sync log and replicate to the other device.
-- Schema: a nullable externalId on Project and Item, unique per type, shipped as schema v3 with a migration. Proposed task T-017.
+- Schema: a nullable externalId on Project and Item, unique per type, plus project notes (D49), shipped as schema v3 with a migration (T-017).
 - Before anything is written, a preview shows how many projects and tasks will be added and updated; nothing changes until the user confirms.
 - The file lists only what should exist. A completed parent with open subtasks stays in the file as done, so its subtasks keep their place in the tree.
 
-## Projects, trash, reminders, export and undo (next update)
+## Projects, trash, reminders, export and undo (0.2.0)
 
-Five more features complete v0.2. None of them rewrites an existing row; only reminders and the import add columns, in one additive schema v3 migration.
+Five more features complete v0.2. The upgrade rewrites no existing row; only reminders and the import add columns, in one additive schema v3 migration.
 
 | Feature | Behaviour | Storage |
 | --- | --- | --- |
 | Project editing | Rename, change colour, drag to reorder, hide or show the task list (arrow down when shown, left when hidden), delete | project name, color and sort\_key already exist; hidden/shown state is a device-only preference |
-| Delete and trash | Deleting a task, subtask or project hides it with all its descendants (a project takes its tasks). Deleted rows stay hidden unless “Show deleted” is on; then they show greyed with Restore, which brings back the same tree. Rows deleted for 30 days are erased on the next app start; logged time stays in stats and export | Existing deleted flag; deletion time comes from the field clock, so no new column |
+| Delete and trash | Deleting a task, subtask or project hides it with all its descendants (a project takes its tasks). Deleted rows stay hidden unless “Show deleted” is on; then they show greyed with Restore, which brings back the same tree. Rows deleted for 30 days are erased on the next app start, including rows deleted before 0.2.0 (D55); an erased item with logged time keeps its name, project and type (D57), and the time stays in stats and export | Existing deleted flag; deletion time comes from the field clock, so no new column |
 | Moved rows | “Moved to …” rows are hidden by default; “Show moved” reveals them with Undo move | None |
-| Reminders | Per timed item, off by default: at the start time or N minutes before. Re-scheduled after reboot, time-zone or day-start changes and any edit that moves the item; never fire for done, skipped, moved or deleted items. Android 13+ asks for notification permission the first time one is switched on | item.reminder\_minutes\_before (nullable) |
-| Time-log CSV export | Settings → Export time log; date range, default this week (Monday–Sunday). One row per time entry: logical date, item, kind, project, parent task, start, end, minutes, manual. UTF-8 with standard CSV quoting; Android share sheet, Windows save dialog | None |
-| Undo and redo | Top-bar undo and redo on mobile for every change (add, edit, tick, move, reorder, delete, restore, import). History lasts for the session, is cleared when the app closes and is capped at 50 steps; an undo is an ordinary change, so it syncs like any edit | Memory only |
+| Reminders | Per timed item, off by default: at the start time or N minutes before. Re-scheduled after reboot, time-zone or day-start changes and any edit that moves the item; never fire for done, skipped, moved or deleted lines (an unticked line still reminds, D59; a times-per-week habit stays quiet once that week’s quota is met, D60), and a shown notification clears when its line is ticked, skipped, moved or deleted (D61). Exact alarms are a manual Android switch, offered once at first start (D58). Android 13+ asks for notification permission the first time one is switched on | item.reminder\_minutes\_before (nullable) |
+| Time-log CSV export | Settings → Export time log; date range, default this week (Monday–Sunday). One row per time entry: logical date, item, kind, project, parent task, start, end, minutes, manual. start and end are empty for hand-entered rows (D62). UTF-8 with standard CSV quoting; Android share sheet, Windows save dialog | None |
+| Undo and redo | Top-bar undo and redo on mobile for every change (add, edit, tick, move, reorder, delete, restore, import). History lasts while the app process lives, so Back or Home does not clear it (D64), and is capped at 50 steps; timer start and stop are included (D63); an undo is an ordinary change, so it syncs like any edit | Memory only |
 
 **Storage and size.** The 30-day purge also drops the purged rows’ change-log history once every known device has synced past the delete; with one device that happens at the 30-day mark. No new third-party libraries are added; reminders use the platform notification and alarm APIs.
 
-**Acceptance (proposed tasks T-018 and T-022 to T-025).**
+**Acceptance (tasks T-018 and T-022 to T-025).**
 
 1. T-018: projects reorder by drag and keep their order after restart; the arrow hides and shows the task list; rename and colour changes persist; delete asks first and shows the task count.
 2. T-022: delete then restore returns the identical tree; Show deleted and Show moved are off by default; a row deleted 31 days ago is gone after the next start, while its logged minutes remain in stats.
@@ -181,9 +184,10 @@ Every write lands in local SQLite and in an append-only change log; sync just ex
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `Item` | id (UUIDv7), kind (task \| habit), title, notes, targetMinutes, sortKey, archived | A template; never tied to one date |
+| `Item` | id (UUIDv7), kind (task \| habit), title, notes, targetMinutes, sortKey, archived, externalId, doneOverride, reminderMinutesBefore | A template; never tied to one date |
 | `Schedule` | itemId, rule (RRULE subset), startDate, endDate | Drives recurrence (F4) |
 | `Occurrence` | id, itemId, date, status (open \| done \| skipped), sortKey | One per item per day; created on demand or by duplication (F3) |
+| `Project` | id, name, color, sortKey, externalId, notes | Groups tasks on the Plan list |
 | `TimeEntry` | id, occurrenceId, startedAt, endedAt, manual | Timer sessions (F2); minutes are summed, never stored |
 | `Change` | id, deviceId, hlc, entity, entityId, field, value | The sync log; one row per field edit |
 
@@ -234,7 +238,7 @@ Sync comes after the local app works, so the data model is proven before it is r
 
 ## Open questions and decisions needed from Kyle
 
-These block Milestone 1; the Orchestrator will raise them before any code is written.
+The list below is the original pre-Milestone-1 list, kept for history. The answers are in `coordination/DECISIONS.md`.
 
 - [ ] **D1 — Sync transport.** Accept Google Drive `appDataFolder` (free, no pause, \~1 min latency) over Firestore (real-time, but REST-only on Windows)?
 - [ ] **D2 — Google sign-in.** Is a Google account on both devices acceptable as the only login? An OAuth client in “Testing” status has refresh tokens that expire after 7 days, so the app would be published as an unverified personal app; Researcher to confirm the current rules.

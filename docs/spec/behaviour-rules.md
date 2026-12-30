@@ -64,7 +64,8 @@ If recovered code disagrees with a rule here, do not guess: report it to the Orc
 - **v0.2 change (D25):** "Moved to …" rows are hidden by default; "Show moved" reveals them.
 
 ## 6. Copy
-- Copy item / Copy day / Copy week to a target date: copies are unticked with no time copied (A16, A18);
+- Copy item / Copy day / Copy week to a target date: copies keep the planned start, length and day offset; they drop status,
+  completion and logged time (D34; the "no time copied" of A16, A18 means no logged time);
   a habit lands only once per day (D9); Copy week lands items on the same weekdays (A19).
 - Copies skip items that are MOVED away on the target day. Placement uses the cascade rule.
 - Editing a copy never changes the original (A17).
@@ -99,3 +100,9 @@ If recovered code disagrees with a rule here, do not guess: report it to the Orc
 - Android: minSdk 26, targetSdk 36, compileSdk 37; applicationId `com.kyle.planner`; label "Planner".
 - `Planner(...)` (the composition root) does disk I/O and must be built off the main thread.
 - Schema v2 = the 11 tables in `docs/spec/schema-v2-from-apk.sql`; v1 → v2 added `occurrence.pushed`.
+- Schema v3 (0.2.0) adds nullable columns only: `project.external_id`, `project.notes`, `item.external_id`,
+  `item.done_override`, `item.reminder_minutes_before` (`2.sqm`).
+
+## 11. Rules added in 0.2.0
+This file records what was verified at CP1. The rules for the 0.2.0 features are decisions D38–D64 in
+`coordination/DECISIONS.md` and the criteria on the board. Where one differs from a section above, the decision wins.
