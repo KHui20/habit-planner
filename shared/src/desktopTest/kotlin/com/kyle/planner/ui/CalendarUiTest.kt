@@ -399,7 +399,7 @@ class CalendarUiTest {
             val drawn = layouts.single()
             val words = drawn.layoutInput.text
             assertEquals("Dec 2026", words.text)
-            assertTrue(!drawn.isLineEllipsized(0), "the month title is cut off")
+            assertTrue(!drawn.hasVisualOverflow, "the month title is cut off")
         }
 
     @Test
