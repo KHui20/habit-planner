@@ -19,7 +19,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-016 | v0.2 | Calendar view: month, week, day | done | orch | T-017 | | 1 | handoffs/T-016-dev.md, handoffs/T-016-test.md |
 | T-023 | v0.2 | Reminders for timed items (schema v3, part 2) | done | orch | T-022 | | 0 | handoffs/T-023-dev.md, handoffs/T-023-test.md |
 | T-024 | v0.2 | Time-log CSV export | done | orch | T-023 | | 0 | handoffs/T-024-dev.md, handoffs/T-024-test.md |
-| T-025 | v0.2 | Undo and redo (mobile, session) | in-test | tester | T-024 | | 1 | handoffs/T-025-dev.md, handoffs/T-025-test.md |
+| T-025 | v0.2 | Undo and redo (mobile, session) | done | tester | T-024 | | 1 | handoffs/T-025-dev.md, handoffs/T-025-test.md |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | backlog | orch | T-025 | | 0 | README.md |
 | T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | backlog | kyle | T-026 | needs-kyle | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
@@ -150,3 +150,8 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 ### Notes carried from T-024 testing (not failures)
 - Export minutes reconcile with Stats by day and total; "Minutes by item" can differ by up to 1 minute per item per day with time. The formula guard checks only the first character. On Linux/macOS desktop the saved file is owner-only (T-011).
 - Share sheet, FileProvider under R8 and Excel display are untested until run on a phone (phone test in handoffs/T-024-dev.md goes into the T-027 script).
+
+### Notes carried from T-025 testing (not failures)
+- Restore then Undo (or delete, Undo, Redo) restarts the 30-day trash countdown and the "deleted on" date. No decision covers it yet; raise with Kyle at T-027.
+- A page reopened while its own write is still under way shows the old text (seen only with the write held open). Text pending when an item is deleted from outside becomes the latest Undo step (matters for T-012).
+
