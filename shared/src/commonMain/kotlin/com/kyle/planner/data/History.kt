@@ -28,16 +28,25 @@ internal data class RowKey(
 )
 
 /**
+ * The delete that has a row in the trash: the [clock] of `deleted`, which orders the rows deleted together, and the
+ * clock that dates it ([since], see [DELETED_SINCE_FIELD]). Undo and Redo delete with a new clock and keep [since].
+ */
+internal data class Trashed(
+    val clock: String,
+    val since: String,
+)
+
+/**
  * One row before and after one transaction, as the user sees it (null: not there, see [RowStates]).
- * [trashedBefore] and [trashedAfter] are the clocks of `deleted` while a project or item was in the trash; [restamp]
+ * [trashedBefore] and [trashedAfter] are the deletes while a project or item was in the trash; [restamp]
  * marks a row the transaction did not change but that was deleted after one it took out of the trash.
  */
 internal class RowDiff(
     val key: RowKey,
     val before: Fields?,
     val after: Fields?,
-    val trashedBefore: String? = null,
-    val trashedAfter: String? = null,
+    val trashedBefore: Trashed? = null,
+    val trashedAfter: Trashed? = null,
     val restamp: Boolean = false,
     /** There was a row already, one that could not be seen. */
     val reused: Boolean = false,
@@ -45,7 +54,7 @@ internal class RowDiff(
 
 /** What the history keeps of a [RowDiff]: only what Undo and Redo need, so that a large import stays small. */
 internal sealed interface RowStep {
-    val trashedBefore: String? get() = null
+    val trashedBefore: Trashed? get() = null
 
     /**
      * A row that was not there: only a [stamp] of its values, and those a removal overwrites ([hidden]). A [reused]
@@ -65,13 +74,13 @@ internal sealed interface RowStep {
     data class Changed(
         val before: Fields,
         val after: Fields,
-        override val trashedBefore: String?,
-        val trashedAfter: String?,
+        override val trashedBefore: Trashed?,
+        val trashedAfter: Trashed?,
     ) : RowStep
 
     /** Stays in the trash; Undo deletes it again, so that it keeps its place among the rows deleted with it. */
     data class Restamp(
-        override val trashedBefore: String?,
+        override val trashedBefore: Trashed?,
     ) : RowStep
 }
 
@@ -129,6 +138,8 @@ private fun overwrittenByRemoval(column: Column): Boolean = column.field == DELE
 internal const val EXTERNAL_ID = "externalId"
 
 internal val TRUE: JsonElement = JsonPrimitive(true)
+
+internal val FALSE: JsonElement = JsonPrimitive(false)
 
 /** One entry of the history; transactions recorded with the same [group] join into one. */
 internal class HistoryEntry(

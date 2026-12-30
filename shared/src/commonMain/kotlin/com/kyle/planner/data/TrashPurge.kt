@@ -52,9 +52,9 @@ data class PurgeResult(
  * The only code that really erases user data (D25, D55, D57). Run it inside one writer transaction.
  *
  * A project or item row is due only if **all** of these hold; anything unknown or odd keeps it as it is:
- * - its `deleted` column is set, and the `field_clock` of that field says "true" with a readable time at least
- *   [TRASH_DAYS] days before now (a restore writes a new "false" clock, a later delete a new "true" one, so only the
- *   latest delete counts);
+ * - its `deleted` column is set, and the `field_clock` of that field says "true", with the user's delete (see
+ *   [deletedSince]) at a readable time at least [TRASH_DAYS] days before now (a restore writes a new "false" clock and
+ *   a later delete a new "true" one, so only the latest delete counts; one made again by Undo keeps its date);
  * - nothing that stays whole points to it: an item while any child does, a project while any item of it does;
  * - no timer is running on it (only a sync could leave one).
  *
@@ -73,12 +73,7 @@ internal class TrashPurge(
 ) {
     fun run(nowMs: Long): PurgeResult {
         if (hasPeers() || clockLooksWrong(nowMs)) return PurgeResult()
-        val due =
-            db.fieldClockQueries
-                .selectByField(DELETED_FIELD)
-                .executeAsList()
-                .filter { it.value_json == "true" && expired(it.hlc, nowMs) }
-                .mapTo(mutableSetOf()) { it.entity to it.entity_id }
+        val due = db.deletedSince().filterValues { expired(it, nowMs) }.keys
         val stubs = db.stubs()
         val items = db.itemQueries.selectAll().executeAsList()
         val timed = runningItemIds()

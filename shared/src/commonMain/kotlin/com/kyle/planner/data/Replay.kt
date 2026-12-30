@@ -4,6 +4,7 @@ import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.sync.DELETED_FIELD
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Undoes or redoes one [Step] inside one transaction, writing ordinary changes. Every row of the step is checked
@@ -20,7 +21,7 @@ internal class Replay(
     private class Write(
         val key: RowKey,
         val target: Fields?,
-        val trashed: String? = null,
+        val trashed: Trashed? = null,
     )
 
     // read once, before anything is written: a step can hold thousands of rows
@@ -40,7 +41,7 @@ internal class Replay(
         // Deleted together is read from the order of the clocks (see TrashIndex): keep the original order.
         val (toTrash, others) = writes.partition { it.trashed != null && it.target?.deleted() == true }
         others.forEach(::apply)
-        toTrash.sortedBy { it.trashed }.forEach(::apply)
+        toTrash.sortedBy { it.trashed?.clock }.forEach(::apply)
         return ReplayResult.DONE
     }
 
@@ -148,18 +149,20 @@ internal class Replay(
         }
         val raw = rows.raw(write.key)
         val marked = (spec == ItemSpec || spec == ProjectSpec) && rows.isUndone(write.key)
-        if (marked) scope.mark(spec, id, UNDONE_FIELD, false)
+        if (marked) scope.mark(spec, id, UNDONE_FIELD, FALSE)
         // a day is set again by writing it, even with the value the row already holds
         val changes = target.filter { (column, value) -> spec == DaySpec || raw?.get(column) != value }
         // deleting again writes `deleted` although it has not changed: its clock is what counts
         val again = write.trashed?.let { target.filterKeys { it.field == DELETED_FIELD } }.orEmpty()
         scope.put(spec, id, changes + again)
+        // the trash goes on counting from the delete the user made (D66)
+        write.trashed?.let { scope.mark(spec, id, DELETED_SINCE_FIELD, JsonPrimitive(it.since)) }
     }
 
     private fun remove(key: RowKey) {
         val (spec, id) = key
         if (spec == DaySpec) {
-            scope.mark(spec, id, UNDONE_FIELD, true)
+            scope.mark(spec, id, UNDONE_FIELD, TRUE)
             return
         }
         val deleted = requireNotNull(spec.column(DELETED_FIELD))
@@ -172,6 +175,6 @@ internal class Replay(
                 emptyMap()
             }
         scope.put(spec, id, mapOf(deleted to TRUE) + freed)
-        if (spec == ItemSpec || spec == ProjectSpec) scope.mark(spec, id, UNDONE_FIELD, true)
+        if (spec == ItemSpec || spec == ProjectSpec) scope.mark(spec, id, UNDONE_FIELD, TRUE)
     }
 }

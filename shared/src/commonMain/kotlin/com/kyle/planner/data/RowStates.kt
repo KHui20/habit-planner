@@ -3,6 +3,7 @@ package com.kyle.planner.data
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
+import com.kyle.planner.db.Field_clock
 import com.kyle.planner.db.PlannerDatabase
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.sync.DELETED_FIELD
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The mark Undo leaves on a row whose creation it took back: a `field_clock` entry (and change-log row) of this field,
@@ -17,6 +19,38 @@ import kotlinx.serialization.json.JsonPrimitive
  * no `deleted` column, and the mark stands until the day is set again.
  */
 internal const val UNDONE_FIELD = "undone"
+
+/**
+ * The mark Undo and Redo leave on a project or item they delete again (D66): the clock of the delete the user made,
+ * as a `field_clock` entry (and change-log row) of this field, which is no column of any table. It dates the row for
+ * the trash and the purge while it is later than `deleted`; a delete made afterwards is later than it, and starts a
+ * new date. No clock of `deleted` is rewritten, so merging stays "the higher clock wins".
+ */
+internal const val DELETED_SINCE_FIELD = "deletedSince"
+
+/**
+ * When each project and item in the trash was deleted, keyed (entity, id): the clock of the delete by the user. Which
+ * rows were deleted together is another matter, read from the clocks of `deleted` themselves (see [TrashIndex]).
+ */
+internal fun PlannerDatabase.deletedSince(): Map<Pair<String, String>, String> {
+    val again = fieldClockQueries.selectByField(DELETED_SINCE_FIELD).executeAsList().associateBy { it.entity to it.entity_id }
+    return fieldClockQueries
+        .selectByField(DELETED_FIELD)
+        .executeAsList()
+        .filter { it.value_json == "true" }
+        .associate { row ->
+            val key = row.entity to row.entity_id
+            key to sinceOf(row.hlc, again[key])
+        }
+}
+
+private fun sinceOf(
+    deletedClock: String,
+    again: Field_clock?,
+): String {
+    val mark = again?.takeIf { it.hlc > deletedClock } ?: return deletedClock
+    return Json.parseToJsonElement(mark.value_json).jsonPrimitive.content
+}
 
 /** The projects and items whose creation was undone: to the trash and the import they are not there. */
 internal fun PlannerDatabase.undone(): Stubs {
@@ -79,17 +113,20 @@ internal class RowStates(
             .executeAsOneOrNull()
             ?.value_json == "true"
 
-    /** The clock of `deleted` while the project or item is in the trash. */
-    fun trashedClock(
+    /** The delete of the project or item, while it is in the trash. */
+    fun trashed(
         key: RowKey,
         state: Fields?,
-    ): String? {
+    ): Trashed? {
         if ((key.spec != ItemSpec && key.spec != ProjectSpec) || state?.deleted() != true) return null
-        return db.fieldClockQueries
-            .select(key.spec.entity, key.id, DELETED_FIELD)
-            .executeAsOneOrNull()
-            ?.hlc
+        val clock = clockOf(key, DELETED_FIELD)?.hlc ?: return null
+        return Trashed(clock, sinceOf(clock, clockOf(key, DELETED_SINCE_FIELD)))
     }
+
+    private fun clockOf(
+        key: RowKey,
+        field: String,
+    ): Field_clock? = db.fieldClockQueries.select(key.spec.entity, key.id, field).executeAsOneOrNull()
 
     private fun SqlCursor.value(
         index: Int,
@@ -112,7 +149,7 @@ internal class Recorder(
 ) {
     private class Before(
         val state: Fields?,
-        val trashed: String?,
+        val trashed: Trashed?,
         val reused: Boolean,
     )
 
@@ -121,7 +158,7 @@ internal class Recorder(
     fun touch(key: RowKey) {
         if (key in touched) return
         val state = rows.visible(key)
-        touched[key] = Before(state, rows.trashedClock(key, state), state == null && rows.raw(key) != null)
+        touched[key] = Before(state, rows.trashed(key, state), state == null && rows.raw(key) != null)
     }
 
     fun diffs(): List<RowDiff> {
@@ -131,7 +168,7 @@ internal class Recorder(
                 if (after == before.state) {
                     null
                 } else {
-                    RowDiff(key, before.state, after, before.trashed, rows.trashedClock(key, after), reused = before.reused)
+                    RowDiff(key, before.state, after, before.trashed, rows.trashed(key, after), reused = before.reused)
                 }
             }
         return changed + leftInTrash(changed)
@@ -151,7 +188,7 @@ internal class Recorder(
         val written = changed.mapTo(mutableSetOf()) { it.key }
         val found = LinkedHashMap<RowKey, RowDiff>()
         restored.forEach { root ->
-            val from = root.trashedBefore.orEmpty()
+            val from = root.trashedBefore?.clock.orEmpty()
             val top = if (root.key.spec == ProjectSpec) inProject[root.key.id] else children[root.key.id]
             val queue = ArrayDeque(top.orEmpty())
             val seen = mutableSetOf<String>()
@@ -161,8 +198,10 @@ internal class Recorder(
                 queue += children[row.id].orEmpty()
                 val key = RowKey(ItemSpec, row.id)
                 val state = if (row.deleted && key !in written) rows.visible(key) else null
-                val clock = rows.trashedClock(key, state)
-                if (clock != null && clock > from) found[key] = RowDiff(key, state, state, clock, clock, restamp = true)
+                val trashed = rows.trashed(key, state)
+                if (trashed != null && trashed.clock > from) {
+                    found[key] = RowDiff(key, state, state, trashed, trashed, restamp = true)
+                }
             }
         }
         return found.values.toList()

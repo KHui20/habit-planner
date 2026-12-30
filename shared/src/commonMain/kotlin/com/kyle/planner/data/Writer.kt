@@ -228,14 +228,14 @@ class Writer(
             for ((column, value) in fields) change(FieldKey(spec.entity, entityId, column.field), value)
         }
 
-        /** Logs [field], which is no column, for a row: only its clock holds it (see [UNDONE_FIELD]). */
+        /** Logs [field], which is no column, for a row: only its clock holds it (see [UNDONE_FIELD], [DELETED_SINCE_FIELD]). */
         internal fun mark(
             spec: EntitySpec,
             entityId: String,
             field: String,
-            value: Boolean,
+            value: JsonElement,
         ) {
-            change(FieldKey(spec.entity, entityId, field), JsonPrimitive(value))
+            change(FieldKey(spec.entity, entityId, field), value)
             // no column is written, but what is shown may change
             touched += spec.table
         }

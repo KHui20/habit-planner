@@ -8,6 +8,7 @@ import com.kyle.planner.data.TrashIndex
 import com.kyle.planner.data.TrashPurge
 import com.kyle.planner.data.TrashRef
 import com.kyle.planner.data.Writer
+import com.kyle.planner.data.deletedSince
 import com.kyle.planner.data.gone
 import com.kyle.planner.data.toDomain
 import com.kyle.planner.db.PlannerDatabase
@@ -85,6 +86,7 @@ class TrashRepo(
                 .executeAsList()
                 .filter { it.entity == ItemSpec.entity || it.entity == ProjectSpec.entity }
                 .associate { TrashRef(it.entity_id, it.entity == ProjectSpec.entity) to it.hlc }
+        val since = db.deletedSince().mapKeys { (key, _) -> TrashRef(key.second, key.first == ProjectSpec.entity) }
         // neither a purged stub (D57) nor a row whose creation was undone is in the trash
         val gone = db.gone()
         return TrashIndex(
@@ -99,6 +101,7 @@ class TrashRepo(
                 .filter { it.id !in gone.projects || !it.deleted }
                 .map { it.toDomain() },
             clocks,
+            since,
         )
     }
 }

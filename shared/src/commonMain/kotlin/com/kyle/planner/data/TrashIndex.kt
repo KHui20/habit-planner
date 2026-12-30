@@ -35,12 +35,14 @@ data class TrashGroup(
  * (or project) when its clock is later than that one's; an earlier clock was a delete of its own. An import that
  * restores only part of a subtree leaves the rest as groups of their own.
  *
- * [items] and [projects] hold every row, deleted ones included; [clocks] the `deleted` clock of each.
+ * [items] and [projects] hold every row, deleted ones included; [clocks] the `deleted` clock of each, and [since] the
+ * clock that dates a delete, which Undo and Redo keep (see [deletedSince]). The groups are listed by their date.
  */
 class TrashIndex(
     items: List<Item>,
     projects: List<Project>,
     private val clocks: Map<TrashRef, String>,
+    private val since: Map<TrashRef, String> = clocks,
 ) {
     private val items = items.associateBy { it.id }
     private val projects = projects.associateBy { it.id }
@@ -100,7 +102,7 @@ class TrashIndex(
         // only a parent cycle can leave some out
         rows.sortedWith(ORDER).forEach { add(it, 1) }
         val blocker = blockerOf(root)
-        return TrashGroup(root, members, blocker, blocker?.let(::title), clocks[root].orEmpty())
+        return TrashGroup(root, members, blocker, blocker?.let(::title), since[root].orEmpty())
     }
 
     /** The item and its parents, nearest first (cycle-safe). */
