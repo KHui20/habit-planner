@@ -458,6 +458,28 @@ class CalendarUiTest {
         }
 
     @Test
+    fun draggingAPlusOneDayLineUpALittleDoesNotThrowItBackIntoTheEvening() =
+        // taller than usual: hour 26 has to be on screen
+        calendarTest(WIDE, TALL + 400) {
+            task("x", TODAY, LocalTime(23, 0), 180)
+            task("late", TODAY, LocalTime(23, 0), 30)
+            data { planning.timeline.setCascade(TODAY, false) }
+            week(CalendarTags.block("late", TODAY))
+
+            fun time() = line("late", TODAY)!!.let { it.plannedStart to it.startDayOffset }
+            assertEquals(LocalTime(2, 0) to 1, time(), "setup: pushed past midnight")
+
+            mouseDrag(at(TODAY, 26, 10), at(TODAY, 25, 55))
+            Thread.sleep(500)
+            ui.waitForIdle()
+            assertEquals(LocalTime(2, 0) to 1, time())
+
+            // dragged up as far as the day itself, it takes the time it is dropped on
+            mouseDrag(at(TODAY, 26, 10), at(TODAY, 22, 10))
+            until("moved into the day") { time() == LocalTime(22, 0) to 0 }
+        }
+
+    @Test
     fun aMouseDragThatTheSystemCancelsWritesNothing() =
         calendarTest(WIDE, TALL) {
             task("a", TODAY, LocalTime(9, 0), 60)

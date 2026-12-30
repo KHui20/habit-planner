@@ -77,6 +77,7 @@ object CalendarGrid {
     /**
      * The new start of a block dragged by [delta] minutes; less than half a step leaves it as it is. A start is
      * set within the logical day, but dragging down never makes it earlier: a "+1 day" block stays where it is.
+     * It also stays while a drag up has not reached the day, as no time past the day's end can be set.
      */
     fun movedStart(
         start: Int,
@@ -84,7 +85,9 @@ object CalendarGrid {
         dayStart: LocalTime,
     ): Int {
         if ((delta / SNAP).roundToInt() == 0) return start
-        val moved = nearest(start + delta, dayStart).coerceIn(0, TimeMath.MINUTES_PER_DAY - SNAP)
+        val aimed = nearest(start + delta, dayStart)
+        if (minOf(start, aimed) >= TimeMath.MINUTES_PER_DAY) return start
+        val moved = aimed.coerceIn(0, TimeMath.MINUTES_PER_DAY - SNAP)
         return if (delta > 0) maxOf(moved, start) else moved
     }
 

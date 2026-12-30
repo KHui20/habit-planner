@@ -63,9 +63,17 @@ class CalendarGridTest {
     fun aBlockPastTheEndOfTheDayNeverMovesEarlierWhenDraggedDown() {
         assertEquals(min(24), CalendarGrid.movedStart(min(24), 30f, MIDNIGHT))
         assertEquals(min(25, 10), CalendarGrid.movedStart(min(25, 10), 300f, MIDNIGHT))
-        // up: the latest time that can be set on the day
+        // up onto the day itself: the time it is dropped on
         assertEquals(min(23, 30), CalendarGrid.movedStart(min(24), -30f, MIDNIGHT))
-        assertEquals(min(23, 45), CalendarGrid.movedStart(min(25), -30f, MIDNIGHT))
+        assertEquals(min(23, 45), CalendarGrid.movedStart(min(26), -135f, MIDNIGHT))
+    }
+
+    @Test
+    fun aBlockPastTheEndOfTheDayStaysUntilADragUpReachesTheDay() {
+        // only a time on the day can be set: a small drag up must not turn 02:00 "+1 day" into 23:45
+        assertEquals(min(26), CalendarGrid.movedStart(min(26), -15f, MIDNIGHT))
+        assertEquals(min(25), CalendarGrid.movedStart(min(25), -30f, MIDNIGHT))
+        assertEquals(min(26), CalendarGrid.movedStart(min(26), -120f, MIDNIGHT))
     }
 
     @Test
