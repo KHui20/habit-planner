@@ -78,3 +78,5 @@ Format: `D# | date | decision | consequences`.
 | D64 | 2026-12-29 | Undo history lasts while the app process/activity lives; Android Back or Home does not clear it | T-025, as built |
 | D65 | 2026-12-30 | A hidden list's arrow points right, a shown one points down (replaces "left when hidden") | T-029 (0.2.1) |
 | D66 | 2026-12-30 | Undo or redo keeps an item's original deletion date; the 30 days do not restart | T-030 (0.2.1) |
+| D67 | 2026-12-30 | Sync will use the hidden app folder in Google Drive (`drive.appdata`) with Google OAuth sign-in; not MongoDB | T-003, T-012; confirms D2 |
+| D68 | 2026-12-30 | 0.2.1: a Missed task opens its day in List view; Calendar Day view is a one-column time grid with tick boxes | T-031, T-032 |

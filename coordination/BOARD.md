@@ -22,10 +22,12 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-025 | v0.2 | Undo and redo (mobile, session) | done | tester | T-024 | | 1 | handoffs/T-025-dev.md, handoffs/T-025-test.md |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | done | orch | T-025 | | 0 | handoffs/T-026-dev.md, handoffs/T-026-test.md |
 | T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | ready | kyle | T-026 | needs-kyle | 0 | docs/spec/t027-v02-script.md |
-| T-029 | v0.2.1 | Hidden-list arrows point right (D65) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
-| T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
-| T-031 | v0.2.1 | Tap a Missed task to open its day in List view (proposed) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
-| T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes (proposed) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
+| T-029 | v0.2.1 | Hidden-list arrows point right (D65) | in-dev | developer | T-026 | | 0 | |
+| T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | in-dev | developer | T-026 | | 0 | |
+| T-031 | v0.2.1 | Tap a Missed task to open its day in List view | in-dev | developer | T-026 | | 0 | |
+| T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | in-dev | developer | T-026 | | 0 | |
+| T-033 | v0.2.1 | Docs and release 0.2.1 | backlog | orch | T-029, T-030, T-031, T-032 | | 0 | |
+| T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | backlog | kyle | T-033 | needs-kyle | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
@@ -115,6 +117,24 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 
 ### T-027
 - Kyle installs 0.2.0 **over** 0.1.1 without uninstalling; all earlier data present; runs the v0.2 checkpoint script.
+
+### T-029
+- (D65) Plan: a hidden project's arrow and a collapsed task's subtask arrow point right; shown ones point down. Behaviour and spoken labels are otherwise unchanged.
+
+### T-030
+- (D66) Restore then Undo, and delete then Undo then Redo, leave the item with its original deletion date: the trash shows it and the 30-day purge counts from it. Same for projects and everything deleted with them. A later delete made by hand starts a new date.
+- No schema change. If one is needed, stop and report.
+
+### T-031
+- (D68) Tapping a Missed row (not its "Move to today" button) shows that task's date in List view, where it can be ticked. System Back returns to today's list. "Move to today" is unchanged.
+
+### T-032
+- (D68) Calendar Day view is a one-column time grid in the style of Week view: hour lines from the day start, an all-day row, tap an empty slot to add, long-press to move, drag the bottom edge to resize, tap a block to open the item.
+- Every block and all-day chip has a tick box that ticks and unticks that day, as List view does, with a 48 dp target. Every line List view shows for that date is reachable here.
+- The date header, previous/next day, Today and the day menu stay. Timer button, move-to-tomorrow, row menu and cascade switch are in List view only; drags follow the day's cascade setting as in Week view.
+
+### T-033
+- versionName 0.2.1, versionCode 4; README and white paper match; release check in CLAUDE.md passes.
 
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
