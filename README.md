@@ -7,13 +7,13 @@ Built with Kotlin Multiplatform + Compose Multiplatform + SQLDelight. No server 
 Spec: `docs/white-paper.md` · Rules verified at CP1: `docs/spec/behaviour-rules.md` ·
 Decisions: `coordination/DECISIONS.md` · Board: `coordination/BOARD.md`.
 
-## Status (2026-12-17)
+## Status (2026-12-30)
 
 | Version | State | What it has |
 |---|---|---|
 | 0.1.0 | Passed CP1 on Kyle's phone | Today (time blocks, cascade, checklist, timer, snooze, move to date, Undo move, copy item/day/week), Plan (priority list, projects, nested subtasks, add to day), item detail with breadcrumb, Stats, Settings (day start) |
-| 0.1.1 | Next (T-019 to T-021) | 0.1.0 recovered into this repo after the source was lost; new permanent signing key; same database |
-| 0.2.0 | Planned (T-016 to T-027) | Calendar view, project import (JSON), project reorder / hide-show / edit / delete, trash with 30-day auto-erase, Show moved / Show deleted, reminders, time-log CSV export, undo/redo |
+| 0.1.1 | Passed on Kyle's phone (CP1-R) | 0.1.0 recovered into this repo after the source was lost; new permanent signing key; same database |
+| 0.2.0 | Awaiting Kyle's phone test (T-027) | Calendar view, project import (JSON), project reorder / hide-show / edit / delete, trash with 30-day auto-erase, Show moved / Show deleted, reminders, time-log CSV export, undo/redo |
 | Later | Planned | Windows app (T-011), phone↔PC sync via Google Drive (T-003, T-012), Android widget (T-014) |
 
 ## Build
@@ -48,12 +48,11 @@ From 0.1.1 the release APK is shrunk and obfuscated with R8 (`androidApp/build.g
 each other, so the debug APK is the fallback if the release build misbehaves on a phone.
 
 - For the build that is handed out, run `./gradlew :androidApp:assembleRelease -PsaveReleaseMapping`: it copies
-  the R8 mapping to `release-mappings/<versionName>-mapping.txt` (task `copyReleaseMapping`) and refuses to replace a
+  the R8 mapping, gzipped, to `release-mappings/<versionName>-mapping.txt.gz` (task `copyReleaseMapping`) and refuses to replace a
   different mapping already saved for that version. An ordinary `assembleRelease` leaves `release-mappings/` alone
   (its mapping stays in `androidApp/build/outputs/mapping/release/mapping.txt`, which is what to pass to
-  `tools/check_release_dex.py`). Commit the saved file together with the code that produced it; the 0.1.1 file is
-  `release-mappings/0.1.1-mapping.txt` (about 40 MB; it compresses to under 3 MB in git).
-- `python3 -I tools/check_release_dex.py <release.apk> <mapping.txt>` checks without a device that the manifest
+  `tools/check_release_dex.py`). Commit the saved file together with the code that produced it (about 40 MB unpacked, under 3 MB gzipped).
+- `python3 -I tools/check_release_dex.py <release.apk> <mapping.txt[.gz]>` checks without a device that the manifest
   classes, the SQLDelight schema, the services loaded by name and the Compose entry points are in the dex.
 
 #### Decoding a release crash
@@ -62,8 +61,11 @@ A stack trace from the release app shows names like `at a6.<init>(SourceFile:20)
 R8's retrace with the mapping of **the same version** (`logcat` or the crash dialog gives the trace; the version is
 on the Settings screen):
 
+R8's retrace cannot read `.gz`, so unpack outside `release-mappings/` first:
+
 ```
-/opt/android-sdk/cmdline-tools/latest/bin/retrace release-mappings/0.1.1-mapping.txt crash.txt
+zcat release-mappings/0.2.0-mapping.txt.gz > /tmp/mapping.txt
+/opt/android-sdk/cmdline-tools/latest/bin/retrace /tmp/mapping.txt crash.txt
 ```
 (On Windows: `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\retrace.bat`.) The output has the real class,
 method, file and line, e.g. `at com.kyle.planner.data.AndroidDriverFactory.<init>(AndroidDriverFactory.kt:21)`.
