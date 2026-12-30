@@ -22,10 +22,10 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-025 | v0.2 | Undo and redo (mobile, session) | done | tester | T-024 | | 1 | handoffs/T-025-dev.md, handoffs/T-025-test.md |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | done | orch | T-025 | | 0 | handoffs/T-026-dev.md, handoffs/T-026-test.md |
 | T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | ready | kyle | T-026 | needs-kyle | 0 | docs/spec/t027-v02-script.md |
-| T-029 | v0.2.1 | Hidden-list arrows point right (D65) | in-dev | developer | T-026 | | 0 | |
-| T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | in-dev | developer | T-026 | | 0 | |
-| T-031 | v0.2.1 | Tap a Missed task to open its day in List view | in-dev | developer | T-026 | | 0 | |
-| T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | in-dev | developer | T-026 | | 0 | |
+| T-029 | v0.2.1 | Hidden-list arrows point right (D65) | in-test | tester | T-026 | | 0 | handoffs/T-029-dev.md |
+| T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | in-test | tester | T-026 | | 0 | handoffs/T-029-dev.md |
+| T-031 | v0.2.1 | Tap a Missed task to open its day in List view | in-test | tester | T-026 | | 0 | handoffs/T-029-dev.md |
+| T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | in-test | tester | T-026 | | 0 | handoffs/T-029-dev.md |
 | T-033 | v0.2.1 | Docs and release 0.2.1 | backlog | orch | T-029, T-030, T-031, T-032 | | 0 | |
 | T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | backlog | kyle | T-033 | needs-kyle | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
@@ -135,6 +135,9 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 
 ### T-033
 - versionName 0.2.1, versionCode 4; README and white paper match; release check in CLAUDE.md passes.
+
+### T-034
+- Kyle installs 0.2.1 **over** 0.2.0 without uninstalling; all earlier data present; runs the 0.2.1 steps and any unfinished v0.2 steps.
 
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
