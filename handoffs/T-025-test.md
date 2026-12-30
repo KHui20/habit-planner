@@ -1,5 +1,7 @@
 # T-025 — Test report (round 1)
 
+Round 2, at the end of this file, supersedes the verdict below: **PASS**.
+
 Verdict: **FAIL** · Gate: red on this branch (6 new Tester tests fail, listed below); green twice without them · Criteria passed: 1/2
 
 The undo/redo engine held under every attack. The failures are in the screens T-025 changed, and one of them
@@ -94,3 +96,81 @@ All four are new in this task: the same checks pass on `t-024-export` (failure 1
 - Undoing a timer stop makes the timer run again and count the time in between (the developer's question). Keep?
 - Should Restore then Undo keep the original deletion date, or restart the 30 days (as now)?
 - Android 12+ Back keeps the app alive: is history surviving that acceptable for "cleared when the app closes"?
+
+---
+
+# Round 2
+
+Verdict: **PASS** · Gate: green · Criteria passed: 2/2 · Code under test: `f45fe5b` (no production change after it)
+
+## Criteria
+| Criterion | Test(s) | Result | Notes |
+|---|---|---|---|
+| Top bar undo/redo for every user change; session-only, capped at 50; new change clears redo; one atomic write through the change log | `TesterHistory{Fuzz,Rules,Ui}Test`, `TesterAutoSaveRaceTest`, `TesterItemPageEditTest`, `TesterItemPageRound2Test`, `TesterTopBarSweepTest` | pass | All four round-1 failures fixed |
+| Every listed change undoes and redoes to the identical state, incl. cascade move and import | `TesterHistoryFuzzTest` | pass | White paper acceptance 5 |
+
+## Round-1 failures
+The six tests that failed pass, and no earlier `Tester*` file has changed since round 1.
+
+| Round-1 failure | Result |
+|---|---|
+| 1. Text saved into another item | fixed (`TesterItemPageEditTest` 3/3) |
+| 2. Typo taken back during its autosave | fixed (`TesterAutoSaveRaceTest`) |
+| 3. "Plan" title wraps | fixed (`thePlanTitleStaysOnOneLine`, and the sweep) |
+| 4. "Calendar" cut on a phone on its side | fixed (`theCalendarSwitchLabelIsNotCutOnAPhoneOnItsSide`, and the sweep) |
+
+## Text autosave (title and notes are the only autosaved fields; every other editor writes on Save)
+`TesterItemPageRound2Test`, 12 tests, on a project with a task, two subtasks and a sub-subtask:
+- **Random walks**, mostly faster than the 600 ms autosave: typing, opening subtasks, breadcrumb to parents, Back, the
+  project page and the Stats and Today tabs, rotation. Every item ends with the last thing typed on it, the page shows
+  it, and Undo all / Redo all give the start and end back.
+- **The same with Undo and Redo** between the typing: no text ever reaches another item; the page shows what is stored.
+- 60 seeds of 45 steps for each walk passed (3 are committed; `TESTER_PAGE_SEEDS` sets more).
+- **Slow writes:** move to a subtask and back, rotate, or tap Undo while a write is held open: no text lost or moved;
+  Undo takes back that text and not an earlier change.
+- **Deletion:** delete from the page menu, deletion from outside while text is pending, and undoing a subtask's creation
+  from its own page: nothing comes back to life, no other item is touched, the typed text is kept.
+- **Oracle check:** against the round-1 `ItemDetailScreen.kt`, 3 of these 12 fail (both walks and the slow-write move).
+- Rotation is simulated as Android does it (save state, drop the composition, restore), not run on a device.
+- App pause: the code has no pause hook, so nothing changes on pause; the pending autosave still runs while the process
+  lives. Not run on a device.
+
+## Layouts
+`TesterTopBarSweepTest`: one app resized in place, 320–780 dp wide (steps of 4 on the Plan bar, 12–20 elsewhere),
+text 1x, 1.15x, 1.3x, 1.5x, 1.8x and 2x, upright and 360 dp high; calendar day, week and month also on its side from
+560 to 920 dp. Task, Habit, project, Today, calendar, Plan, Stats and Settings: Undo and Redo present, on screen, touch
+target at least 48 dp; "Plan", "New project", "Task", "Habit" and the switch words whole on one line. No problem found.
+Against the round-1 screens the same sweep reports the round-1 failures. Screenshots at 2x checked by eye.
+
+## Observations (not failures)
+- A page reopened while its own write is still under way shows the old text although the new text is stored. It needs a
+  write slower than leaving the page and coming back (seen only with the write held open). Reading the code, the field
+  did not follow later changes of the stored value before T-025 either.
+- Text still pending when an item is deleted is written into the trashed item and becomes the latest Undo step, so one
+  Undo takes back the text and leaves the item deleted. From the page menu this needs the whole delete inside 600 ms,
+  which a hand cannot do; there is no sync yet to delete it from outside.
+- Calendar month and week titles, "Today" and the long day title are cut at some sizes (e.g. 600–700 dp on its side).
+  Compared over 9 screen sizes, 4 text sizes and 3 views: the same titles are cut on `t-024-export`.
+- From round 1, unchanged: the "Undone" snackbar lies over the + button until it goes.
+
+## Edge cases run
+- [ ] Midnight and DST boundary — as round 1
+- [ ] Week-start setting — not applicable
+- [x] Empty day / empty week (round 1)
+- [x] Duplicate then edit original (round 1)
+- [ ] Timer running across midnight — not run
+- [x] Tombstoned item reappears? (must not)
+- [x] Sync properties: convergent and idempotent (round 1 tests, green in this gate)
+
+## Gate and release
+- `bash scripts/gate.sh`: green three times (twice at `48582e0`, then at `5e5e394`, which only widens a wait bound in
+  one Tester file), each 15–16 min, 765 desktop tests with 4 skipped (the deferred D17 tests) and 185 Android host
+  tests, 0 failures. No flaky failure seen.
+- Release APK built with `--rerun-tasks`; `tools/check_release_dex.py`: 3848 classes, 0 missing; signer SHA-256
+  `2029dbde…acae74` matches the README; `keystore/` and `release-mappings/` identical to `origin/main`. Version
+  unchanged (0.1.1, code 2; the bump is T-026). No emulator: the APK was not run.
+
+## OPEN QUESTIONS (spec ambiguity)
+- Restore then Undo (or delete, Undo, Redo) restarts the 30 days and the "deleted on" date. D63 and D64 settle the
+  timer and Back/Home questions; no decision covers this one, though the dev handoff counts it as closed. Keep, or keep
+  the original deletion date?
