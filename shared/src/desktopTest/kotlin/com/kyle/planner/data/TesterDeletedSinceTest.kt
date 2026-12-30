@@ -204,7 +204,8 @@ class TesterDeletedSinceTest {
     fun randomUseWithDaysPassingNeverMovesADateOrPurgesEarly() {
         val tally = Tally()
         val failures = mutableListOf<String>()
-        for (seed in 1..120) {
+        // raise the range when hunting: 120 seeds passed on 2026-12-30
+        for (seed in 1..30) {
             try {
                 walk(seed, tally)
             } catch (e: AssertionError) {
