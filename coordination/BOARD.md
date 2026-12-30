@@ -22,6 +22,10 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-025 | v0.2 | Undo and redo (mobile, session) | done | tester | T-024 | | 1 | handoffs/T-025-dev.md, handoffs/T-025-test.md |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | done | orch | T-025 | | 0 | handoffs/T-026-dev.md, handoffs/T-026-test.md |
 | T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | ready | kyle | T-026 | needs-kyle | 0 | docs/spec/t027-v02-script.md |
+| T-029 | v0.2.1 | Hidden-list arrows point right (D65) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
+| T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
+| T-031 | v0.2.1 | Tap a Missed task to open its day in List view (proposed) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
+| T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes (proposed) | backlog | developer | T-026 | awaits Kyle's go-ahead | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |

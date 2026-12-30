@@ -76,3 +76,5 @@ Format: `D# | date | decision | consequences`.
 | D62 | 2026-12-28 | Time-log export leaves start and end empty for hand-entered (manual) rows | They only record when the entry was typed; date, minutes and the manual flag remain |
 | D63 | 2026-12-29 | Timer start/stop stay undoable; undoing a stop resumes the timer and counts the time in between | T-025 |
 | D64 | 2026-12-29 | Undo history lasts while the app process/activity lives; Android Back or Home does not clear it | T-025, as built |
+| D65 | 2026-12-30 | A hidden list's arrow points right, a shown one points down (replaces "left when hidden") | T-029 (0.2.1) |
+| D66 | 2026-12-30 | Undo or redo keeps an item's original deletion date; the 30 days do not restart | T-030 (0.2.1) |
