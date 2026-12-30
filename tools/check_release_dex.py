@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static check of a minified release APK (T-028 / D36): is every entry point still in the dex?
 
-Usage: python3 -I tools/check_release_dex.py <release.apk> <mapping.txt> [--sdk /opt/android-sdk] [--require-class NAME]...
+Usage: python3 -I tools/check_release_dex.py <release.apk> <mapping.txt[.gz]> [--sdk /opt/android-sdk] [--require-class NAME]...
 
 Needs `dexdump` (build-tools) and `apkanalyzer` (cmdline-tools). Exit code 1 if a required class is missing.
 R8 may rename a class, or remove it after moving its members into another class (static-only `*Kt` file classes are
@@ -11,11 +11,13 @@ time, so those are required to exist under their own name (or, if renamed, only 
                                          the SQLDelight schema and database implementation
   by call (present, renamed or merged): kotlinx-serialization JSON tree classes, Compose entry points, the app's UI
 """
+import gzip
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ElementTree
 import zipfile
 
 apk, mapping = sys.argv[1], sys.argv[2]
@@ -28,7 +30,8 @@ renamed = {}  # original class -> name in the dex, None if R8 removed/merged the
 hosts = {}  # original class -> set of dex classes now holding its (merged or inlined) members
 header = None
 member = re.compile(r"^\s+(?:\d+:\d+:)?\S+ ([A-Za-z0-9_.$]+)\.[^.(]+\(.*\)(?::\d+)*(?::\d+)? -> \S+$")
-for line in open(mapping, encoding="utf-8"):
+# the committed mappings are gzipped; the one a build leaves behind is plain
+for line in (gzip.open if mapping.endswith(".gz") else open)(mapping, "rt", encoding="utf-8"):
     m = re.match(r"^(\S+) -> (\S+):$", line)
     if m:
         orig, new = m.groups()
@@ -69,11 +72,25 @@ def by_call(name):
         where = sorted(h for h in hosts.get(name, ()) if h in in_dex)
         report(bool(where), f"{name}  (class merged; members in {', '.join(where[:3]) or 'NOWHERE'})")
 
+def manifest_classes(xml):
+    """Every class the merged manifest names. Read as XML: `android:name` may stand anywhere among the attributes."""
+    android = "{http://schemas.android.com/apk/res/android}"
+    root = ElementTree.fromstring(xml)
+    package = root.get("package", "")
+    found = []
+    for element in root.iter():
+        if element.tag == "application":
+            found += [element.get(android + a) for a in ("name", "appComponentFactory", "backupAgent")]
+        elif element.tag in ("activity", "service", "receiver", "provider"):
+            found.append(element.get(android + "name"))
+        elif element.tag == "activity-alias":
+            found.append(element.get(android + "targetActivity"))  # the alias' own name is no class
+        elif element.tag == "meta-data" and element.get(android + "value") == "androidx.startup":
+            found.append(element.get(android + "name"))
+    return {package + n if n.startswith(".") else n for n in found if n}
+
 print("== manifest components (by name; a class the manifest names that is not in the dex under that name FAILS)")
-component = re.compile(r'<(?:activity|activity-alias|service|receiver|provider)\s+android:name="([A-Za-z0-9_.$]+)"')
-initializer = re.compile(r'<meta-data\s+android:name="([A-Za-z0-9_.$]+)"\s+android:value="androidx.startup"')
-factory = re.compile(r'android:appComponentFactory="([A-Za-z0-9_.$]+)"')
-names = set(component.findall(manifest)) | set(initializer.findall(manifest)) | set(factory.findall(manifest))
+names = manifest_classes(manifest)
 if not names:
     report(False, "no component found in the manifest (parser broken?)")
 for n in sorted(names):

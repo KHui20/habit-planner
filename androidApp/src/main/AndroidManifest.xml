@@ -30,7 +30,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Keep android:name first: tools/check_release_dex.py finds components by it. -->
         <receiver
             android:name=".ReminderAlarmReceiver"
             android:exported="false" />
