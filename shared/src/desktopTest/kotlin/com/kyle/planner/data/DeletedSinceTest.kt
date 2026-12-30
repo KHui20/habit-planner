@@ -138,7 +138,8 @@ class DeletedSinceTest {
             writer.undo()
 
             assertEquals(mapOf("P" to 2L, "own" to 0L), dates())
-            assertEquals(listOf("P", "own"), planner.trash.index().groups().map { planner.trash.index().title(it.root) })
+            val listed = planner.trash.index()
+            assertEquals(listOf("P", "own"), listed.groups().map { listed.title(it.root) })
             later(20) // day 30: only the task deleted on day 0 is due
             assertEquals(setOf(own.id), planner.trash.purge().items)
             later(2)
