@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -122,7 +121,7 @@ fun TodayScreen(
             if (!layout.short) modeSwitch(Modifier.fillMaxWidth())
             if (calendar) {
                 val frame = CalendarFrame(layout, modeSwitch, calendarDayBar(host, calendarDate) { picked = it })
-                CalendarPane(host, view, calendarDate, { view = it }, { picked = it }, dialog != null, frame)
+                CalendarPane(host, view, calendarDate, { view = it }, { picked = it }, dialog != null, frame, openMissed)
             } else {
                 DayScaffold(host, date, { shown = it }, onMissed = openMissed) { dialog = it }
             }
@@ -154,8 +153,7 @@ internal fun DayScaffold(
     host: DayHost,
     date: LocalDate,
     onShow: (LocalDate) -> Unit,
-    bar: Boolean = true,
-    onMissed: (LocalDate) -> Unit = {},
+    onMissed: (LocalDate) -> Unit,
     onDialog: (TodayDialog) -> Unit,
 ) {
     val env = host.env
@@ -171,17 +169,7 @@ internal fun DayScaffold(
         onMissed(day)
     }
     Scaffold(
-        topBar = {
-            if (bar) {
-                TopAppBar(
-                    title = { DayTitle(date, host.today, onShow) { onDialog(TodayDialog.PickDay) } },
-                    actions = { DayMenu(date, host.today, onShow, onDialog) },
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                )
-            }
-        },
-        // without a bar the insets would be added a second time; the app has already made room for them
-        contentWindowInsets = if (bar) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
+        topBar = { DayBar(host, date, onShow, onDialog) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onDialog(TodayDialog.QuickAdd(QuickAddDraft())) },
@@ -216,6 +204,21 @@ internal fun DayScaffold(
             }
         }
     }
+}
+
+/** The day's own bar: its title with the arrows, Today and the day menu. */
+@Composable
+internal fun DayBar(
+    host: DayHost,
+    date: LocalDate,
+    onShow: (LocalDate) -> Unit,
+    onDialog: (TodayDialog) -> Unit,
+) {
+    TopAppBar(
+        title = { DayTitle(date, host.today, onShow) { onDialog(TodayDialog.PickDay) } },
+        actions = { DayMenu(date, host.today, onShow, onDialog) },
+        windowInsets = WindowInsets(0, 0, 0, 0),
+    )
 }
 
 @Composable
@@ -354,12 +357,7 @@ private fun DayContent(
     if (plan.missed.isNotEmpty()) {
         SectionHeader("Missed", inset = false)
         plan.missed.forEach { line ->
-            MissedRow(line, plan.today, { onMissed(line.occurrence.date) }) {
-                host.actions.run {
-                    host.env.planning.days
-                        .moveToDate(line.item.id, line.occurrence.date, plan.today)
-                }
-            }
+            MissedRow(line, plan.today, { onMissed(line.occurrence.date) }) { moveToToday(host, line) }
         }
     }
 }

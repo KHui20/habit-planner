@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,7 +69,13 @@ private const val SCROLL_STEP = 10
 private const val MORNING = 7
 private const val GUTTER_MAX_SCALE = 2f
 private const val COLUMN_MAX_SCALE = 1.5f
-private const val DAYS = 7
+
+/** Day view: a lane keeps room for a title beside its tick box, and the all-day lines get this much of the height. */
+private const val DAY_LANE = 112
+private const val DAY_ALL_DAY_SHARE = 0.4f
+
+/** A chip with a tick box and the gap around it. */
+private const val TICK_CHIP = 50
 
 /** An hour of the grid is this tall, so that half an hour is a full 48 dp target. */
 internal const val HOUR = 96
@@ -85,11 +93,16 @@ internal class WeekActions(
     /** Drop a line on a day; a null start keeps its time. */
     val drop: (CalendarLine, LocalDate, LocalTime?, Int?) -> Unit,
     val resize: (CalendarLine, Int) -> Unit,
+    /** Day view only: every line has a tick box. */
+    val tick: ((CalendarLine, Boolean) -> Unit)? = null,
 )
 
 /**
  * Seven columns (Monday first) over a time grid that starts at the day start (D14), untimed lines in the all-day row.
  * On a narrow screen the columns keep a usable width and the week scrolls sideways.
+ *
+ * Day view is the same grid for a [range] of one day: one wide column without a header, and [below] under its all-day
+ * lines.
  */
 @Composable
 internal fun WeekView(
@@ -97,14 +110,18 @@ internal fun WeekView(
     selected: LocalDate,
     actions: WeekActions,
     short: Boolean,
+    below: @Composable () -> Unit = {},
 ) {
     val model = remember(range) { WeekModel(range) }
+    val alone = range.days.size == 1
     val density = LocalDensity.current
     val scale = density.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gutter = GUTTER.dp * scale.coerceIn(1f, GUTTER_MAX_SCALE)
-        val base = maxOf((maxWidth - gutter) / DAYS, MIN_COLUMN.dp * scale.coerceIn(1f, COLUMN_MAX_SCALE))
-        val widths = model.lanes.map { maxOf(base, MIN_LANE.dp * it) }
+        val base = maxOf((maxWidth - gutter) / range.days.size, MIN_COLUMN.dp * scale.coerceIn(1f, COLUMN_MAX_SCALE))
+        val lane = if (alone) DAY_LANE.dp else MIN_LANE.dp
+        val widths = model.lanes.map { maxOf(base, lane * it) }
+        val allDay = allDayHeight(alone, short, maxHeight)
         val lefts = widths.runningFold(0.dp) { sum, w -> sum + w }
         val sideways = rememberScrollState()
         val down =
@@ -130,16 +147,18 @@ internal fun WeekView(
         val column = range.days.indexOfFirst { it.date == selected }
         ShowColumn(sideways, column, range.days.firstOrNull()?.date, lefts, widths, maxWidth - gutter)
         Column(Modifier.fillMaxSize()) {
-            Row {
-                Box(Modifier.width(gutter))
-                Row(Modifier.horizontalScroll(sideways)) {
-                    range.days.forEachIndexed { i, day ->
-                        Header(day, widths[i], day.date == range.today, i == column, short, actions.openDay)
+            if (!alone) {
+                Row {
+                    Box(Modifier.width(gutter))
+                    Row(Modifier.horizontalScroll(sideways)) {
+                        range.days.forEachIndexed { i, day ->
+                            Header(day, widths[i], day.date == range.today, i == column, short, actions.openDay)
+                        }
                     }
                 }
             }
             HorizontalDivider()
-            AllDayRow(range, gutter, widths, sideways, drag, actions, short)
+            AllDayRow(range, gutter, widths, sideways, drag, actions, short, allDay, below)
             HorizontalDivider()
             Row(Modifier.weight(1f).verticalScroll(down)) {
                 Hours(model, gutter)
@@ -150,6 +169,18 @@ internal fun WeekView(
         }
     }
 }
+
+/** How tall the all-day row may grow. On a short screen one chip shows at a time and the rest scroll. */
+private fun allDayHeight(
+    alone: Boolean,
+    short: Boolean,
+    height: Dp,
+): Dp =
+    when {
+        !alone -> if (short) TAP.dp else ALL_DAY_MAX.dp
+        short -> TICK_CHIP.dp
+        else -> maxOf(ALL_DAY_MAX.dp, height * DAY_ALL_DAY_SHARE)
+    }
 
 private fun drop(
     model: WeekModel,
@@ -276,10 +307,11 @@ private fun AllDayRow(
     drag: WeekDrag,
     actions: WeekActions,
     short: Boolean,
+    maxHeight: Dp,
+    below: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    // on a short screen one chip shows at a time and the rest scroll
-    Row(Modifier.heightIn(max = if (short) TAP.dp else ALL_DAY_MAX.dp).verticalScroll(rememberScrollState())) {
+    Row(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
         Text(
             "all-day",
             Modifier.width(gutter).padding(start = 2.dp, top = 4.dp),
@@ -288,7 +320,9 @@ private fun AllDayRow(
             color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall,
         )
-        Row(Modifier.horizontalScroll(sideways).height(IntrinsicSize.Min)) {
+        // the columns of a week are all as tall as the fullest
+        val level = if (range.days.size > 1) Modifier.height(IntrinsicSize.Min) else Modifier
+        Row(Modifier.horizontalScroll(sideways).then(level)) {
             range.days.forEachIndexed { index, day ->
                 val over = drag.target?.let { it.start == null && it.day == index } == true
                 Column(
@@ -301,7 +335,8 @@ private fun AllDayRow(
                         .testTag(CalendarTags.weekAllDay(day.date)),
                 ) {
                     day.untimed.forEach { line -> key(line.item.id) { AllDayChip(line, index, drag, actions, short) } }
-                    day.ghosts.forEach { line -> key(line.ghost, line.item.id) { GhostChip(line, actions.ghost, short) } }
+                    day.ghosts.forEach { line -> key(line.ghost, line.item.id) { GhostChip(line, actions, short) } }
+                    below()
                 }
             }
         }
@@ -323,7 +358,7 @@ private fun AllDayChip(
     val done = line.status == OccurrenceStatus.DONE
     val faded = done || line.status == OccurrenceStatus.SKIPPED
     val dragged = drag.source.let { it is DragSource.AllDay && it.day == day && it.line.item.id == line.item.id }
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = TAP.dp)
@@ -335,8 +370,9 @@ private fun AllDayChip(
             .padding(1.dp)
             .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp))
             .padding(horizontal = 3.dp),
-        contentAlignment = Alignment.CenterStart,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        actions.tick?.let { TickBox(line, it) }
         Text(
             line.item.title,
             maxLines = if (short) 1 else 2,
@@ -352,24 +388,26 @@ private fun AllDayChip(
 @Composable
 private fun GhostChip(
     line: CalendarLine,
-    onTap: (CalendarLine) -> Unit,
+    actions: WeekActions,
     short: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
     val kind = if (line.ghost == Ghost.DELETED) "Deleted" else "Moved"
     val label = listOfNotNull(line.occurrence.plannedStart?.let { Format.time(it) }, line.item.title, "($kind)").joinToString(" ")
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = TAP.dp)
             .alpha(GREYED)
-            .clickable(onClickLabel = if (line.ghost == Ghost.DELETED) "Restore" else "Undo move") { onTap(line) }
+            .clickable(onClickLabel = if (line.ghost == Ghost.DELETED) "Restore" else "Undo move") { actions.ghost(line) }
             .testTag(CalendarTags.ghostChip(line.item.id, line.occurrence.date))
             .padding(1.dp)
             .background(colors.surfaceVariant, RoundedCornerShape(4.dp))
             .padding(horizontal = 3.dp),
-        contentAlignment = Alignment.CenterStart,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // a moved line has a dead tick box, as in the list; a deleted one has none
+        actions.tick?.takeIf { line.ghost == Ghost.MOVED }?.let { TickBox(line, it) }
         Text(
             label,
             maxLines = if (short) 1 else 2,
@@ -378,4 +416,23 @@ private fun GhostChip(
             style = MaterialTheme.typography.labelMedium,
         )
     }
+}
+
+/** The tick box of a line in Day view: it ticks and unticks that day, as the box of a list row does. */
+@Composable
+internal fun TickBox(
+    line: CalendarLine,
+    onTick: (CalendarLine, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Checkbox(
+        checked = line.status == OccurrenceStatus.DONE,
+        onCheckedChange = { onTick(line, it) },
+        modifier =
+            modifier
+                .size(TAP.dp)
+                .testTag(CalendarTags.tick(line.item.id, line.occurrence.date))
+                .semantics { contentDescription = "Done: ${line.item.title}" },
+        enabled = line.status != OccurrenceStatus.MOVED,
+    )
 }

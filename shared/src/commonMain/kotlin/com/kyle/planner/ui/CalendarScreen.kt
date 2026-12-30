@@ -124,8 +124,8 @@ internal fun <T> Switcher(
 }
 
 /**
- * The calendar: month, week and day. [date] is the selected day; [dayView] is the Today timeline for it. A day opened
- * from the month or week goes back there with Back.
+ * The calendar: month, week and day. [date] is the selected day; [dayView] is its Day view. A day opened from the month
+ * or week goes back there with Back.
  */
 @Composable
 internal fun CalendarScreen(
@@ -265,7 +265,7 @@ private fun Grid(
 }
 
 /** The moved and deleted rows the switches leave out (D25). */
-private fun CalendarRange.hiding(options: ViewOptions): CalendarRange =
+internal fun CalendarRange.hiding(options: ViewOptions): CalendarRange =
     copy(
         days =
             days.map { day ->
@@ -332,10 +332,11 @@ private fun PeriodTitle(
     }
 }
 
-private fun weekActions(
+internal fun weekActions(
     host: DayHost,
     openDay: (LocalDate) -> Unit,
     add: (LocalDate, LocalTime?, Int?) -> Unit,
+    tick: ((CalendarLine, Boolean) -> Unit)? = null,
 ): WeekActions =
     WeekActions(
         openDay = openDay,
@@ -349,6 +350,7 @@ private fun weekActions(
                     .resize(line.item.id, line.occurrence.date, minutes)
             }
         },
+        tick = tick,
     )
 
 /** Drops [line] on [to] and says what happened; a move to another day offers Undo. */

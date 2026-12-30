@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.ui.model.CalendarGrid
 import com.kyle.planner.ui.model.Format
-import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 private const val TWO_LINES = 45
@@ -123,7 +125,7 @@ internal fun Grid(
                         .offset(lefts[block.day] + width * block.lane.lane, minuteHeight(block.start))
                         .size(width, minuteHeight(block.shown))
                         .alpha(if (dragged) FADED else 1f),
-                    actions.openItem,
+                    actions,
                 )
             }
         }
@@ -180,8 +182,9 @@ private fun BlockBox(
     model: WeekModel,
     block: Block,
     modifier: Modifier,
-    onOpen: (String, LocalDate) -> Unit,
+    actions: WeekActions,
 ) {
+    val tick = actions.tick
     val colors = MaterialTheme.colorScheme
     val done = block.line.status == OccurrenceStatus.DONE
     val faded = done || block.line.status == OccurrenceStatus.SKIPPED
@@ -196,38 +199,64 @@ private fun BlockBox(
         }
     Box(
         modifier
-            .clickable(onClickLabel = "Open details") { onOpen(block.id, block.date) }
+            .clickable(onClickLabel = "Open details") { actions.openItem(block.id, block.date) }
             .testTag(CalendarTags.block(block.id, block.date))
-            .semantics { contentDescription = "${block.line.item.title}, $time$state" }
-            .padding(1.dp)
-            .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp)),
+            .semantics { contentDescription = "${block.line.item.title}, $time$state" },
     ) {
-        Column(Modifier.padding(horizontal = 3.dp)) {
-            Text(
-                block.line.item.title,
-                maxLines = if (block.shown >= TWO_LINES) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                textDecoration = if (done) TextDecoration.LineThrough else null,
-                color = if (faded) colors.onSurfaceVariant else colors.onPrimaryContainer,
-                style = MaterialTheme.typography.labelMedium,
-            )
-            if (block.shown >= TALL) {
-                Text(
-                    time,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                    color = if (faded) colors.onSurfaceVariant else colors.onPrimaryContainer,
-                    style = MaterialTheme.typography.labelSmall,
-                )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(1.dp)
+                .background(if (faded) colors.surfaceVariant else colors.primaryContainer, RoundedCornerShape(4.dp)),
+        )
+        // beside a tick box the words are centred on it
+        val words =
+            if (tick == null) {
+                Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+            } else {
+                Modifier.padding(start = TAP.dp, end = 4.dp).heightIn(min = TAP.dp)
             }
-        }
+        BlockWords(block, time, words)
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 2.dp)
+                .padding(bottom = 3.dp)
                 .size(24.dp, 3.dp)
                 .background(colors.outline, RoundedCornerShape(2.dp)),
         )
+        tick?.let { TickBox(block.line, it, Modifier.align(Alignment.TopStart)) }
+    }
+}
+
+/** The title of a block and, when it is long enough, its times. */
+@Composable
+private fun BlockWords(
+    block: Block,
+    time: String,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val done = block.line.status == OccurrenceStatus.DONE
+    val faded = done || block.line.status == OccurrenceStatus.SKIPPED
+    val color = if (faded) colors.onSurfaceVariant else colors.onPrimaryContainer
+    Column(modifier, verticalArrangement = Arrangement.Center) {
+        Text(
+            block.line.item.title,
+            maxLines = if (block.shown >= TWO_LINES) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            textDecoration = if (done) TextDecoration.LineThrough else null,
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+        )
+        if (block.shown >= TALL) {
+            Text(
+                time,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                color = color,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
     }
 }

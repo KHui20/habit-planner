@@ -7,7 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.datetime.LocalDate
 
-/** The calendar face of the Today tab: its Day view is the Today timeline for the selected day. */
+/** The calendar face of the Today tab. */
 @Composable
 internal fun CalendarPane(
     host: DayHost,
@@ -17,10 +17,10 @@ internal fun CalendarPane(
     onDate: (LocalDate) -> Unit,
     dialogOpen: Boolean,
     frame: CalendarFrame,
+    onMissed: (LocalDate) -> Unit,
 ) {
     CalendarScreen(host, view, date, onView, onDate, dialogOpen, frame) {
-        // in a short wide layout the day's title is in the calendar's own row
-        DayScaffold(host, date, onDate, bar = frame.layout != CalendarLayout.SHORT_WIDE) { host.dialog(it.fromCalendar()) }
+        CalendarDayView(host, date, onDate, onMissed, frame.layout)
     }
 }
 

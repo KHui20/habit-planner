@@ -33,6 +33,12 @@ object CalendarTags {
         date: LocalDate,
     ): String = "week_chip_${itemId}_$date"
 
+    /** The tick box of a line in Day view. */
+    fun tick(
+        itemId: String,
+        date: LocalDate,
+    ): String = "day_tick_${itemId}_$date"
+
     fun planPick(itemId: String): String = "plan_pick_$itemId"
 
     /** A greyed moved or deleted chip of the week's all-day row. */

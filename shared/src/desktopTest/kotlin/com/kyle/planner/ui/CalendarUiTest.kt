@@ -14,6 +14,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -45,6 +48,7 @@ import com.kyle.planner.domain.Recurrence
 import com.kyle.planner.domain.Schedule
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.ui.model.AppEnv
+import com.kyle.planner.ui.model.Commands
 import com.kyle.planner.ui.model.Dates
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -299,7 +303,7 @@ class CalendarUiTest {
             tap(CalendarTags.CAL_PREV)
             tap(CalendarTags.CAL_TODAY)
             tap(CalendarTags.monthCell(day(-3)))
-            await(hasTestTag(RowTags.row("run")))
+            await(hasTestTag(CalendarTags.block("run", day(-3))))
             tap(CalendarTags.calendarView(CalendarView.MONTH.name))
             tap(CalendarTags.monthCell(day(1)))
             await(hasTestTag(UiTags.DAY_TITLE) and hasText("Tomorrow"))
@@ -365,7 +369,7 @@ class CalendarUiTest {
             assertEquals(OccurrenceStatus.OPEN, line(ids.getValue("Older thing"), day(-9))?.status)
 
             tap(CalendarTags.monthCell(day(-10)))
-            await(hasTestTag(RowTags.row(ids.getValue("Old thing"))))
+            await(hasTestTag(CalendarTags.allDayChip(ids.getValue("Old thing"), day(-10))))
         }
 
     @Test
@@ -772,12 +776,12 @@ class CalendarUiTest {
             tap(UiTags.DAY_NEXT)
             await(hasTestTag(UiTags.DAY_TITLE) and hasText("Tomorrow"))
             tap(UiTags.DAY_PREV)
-            await(hasTestTag(RowTags.row("mail")))
-            listOf(UiTags.DAY_PREV, UiTags.DAY_NEXT, UiTags.DAY_MENU).forEach(::assertTarget)
+            await(hasTestTag(CalendarTags.allDayChip("mail", TODAY)))
+            listOf(UiTags.DAY_PREV, UiTags.DAY_NEXT, UiTags.DAY_MENU, CalendarTags.tick("mail", TODAY)).forEach(::assertTarget)
+            assertTrue(bounds(CalendarTags.WEEK_GRID).height >= 48f, "no time grid in the day view")
             val bar = bounds(CalendarTags.MODE_LIST)
             val title = ui.onNodeWithTag(UiTags.DAY_TITLE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue(title.center.y in bar.top..bar.bottom, "one row")
-            ui.onNodeWithTag(RowTags.row("mail")).performScrollTo()
             tap(CalendarTags.MODE_LIST)
             await(hasTestTag(RowTags.row("mail")))
         }
@@ -827,6 +831,237 @@ class CalendarUiTest {
             ui.onNodeWithTag(CalendarTags.CAL_TITLE).assertExists()
 
             tap(CalendarTags.calendarView(CalendarView.DAY.name))
-            await(hasTestTag(RowTags.row("mail")))
+            await(hasTestTag(CalendarTags.allDayChip("mail", TODAY)))
+            assertTarget(CalendarTags.tick("mail", TODAY))
         }
+}
+
+/** T-032: the calendar's Day view, a one-column time grid with tick boxes (D68). */
+class DayViewUiTest {
+    private fun CalendarPhone.dayView(vararg awaited: String) {
+        calendar(CalendarView.DAY)
+        awaitTag(CalendarTags.WEEK_GRID)
+        awaited.forEach { awaitTag(it) }
+        ui.waitForIdle()
+    }
+
+    /** A point of the one column, right of any tick box, for a day that starts at midnight. */
+    private fun CalendarPhone.slot(
+        hour: Int,
+        minute: Int = 0,
+    ) = Offset(bounds(CalendarTags.WEEK_GRID).width * 0.75f, (hour * 60 + minute) * MINUTE)
+
+    private fun CalendarPhone.assertBigAndOnScreen(
+        tag: String,
+        width: Int,
+        height: Int,
+    ) {
+        awaitTag(tag)
+        val touch = ui.onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
+        assertTrue(touch.width >= 48f && touch.height >= 48f, "$tag is ${touch.size} at $width x $height")
+        assertTrue(
+            touch.left >= -1f && touch.right <= width + 1f && touch.top >= -1f && touch.bottom <= height + 1f,
+            "$tag is off a $width x $height screen at $touch",
+        )
+    }
+
+    private fun CalendarPhone.tick(
+        id: String,
+        date: LocalDate = TODAY,
+    ): String = CalendarTags.tick(id, date)
+
+    @Test
+    fun itIsOneColumnOfHoursWithoutTheListsButtons() =
+        calendarTest(420, 900) {
+            task("a", TODAY, LocalTime(9, 0), 60)
+            task("mail", TODAY)
+            dayView(CalendarTags.block("a", TODAY), CalendarTags.allDayChip("mail", TODAY))
+
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText("Today"))
+            listOf(UiTags.DAY_PREV, UiTags.DAY_NEXT, UiTags.DAY_MENU, UiTags.FAB).forEach { awaitTag(it) }
+            listOf(UiTags.CASCADE, RowTags.row("a"), RowTags.timer("a"), RowTags.tomorrow("a"), RowTags.more("a")).forEach {
+                assertEquals(0, count(hasTestTag(it)), it)
+            }
+            assertEquals(0, count(hasTestTag(CalendarTags.weekHeader(TODAY))))
+            assertEquals(1, count(hasText("09:00")))
+            assertTrue(bounds(CalendarTags.block("a", TODAY)).width > 300f, "one column takes the width")
+        }
+
+    @Test
+    fun theHoursStartAtTheDayStart() =
+        calendarTest(420, 2_800) {
+            data { planner.settings.update { Settings(dayStart = LocalTime(2, 30)) } }
+            task("a", TODAY, LocalTime(2, 30), 60)
+            dayView(CalendarTags.block("a", TODAY))
+
+            await(hasText("02:30") and !hasAnyAncestor(hasTestTag(CalendarTags.block("a", TODAY))))
+            assertEquals(position(CalendarTags.WEEK_GRID).y, position(CalendarTags.block("a", TODAY)).y, 1f)
+        }
+
+    @Test
+    fun aTickBoxTicksAndUnticksThatDayWithoutOpeningTheItem() =
+        calendarTest(420, 900) {
+            habit("run", day(-10), LocalTime(9, 0), 30)
+            task("mail", TODAY)
+            dayView(CalendarTags.block("run", TODAY), CalendarTags.allDayChip("mail", TODAY))
+
+            for (id in listOf("run", "mail")) {
+                assertBigAndOnScreen(tick(id), 420, 900)
+                tap(tick(id))
+                until("$id ticked") { line(id, TODAY)?.status == OccurrenceStatus.DONE }
+                tap(tick(id))
+                until("$id unticked") { line(id, TODAY)?.status == OccurrenceStatus.OPEN }
+            }
+            assertEquals(0, count(hasTestTag(UiTags.BACK)))
+            assertEquals(OccurrenceStatus.OPEN, line("run", day(1))?.status)
+
+            tap(UiTags.DAY_NEXT)
+            tap(tick("run", day(1)))
+            until("tomorrow ticked") { line("run", day(1))?.status == OccurrenceStatus.DONE }
+            assertEquals(OccurrenceStatus.OPEN, line("run", TODAY)?.status)
+        }
+
+    @Test
+    fun everyLineOfTheListIsInTheDayView() =
+        calendarTest(420, 2_800) {
+            habit("run", day(-10), LocalTime(7, 0), 30)
+            task("parent", TODAY, LocalTime(9, 0), 60)
+            val sub = data { Commands.addSubtask(this, planner.items.get("parent")!!, "sub") }
+            data { planning.backlog.addToDay(sub.id, TODAY) }
+            for (id in listOf("mail", "done", "skip", "gone", "binned")) task(id, TODAY)
+            task("night", TODAY, LocalTime(23, 0), 60)
+            task("over", TODAY, LocalTime(23, 0), 30)
+            task("late", day(-3))
+            data {
+                planning.days.setStatus("done", TODAY, OccurrenceStatus.DONE)
+                planning.days.setStatus("skip", TODAY, OccurrenceStatus.SKIPPED)
+                planning.days.startTimer("parent", TODAY)
+                planning.days.moveToDate("gone", TODAY, day(1))
+                planner.items.delete("binned")
+            }
+            assertEquals(1, line("over", TODAY)?.startDayOffset, "setup: pushed past midnight")
+            tap(UiTags.NAV_SETTINGS)
+            tap(UiTags.SHOW_DELETED)
+            tap(UiTags.SHOW_MOVED)
+            tap(UiTags.NAV_TODAY)
+
+            // what the list shows
+            val listed = listOf("run", "parent", sub.id, "mail", "done", "skip", "gone", "night", "over")
+            listed.forEach { awaitTag(RowTags.row(it)) }
+            awaitTag(RowTags.deleted("binned"))
+            awaitTag(RowTags.missed("late"))
+
+            dayView()
+            listOf("run", "parent", "night", "over").forEach { awaitTag(CalendarTags.block(it, TODAY)) }
+            listOf(sub.id, "mail", "done", "skip").forEach { awaitTag(CalendarTags.allDayChip(it, TODAY)) }
+            listOf("gone", "binned").forEach { awaitTag(CalendarTags.ghostChip(it, TODAY)) }
+            awaitTag(RowTags.missed("late"))
+            listOf("run", "parent", "night", "over", sub.id, "mail", "done", "skip").forEach { awaitTag(tick(it)) }
+            awaitTag(tick("late", day(-3)))
+            ui.onNodeWithTag(tick("gone")).assertIsNotEnabled()
+            assertEquals(0, count(hasTestTag(tick("binned"))))
+            ui.onNodeWithTag(tick("done")).assertIsOn()
+            ui.onNodeWithTag(tick("skip")).assertIsOff()
+        }
+
+    @Test
+    fun aTapAddsALongPressMovesTheBottomEdgeResizesAndABlockOpens() =
+        calendarTest(420, 2_800) {
+            task("a", TODAY, LocalTime(9, 0), 60)
+            task("mail", TODAY)
+            dayView(CalendarTags.block("a", TODAY))
+
+            tapGrid(slot(14, 10))
+            awaitTag(UiTags.START_FIELD)
+            assertEquals("14:00" to "30", text(UiTags.START_FIELD) to text(UiTags.MINUTES_FIELD))
+            ui.onAllNodes(hasText("Cancel"))[0].performClick()
+            awaitGone(hasTestTag(UiTags.TITLE_FIELD))
+
+            touchDrag(slot(9, 20), slot(11, 20))
+            until("moved") { line("a", TODAY)?.plannedStart == LocalTime(11, 0) }
+            ui.waitForIdle()
+
+            mouseDrag(slot(11, 55), slot(12, 25))
+            until("resized") { line("a", TODAY)?.plannedMinutes == 90 }
+
+            // an all-day chip dragged into the grid gets that time
+            val grid = bounds(CalendarTags.WEEK_GRID)
+            val chip = bounds(CalendarTags.allDayChip("mail", TODAY))
+            val down = Offset(grid.width * 0.75f, grid.top + slot(16).y + 2f - chip.top)
+            ui.onNodeWithTag(CalendarTags.allDayChip("mail", TODAY)).performMouseInput {
+                val from = Offset(width * 0.75f, height / 2f)
+                moveTo(from)
+                press()
+                for (i in 1..8) moveTo(from + (Offset(from.x, down.y) - from) * (i / 8f))
+                release()
+            }
+            until("timed") { line("mail", TODAY)?.plannedStart == LocalTime(16, 0) }
+
+            tap(CalendarTags.block("a", TODAY))
+            awaitTag(UiTags.BACK)
+        }
+
+    @Test
+    fun aResizeFollowsTheDaysCascadeSetting() =
+        calendarTest(420, 2_800) {
+            task("a", TODAY, LocalTime(9, 0), 60)
+            task("b", TODAY, LocalTime(10, 0), 60)
+            dayView(CalendarTags.block("b", TODAY))
+
+            mouseDrag(slot(9, 55), slot(10, 25))
+            until("b gave way") { line("b", TODAY)?.plannedStart == LocalTime(10, 30) }
+            data { planning.timeline.setCascade(TODAY, false) }
+            ui.waitForIdle()
+
+            mouseDrag(slot(10, 25), slot(10, 55))
+            until("a longer") { line("a", TODAY)?.plannedMinutes == 120 }
+            assertEquals(LocalTime(10, 30), line("b", TODAY)?.plannedStart)
+        }
+
+    @Test
+    fun aMissedTaskIsTickedMovedOrOpenedOnItsDayFromTheDayView() =
+        calendarTest(420, 900) {
+            task("one", day(-3))
+            task("two", day(-3))
+            task("three", day(-2))
+            dayView(RowTags.missed("one"))
+
+            tap(tick("one", day(-3)))
+            until("ticked on its own day") { line("one", day(-3))?.status == OccurrenceStatus.DONE }
+            awaitGone(hasTestTag(RowTags.missed("one")))
+
+            tap(RowTags.missedMove("two"))
+            until("moved") { line("two", TODAY) != null }
+            awaitTag(CalendarTags.allDayChip("two", TODAY))
+
+            tap(RowTags.missed("three"))
+            await(hasTestTag(UiTags.DAY_TITLE) and hasText(Dates.dayTitle(day(-2), TODAY)))
+            awaitTag(RowTags.row("three"))
+        }
+
+    @Test
+    fun itStaysUsableOnSmallScreensOnItsSideAndWithLargeText() {
+        val screens =
+            listOf(
+                Triple(320, 640, 1f),
+                Triple(320, 640, 2f),
+                Triple(640, 360, 1f),
+                Triple(915, 412, 1f),
+                Triple(640, 336, 2f),
+                Triple(560, 336, 1f),
+                Triple(360, 420, 1f),
+            )
+        for ((width, height, scale) in screens) {
+            calendarTest(width, height, scale) {
+                task("a", TODAY, LocalTime(7, 0), 30)
+                task("mail", TODAY)
+                dayView(CalendarTags.block("a", TODAY), CalendarTags.allDayChip("mail", TODAY))
+
+                val grid = bounds(CalendarTags.WEEK_GRID).height
+                assertTrue(grid >= 48f, "only $grid dp of the grid show at $width x $height x$scale")
+                listOf(tick("mail"), tick("a"), UiTags.DAY_PREV, UiTags.DAY_NEXT, UiTags.DAY_MENU, UiTags.FAB)
+                    .forEach { assertBigAndOnScreen(it, width, height) }
+            }
+        }
+    }
 }
