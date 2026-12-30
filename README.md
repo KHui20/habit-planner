@@ -61,7 +61,7 @@ A stack trace from the release app shows names like `at a6.<init>(SourceFile:20)
 R8's retrace with the mapping of **the same version** (`logcat` or the crash dialog gives the trace; the version is
 on the Settings screen):
 
-R8's retrace cannot read `.gz`, so unpack outside `release-mappings/` first:
+R8's retrace cannot read `.gz`, so unpack outside `release-mappings/` first (on Windows without `zcat`, use 7-Zip):
 
 ```
 zcat release-mappings/0.2.0-mapping.txt.gz > /tmp/mapping.txt

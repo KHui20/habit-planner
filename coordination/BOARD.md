@@ -155,3 +155,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Restore then Undo (or delete, Undo, Redo) restarts the 30-day trash countdown and the "deleted on" date. No decision covers it yet; raise with Kyle at T-027.
 - A page reopened while its own write is still under way shows the old text (seen only with the write held open). Text pending when an item is deleted from outside becomes the latest Undo step (matters for T-012).
 
+### Notes carried from T-026 testing (not failures)
+- D64 as worded holds on Android 12+ only; on 8–11 Back on the first screen clears Undo history. Ask Kyle's Android version at T-027.
+- Older than T-026: dragging a "+1 day" block up exactly 24 hours does nothing (no data change).
+

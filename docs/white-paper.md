@@ -147,7 +147,7 @@ Five more features complete v0.2. The upgrade rewrites no existing row; only rem
 | Moved rows | “Moved to …” rows are hidden by default; “Show moved” reveals them with Undo move | None |
 | Reminders | Per timed item, off by default: at the start time or N minutes before. Re-scheduled after reboot, time-zone or day-start changes and any edit that moves the item; never fire for done, skipped, moved or deleted lines (an unticked line still reminds, D59; a times-per-week habit stays quiet once that week’s quota is met, D60), and a shown notification clears when its line is ticked, skipped, moved or deleted (D61). Exact alarms are a manual Android switch, offered once at first start (D58). Android 13+ asks for notification permission the first time one is switched on | item.reminder\_minutes\_before (nullable) |
 | Time-log CSV export | Settings → Export time log; date range, default this week (Monday–Sunday). One row per time entry: logical date, item, kind, project, parent task, start, end, minutes, manual. start and end are empty for hand-entered rows (D62). UTF-8 with standard CSV quoting; Android share sheet, Windows save dialog | None |
-| Undo and redo | Top-bar undo and redo on mobile for every change (add, edit, tick, move, reorder, delete, restore, import). History lasts while the app process lives, so Back or Home does not clear it (D64), and is capped at 50 steps; timer start and stop are included (D63); an undo is an ordinary change, so it syncs like any edit | Memory only |
+| Undo and redo | Top-bar undo and redo on mobile for every change (add, edit, tick, move, reorder, delete, restore, import). History lasts while the app process lives, so Home does not clear it, and neither does Back on Android 12+ (D64; on Android 8–11, Back on the first screen clears it), and is capped at 50 steps; timer start and stop are included (D63); an undo is an ordinary change, so it syncs like any edit | Memory only |
 
 **Storage and size.** The 30-day purge also drops the purged rows’ change-log history once every known device has synced past the delete; with one device that happens at the 30-day mark. No new third-party libraries are added; reminders use the platform notification and alarm APIs.
 
@@ -238,7 +238,7 @@ Sync comes after the local app works, so the data model is proven before it is r
 
 ## Open questions and decisions needed from Kyle
 
-The list below is the original pre-Milestone-1 list, kept for history. The answers are in `coordination/DECISIONS.md`.
+The list below is the original pre-Milestone-1 list, kept for history. Answers are recorded in `coordination/DECISIONS.md`; D2, D4 and D6 there are still assumed, not confirmed.
 
 - [ ] **D1 — Sync transport.** Accept Google Drive `appDataFolder` (free, no pause, \~1 min latency) over Firestore (real-time, but REST-only on Windows)?
 - [ ] **D2 — Google sign-in.** Is a Google account on both devices acceptable as the only login? An OAuth client in “Testing” status has refresh tokens that expire after 7 days, so the app would be published as an unverified personal app; Researcher to confirm the current rules.
