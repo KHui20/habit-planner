@@ -106,8 +106,30 @@ internal class TesterHistoryWorld(
                 .map { it[1] }
                 .toSet()
         table("day_setting").filter { it["id"] !in unset }.forEach { out["day/${it["id"]}"] = it.toString() }
+        out["trash/dates"] = trashDates().toSortedMap().toString()
         if (views) addViews(out)
         return out
+    }
+
+    /**
+     * T-030, D66: what dates each project and item in the trash, as "entity/id" to the clock of the user's delete.
+     * Worked out here from the raw clocks, apart from production's reading of them. Part of the snapshot, so that Undo
+     * and Redo must put every date back exactly.
+     */
+    fun trashDates(): Map<String, String> {
+        val clocks = t.rows("field_clock") // entity, entity_id, field, hlc, change_id, value_json
+
+        fun of(field: String) = clocks.filter { it[2] == field }.associate { "${it[0]}/${it[1]}" to it }
+        val deleted = of("deleted")
+        val again = of("deletedSince")
+        val notThere = (of("undone").filterValues { it[5] == "true" }.keys) + of("erased").keys
+        return listOf("project", "item")
+            .flatMap { name -> table(name).filter { it["deleted"] == "1" }.map { "$name/${it["id"]}" } }
+            .filterNot { it in notThere }
+            .associateWith { key ->
+                val clock = deleted.getValue(key)[3]!!
+                again[key]?.takeIf { it[3]!! > clock }?.let { it[5]!!.trim('"') } ?: clock
+            }
     }
 
     private fun addViews(out: MutableMap<String, String>) {
@@ -124,7 +146,7 @@ internal class TesterHistoryWorld(
                     .index()
                     .groups()
                     .sortedBy { it.root.id }
-                    .joinToString("\n") { "${it.root} ${it.members} ${it.blockedBy}" }
+                    .joinToString("\n") { "${it.root} ${it.members} ${it.blockedBy} ${it.deletedClock}" }
             }
         val deleted = store.loadDeleted(thursday.plus(-5, DateTimeUnit.DAY), thursday.plus(16, DateTimeUnit.DAY))
         out["view/deletedRows"] =
