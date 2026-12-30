@@ -107,9 +107,12 @@ class TesterTrashUiTest {
             assertNoGhost("the week")
             assertFalse(exists(hasTestTag(CalendarTags.ghostChip(moved, THU))))
             tap(CalendarTags.calendarView("DAY"))
-            awaitTag(RowTags.row(live))
+            // the Day view is a grid (D68); only it has tick boxes with a date
+            awaitTag(CalendarTags.tick(live, THU))
             assertNoGhost("the day view")
-            assertFalse(exists(hasTestTag(RowTags.row(moved))) || exists(hasText("Deleted")))
+            val movedLine = listOf(CalendarTags.ghostChip(moved, THU), CalendarTags.allDayChip(moved, THU), CalendarTags.block(moved, THU))
+            assertFalse(movedLine.any { exists(hasTestTag(it)) } || exists(hasTestTag(CalendarTags.tick(moved, THU))))
+            assertFalse(listOf("Deleted", "(Deleted)", "Moved", "Wandering").any { exists(hasText(it, substring = true)) })
         }
 
     @Test

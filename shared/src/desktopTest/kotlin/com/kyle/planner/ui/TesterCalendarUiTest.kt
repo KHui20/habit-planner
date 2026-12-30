@@ -456,7 +456,8 @@ class TesterCalendarUiTest {
             repeat(28) { tap(CalendarTags.CAL_NEXT) }
             tap(CalendarTags.CAL_TODAY)
             tap(CalendarTags.monthCell(d(-3)))
-            await(hasTestTag(RowTags.row("run")))
+            // the Day view is a grid (D68): that day's line, on its date
+            awaitTag(CalendarTags.block("run", d(-3)))
             repeat(5) { tap(UiTags.DAY_PREV) }
             repeat(9) { tap(UiTags.DAY_NEXT) }
             tap(CalendarTags.calendarView(CalendarView.WEEK.name))
@@ -473,7 +474,15 @@ class TesterCalendarUiTest {
             ui.waitForIdle()
             // item details and back
             tap(CalendarTags.weekHeader(NOW))
-            await(hasTestTag(RowTags.row("rent")))
+            // the week's columns are gone and the day's line is there
+            awaitNoTag(CalendarTags.weekHeader(NOW))
+            awaitTag(CalendarTags.block("rent", NOW))
+            ui.onNodeWithTag(CalendarTags.WEEK_GRID).performTouchInput {
+                down(Offset(200f, height / 2f))
+                for (i in 1..6) moveTo(Offset(200f - 25f * i, height / 2f - 30f * i))
+                up()
+            }
+            ui.waitForIdle()
             tap(CalendarTags.calendarView(CalendarView.WEEK.name))
             awaitTag(CalendarTags.block("rent", NOW))
             tap(CalendarTags.block("rent", NOW))
@@ -1164,7 +1173,8 @@ class TesterCalendarUiTest {
                     tap(CalendarTags.calendarView(CalendarView.MONTH.name))
                     awaitTag(CalendarTags.monthCell(NOW))
                     tap(CalendarTags.calendarView(CalendarView.DAY.name))
-                    awaitTag(RowTags.row("mail"))
+                    awaitTag(CalendarTags.allDayChip("mail", NOW))
+                    awaitNoTag(CalendarTags.weekHeader(NOW))
                     tap(CalendarTags.MODE_LIST)
                     awaitTag(RowTags.row("mail"))
                 }
