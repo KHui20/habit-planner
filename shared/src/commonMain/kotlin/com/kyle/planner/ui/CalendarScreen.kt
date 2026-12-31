@@ -344,12 +344,7 @@ internal fun weekActions(
         ghost = { host.dialog(TodayDialog.Hidden(it)) },
         add = add,
         drop = { line, to, start, minutes -> host.actions.run { drop(host, line, to, start, minutes) } },
-        resize = { line, minutes ->
-            host.actions.run {
-                host.env.planning.timeline
-                    .resize(line.item.id, line.occurrence.date, minutes)
-            }
-        },
+        resize = { line, minutes -> resizeLine(host, line, minutes) },
         tick = tick,
     )
 
@@ -363,6 +358,11 @@ private suspend fun drop(
 ) {
     val from = line.occurrence.date
     val planning = host.env.planning
+    // a new time on the same day, for a repeating item: which days?
+    if (line.repeats && from == to && start != null) {
+        askRetime(host, line, start, minutes)
+        return
+    }
     when (val outcome = planning.calendar.drop(line.item.id, from, to, start, minutes)) {
         CalendarMove.Unchanged, CalendarMove.Retimed -> Unit
         CalendarMove.Skipped -> host.actions.say(CalendarMessages.SKIPPED)

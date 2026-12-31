@@ -329,12 +329,7 @@ private fun DayContent(
 ) {
     val running = plan.lines.any { it.timer.running }
     val now by rememberNow(host.env, running)
-    val move = { line: DayLine, to: Int ->
-        host.actions.run {
-            host.env.planning.timeline
-                .moveTo(line.item.id, plan.date, to)
-        }
-    }
+    val move = { line: DayLine, to: Int -> host.actions.run { moveInList(host, plan.date, line, to) } }
     if (plan.timed.isNotEmpty()) {
         SectionHeader("Schedule", inset = false)
         ReorderableColumn(plan.timed, { it.item.id }, { from, to ->

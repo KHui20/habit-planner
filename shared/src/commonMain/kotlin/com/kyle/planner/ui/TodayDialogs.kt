@@ -42,7 +42,12 @@ fun LineDialogs(
         is TodayDialog.EditTime -> {
             val line = dialog.line
             TimeFrameDialog("Time for “${line.item.title}”", line.start, line.minutes, { start, minutes ->
-                actions.run { p.timeline.setTimeFrame(line.item.id, line.occurrence.date, start, minutes) }
+                if (line.repeats) {
+                    val target = SeriesTarget(line.item.id, line.item.title, line.occurrence.date)
+                    askTime(host.env, actions, target, line.start to line.minutes, start to minutes)
+                } else {
+                    actions.run { p.timeline.setTimeFrame(line.item.id, line.occurrence.date, start, minutes) }
+                }
             }, onDismiss)
         }
         is TodayDialog.LogTime -> {

@@ -33,6 +33,8 @@ object TrashMessages {
 
     fun onlyThisOne(date: LocalDate): String = "Only ${Dates.shortDate(date)}"
 
+    fun onwards(date: LocalDate): String = "${Dates.shortDate(date)} onwards"
+
     /** "This and following" from [date]; [ticked] ticked days go with it. */
     fun thisAndFollowing(
         date: LocalDate,
@@ -44,7 +46,7 @@ object TrashMessages {
                 1 -> ", including 1 ticked day"
                 else -> ", including $ticked ticked days"
             }
-        return "${Dates.shortDate(date)} onwards$days"
+        return onwards(date) + days
     }
 
     fun wholeSeries(subtasks: Int): String {

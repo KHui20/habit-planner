@@ -118,9 +118,9 @@ fun ItemDetailScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Breadcrumb(d.breadcrumb, onOpenProject) { onOpen(it, ref.date) }
-            TextFields(env, d)
+            TextFields(env, d, ref.date)
             DayButtons(env, d, ref.date) { dialog = it }
-            Properties(env, d) { dialog = it }
+            Properties(env, d, ref.date) { dialog = it }
             Subtasks(env, d, ref.date, { onOpen(it, ref.date) }) { dialog = it }
             TimeAndHistory(env, d, ref.date)
             Spacer(Modifier.height(BOTTOM_SPACE.dp))
@@ -181,17 +181,24 @@ private fun Breadcrumb(
 private fun TextFields(
     env: AppEnv,
     d: ItemDetail,
+    date: LocalDate,
 ) {
     val items = env.planner.items
     val id = d.item.id
     val writer = env.planner.writer
+    val repeating = d.seriesTarget(date)
     // the page is reused from one item to the next: each item gets fields of its own
-    key(id) {
-        AutoSaveField(writer, id, ItemText.TITLE, d.item.title, { items.get(id)?.title }) { text ->
-            if (text.isNotBlank()) items.update(id) { it.copy(title = text.trim()) }
-        }
-        AutoSaveField(writer, id, ItemText.NOTES, d.item.notes, { items.get(id)?.notes }) { text ->
-            items.update(id) { it.copy(notes = text) }
+    key(id, date, repeating != null) {
+        if (repeating != null) {
+            AskField(env, repeating, ItemText.TITLE, d.shown.title)
+            AskField(env, repeating, ItemText.NOTES, d.shown.notes)
+        } else {
+            AutoSaveField(writer, id, ItemText.TITLE, d.item.title, { items.get(id)?.title }) { text ->
+                if (text.isNotBlank()) items.update(id) { it.copy(title = text.trim()) }
+            }
+            AutoSaveField(writer, id, ItemText.NOTES, d.item.notes, { items.get(id)?.notes }) { text ->
+                items.update(id) { it.copy(notes = text) }
+            }
         }
     }
 }

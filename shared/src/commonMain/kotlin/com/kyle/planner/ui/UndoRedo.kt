@@ -31,6 +31,17 @@ class PendingEdits {
     }
 
     suspend fun save() = editors.toList().forEach { it() }
+
+    private val askers = mutableListOf<() -> Boolean>()
+
+    /** Adds [ask], which opens the question its unsaved text needs and says whether it did; see [add]. */
+    fun addQuestion(ask: () -> Boolean): () -> Unit {
+        askers += ask
+        return { askers -= ask }
+    }
+
+    /** True if any editor had to ask: then that comes first, and nothing is undone or redone. */
+    fun ask(): Boolean = askers.toList().map { it() }.any { it }
 }
 
 val LocalPendingEdits = staticCompositionLocalOf { PendingEdits() }
@@ -43,8 +54,12 @@ class UndoControls(
 ) {
     val history get() = writer.history
 
+    /** A question about which days comes before Undo and Redo: one already waiting, or one unsaved text needs now. */
+    private fun asking(): Boolean = pending.ask() || actions.questions.isNotEmpty()
+
     fun undo() =
         actions.run {
+            if (asking()) return@run
             pending.save()
             when (writer.undo()) {
                 ReplayResult.DONE -> actions.replace(Messages.UNDONE)
@@ -55,6 +70,7 @@ class UndoControls(
 
     fun redo() =
         actions.run {
+            if (asking()) return@run
             pending.save()
             when (writer.redo()) {
                 ReplayResult.DONE -> actions.replace(Messages.REDONE)

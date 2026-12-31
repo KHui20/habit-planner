@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +59,10 @@ internal data class WhichDaysPrompt(
     val footer: String? = null,
 )
 
-/** Which days of a repeating item something is about: one radio row per choice, then Cancel or [prompt]'s confirm. */
+/**
+ * Which days of a repeating item something is about: one radio row per choice, then Cancel or [prompt]'s confirm.
+ * It does not close itself.
+ */
 @Composable
 internal fun WhichDaysDialog(
     prompt: WhichDaysPrompt,
@@ -76,12 +80,7 @@ internal fun WhichDaysDialog(
                 prompt.footer?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                onConfirm(chosen)
-                onDismiss()
-            }) { Text(prompt.confirm) }
-        },
+        confirmButton = { TextButton(onClick = { onConfirm(chosen) }) { Text(prompt.confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
@@ -110,6 +109,28 @@ private fun ChoiceRow(
     }
 }
 
+/** A change to a repeating item that waits for its days: [apply] does it, [cancel] puts back what was typed. */
+internal class SeriesQuestion(
+    val prompt: WhichDaysPrompt,
+    val apply: suspend (SeriesScope) -> Unit,
+    val cancel: () -> Unit = {},
+)
+
+/** The question first in line, over whatever screen is showing. */
+@Composable
+internal fun SeriesQuestions(actions: UiActions) {
+    val question = actions.questions.firstOrNull() ?: return
+    key(question) {
+        WhichDaysDialog(question.prompt, { scope ->
+            actions.questions.remove(question)
+            actions.run { question.apply(scope) }
+        }) {
+            actions.questions.remove(question)
+            question.cancel()
+        }
+    }
+}
+
 /** "Delete…" on a repeating item from the day [date]: asks which days, and deletes them. */
 @Composable
 internal fun SeriesDeleteDialog(
@@ -123,6 +144,7 @@ internal fun SeriesDeleteDialog(
     val prompt by produceState<WhichDaysPrompt?>(null, itemId, date) { value = deletePrompt(env, itemId, title, date) }
     prompt?.let { shown ->
         WhichDaysDialog(shown, { scope ->
+            onDismiss()
             actions.run {
                 val done =
                     when (scope) {

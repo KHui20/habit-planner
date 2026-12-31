@@ -4,9 +4,7 @@ import androidx.compose.runtime.Composable
 import com.kyle.planner.planning.ItemDetail
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Commands
-import com.kyle.planner.ui.model.Input
 import com.kyle.planner.ui.model.Messages
-import com.kyle.planner.ui.model.ReminderMessages
 import com.kyle.planner.ui.model.RepeatDraft
 import com.kyle.planner.ui.model.TrashMessages
 import kotlinx.datetime.LocalDate
@@ -22,17 +20,11 @@ fun DetailDialogs(
     onDismiss: () -> Unit,
 ) {
     val actions = LocalActions.current
-    val item = d.item
+    val item = d.shown
     when (dialog) {
         null -> Unit
         DetailDialog.Reminder ->
-            ReminderDialog(item.reminderMinutesBefore, { minutes ->
-                actions.run { env.planner.items.update(item.id) { it.copy(reminderMinutesBefore = minutes) } }
-                // asked on first use; the reminder is saved whatever the answer
-                if (minutes != null) {
-                    phone?.requestNotifications { allowed -> if (!allowed) actions.say(ReminderMessages.NOTIFICATIONS_OFF) }
-                }
-            }, onDismiss)
+            ReminderDialog(item.reminderMinutesBefore, { DetailChanges(env, actions, d, date).reminder(it, phone) }, onDismiss)
         DetailDialog.Repeat, DetailDialog.TimeFrame, DetailDialog.Target, DetailDialog.Due ->
             PropertyDialogs(env, d, date, dialog, onDismiss)
         DetailDialog.AddToDate ->
@@ -64,20 +56,14 @@ private fun PropertyDialogs(
 ) {
     val actions = LocalActions.current
     val items = env.planner.items
-    val item = d.item
+    val item = d.shown
+    val changes = DetailChanges(env, actions, d, today)
     when (dialog) {
-        DetailDialog.Repeat ->
-            RepeatDialog(RepeatDraft.of(d.schedules.lastOrNull { it.endDate == null }?.rule), { repeat ->
-                actions.run { Commands.setRepeat(env, item.id, repeat, env.planner.today()) }
-            }, onDismiss)
+        DetailDialog.Repeat -> RepeatDialog(RepeatDraft.of(d.ruleOn(today)), changes::repeat, onDismiss)
         DetailDialog.TimeFrame ->
-            TimeFrameDialog("Default time", item.defaultStartTime, item.defaultMinutes, { start, minutes ->
-                actions.run { items.update(item.id) { it.copy(defaultStartTime = start, defaultMinutes = minutes) } }
-            }, onDismiss)
+            TimeFrameDialog("Default time", item.defaultStartTime, item.defaultMinutes, changes::defaultTime, onDismiss)
         DetailDialog.Target ->
-            TextPromptDialog(PromptSpec.minutes("Timer target", item.targetMinutes?.toString() ?: "", true), { text ->
-                actions.run { items.update(item.id) { it.copy(targetMinutes = Input.parseMinutes(text)) } }
-            }, onDismiss)
+            TextPromptDialog(PromptSpec.minutes("Timer target", item.targetMinutes?.toString() ?: "", true), changes::target, onDismiss)
         DetailDialog.Due ->
             DatePickDialog(item.dueDate ?: today, { due ->
                 actions.run { items.update(item.id) { it.copy(dueDate = due) } }

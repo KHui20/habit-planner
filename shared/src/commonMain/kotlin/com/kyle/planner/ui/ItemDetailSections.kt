@@ -31,6 +31,7 @@ import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.OccurrenceStatus
+import com.kyle.planner.domain.Recurrence
 import com.kyle.planner.domain.TimeEntry
 import com.kyle.planner.planning.ChildLine
 import com.kyle.planner.planning.DayState
@@ -55,12 +56,13 @@ private val PRIORITIES = listOf(0, 1, 2, 3)
 internal fun Properties(
     env: AppEnv,
     d: ItemDetail,
+    date: LocalDate,
     onDialog: (DetailDialog) -> Unit,
 ) {
-    val item = d.item
+    val item = d.shown
     val actions = LocalActions.current
     SectionHeader("Details", inset = false)
-    val rule = d.schedules.lastOrNull { it.endDate == null }?.rule
+    val rule = d.ruleOn(date)
     Property("Repeat", Format.repeat(rule), UiTags.option("repeat")) { onDialog(DetailDialog.Repeat) }
     val time = Format.timeRange(item.defaultStartTime, item.defaultMinutes) ?: item.defaultMinutes?.let { "$it min" } ?: "None"
     Property("Default time", time, UiTags.option("default_time")) { onDialog(DetailDialog.TimeFrame) }
@@ -80,6 +82,12 @@ internal fun Properties(
             )
         }
     }
+}
+
+/** The Repeat setting seen from [date]: that of the period it is in, else the open one. */
+internal fun ItemDetail.ruleOn(date: LocalDate): Recurrence? {
+    val period = schedules.firstOrNull { date >= it.startDate && it.endDate.let { end -> end == null || date <= end } }
+    return (period ?: schedules.lastOrNull { it.endDate == null })?.rule
 }
 
 @Composable

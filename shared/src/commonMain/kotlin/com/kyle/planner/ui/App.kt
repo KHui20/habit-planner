@@ -155,6 +155,7 @@ private fun Shell(env: AppEnv) {
     }
     SystemBackHandler(stack.isNotEmpty(), back)
     ExactAlarmPrompt(env.devicePrefs)
+    SeriesQuestions(actions)
     CompositionLocalProvider(
         LocalActions provides actions,
         LocalViewOptions provides options,
