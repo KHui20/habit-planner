@@ -31,14 +31,20 @@ object KilledInV3MigrationChild {
 private typealias Rows = List<Map<String, String?>>
 
 /**
- * T-017, D24: the golden databases of the released schema (v2, what 0.1.1 has on the phone) and of v1 reach v3 through
- * the real driver factory with every row unchanged in every old column, the new columns NULL, and a backup made.
+ * T-017, D24: the golden databases of the released schema (v2, what 0.1.1 has on the phone) and of v1 pass through v3
+ * in the real driver factory with every row unchanged in every old column, the new columns NULL, and a backup made.
  */
 class GoldenV3MigrationTest {
+    private val current = PlannerDatabase.Schema.version.toString()
+
     private val added =
         mapOf(
             "project" to setOf("external_id", "notes"),
             "item" to setOf("external_id", "done_override", "reminder_minutes_before"),
+            // v4 (T-036), which the factory runs straight after
+            "schedule" to
+                setOf("title", "notes", "default_start_time", "default_minutes", "reminder_minutes_before", "target_minutes"),
+            "occurrence" to setOf("title", "notes", "reminder_minutes_before", "target_minutes"),
         )
 
     private fun fixture(version: Int): ByteArray =
@@ -119,7 +125,7 @@ class GoldenV3MigrationTest {
 
             JvmDriverFactory(file).create().close()
 
-            assertEquals("3", version(file))
+            assertEquals(current, version(file))
             assertOnlyColumnsWereAdded(before, tables(file))
             assertContentEquals(fixture(from), Files.readAllBytes(file.resolveSibling("planner.db.bak-v$from")))
             assertEquals(
@@ -138,15 +144,6 @@ class GoldenV3MigrationTest {
     fun aV1DatabaseMigratesWithEveryRowUnchangedAndABackup() = upgrade(1)
 
     @Test
-    fun theGoldenV3DatabaseOpensWithoutAWrite() =
-        inCopyOf(3) { file ->
-            JvmDriverFactory(file).create().close()
-            assertContentEquals(fixture(3), Files.readAllBytes(file))
-            val left = file.parent.toFile().list()!!
-            assertEquals(listOf("planner.db"), left.toList())
-        }
-
-    @Test
     fun aFailureAfterAllNewColumnsPutsTheV2FileBackByteForByte() =
         inCopyOf(2) { file ->
             val failing =
@@ -160,7 +157,7 @@ class GoldenV3MigrationTest {
             assertContentEquals(fixture(2), Files.readAllBytes(file))
 
             JvmDriverFactory(file).create().close()
-            assertEquals("3", version(file))
+            assertEquals(current, version(file))
         }
 
     @Test
@@ -181,7 +178,7 @@ class GoldenV3MigrationTest {
 
             JvmDriverFactory(file).create().close()
 
-            assertEquals("3", version(file))
+            assertEquals(current, version(file))
             assertOnlyColumnsWereAdded(before, tables(file))
             assertContentEquals(fixture(2), Files.readAllBytes(file.resolveSibling("planner.db.bak-v2")))
         }

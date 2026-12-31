@@ -18,8 +18,18 @@ class QueriesFromApkTest {
                 "FROM schedule WHERE item_id",
         )
 
-    private val v3Columns =
-        listOf(", project.external_id", ", project.notes", ", item.external_id", ", item.done_override", ", item.reminder_minutes_before")
+    /** The columns v3 and v4 appended, as SELECT * names them now, and what T-035 added to two WHERE clauses. */
+    private val newColumns =
+        listOf("external_id", "notes").map { ", project.$it" } +
+            listOf("external_id", "done_override", "reminder_minutes_before").map { ", item.$it" } +
+            listOf("schedule", "s").flatMap { table ->
+                listOf("title", "notes", "default_start_time", "default_minutes", "reminder_minutes_before", "target_minutes")
+                    .map { ", $table.$it" }
+            } +
+            listOf("occurrence", "o").flatMap { table ->
+                listOf("title", "notes", "reminder_minutes_before", "target_minutes").map { ", $table.$it" }
+            } +
+            listOf(" AND o.moved_to IS NOT o.date", " AND moved_to IS NOT date")
 
     /** In the APK too, but not in the spec extract (UPDATEs and a runtime-built query). */
     private val notInSpec =
@@ -64,11 +74,11 @@ class QueriesFromApkTest {
         val db = PlannerDatabase(driver)
         runSyncQueries(db)
         runEntityQueries(db)
-        // SELECT * now names the columns v3 appended; without them these are the 0.1.0 statements
-        return driver.statements.map { sql -> withoutV3Columns(SpecFiles.normalise(sql)) }.toSet()
+        // SELECT * now names the appended columns; without them these are the 0.1.0 statements
+        return driver.statements.map { sql -> withoutNewColumns(SpecFiles.normalise(sql)) }.toSet()
     }
 
-    private fun withoutV3Columns(sql: String) = v3Columns.fold(sql) { text, column -> text.replace(column, "") }
+    private fun withoutNewColumns(sql: String) = newColumns.fold(sql) { text, column -> text.replace(column, "") }
 
     private fun runSyncQueries(db: PlannerDatabase) {
         with(db.changeLogQueries) {

@@ -23,7 +23,24 @@ class MigrationTest {
         val db = PlannerDatabase(driver)
         val occurrence = db.occurrenceQueries.selectById("a:2026-12-01").executeAsOne()
         assertEquals(
-            Occurrence("a:2026-12-01", "a", "2026-12-01", "DONE", null, "09:00", 30, 0, "m", null, "[]", false),
+            Occurrence(
+                "a:2026-12-01",
+                "a",
+                "2026-12-01",
+                "DONE",
+                null,
+                "09:00",
+                30,
+                0,
+                "m",
+                null,
+                "[]",
+                false,
+                title = null,
+                notes = null,
+                reminder_minutes_before = null,
+                target_minutes = null,
+            ),
             occurrence,
         )
         assertEquals(
