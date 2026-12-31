@@ -28,10 +28,10 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-033 | v0.2.1 | Docs and release 0.2.1 | done | orch | T-029, T-030, T-031, T-032 | | 0 | |
 | T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | done | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
-| T-035 | v0.3.0 | Delete on a repeating item: this one / this and following / all | in-test | tester | T-034 | | 2 | |
-| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | in-test | tester | T-035 | schema v4 approved (D70) | 1 | |
-| T-037 | v0.3.0 | Docs and release 0.3.0 | backlog | orch | T-035, T-036 | | 0 | |
-| T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | backlog | kyle | T-037 | needs-kyle | 0 | |
+| T-035 | v0.3.0 | Delete on a repeating item: this one / this and following / all | done | tester | T-034 | | 2 | handoffs/T-035-dev.md, handoffs/T-035-test.md |
+| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | done | tester | T-035 | schema v4 approved (D70) | 1 | handoffs/T-036-dev.md, handoffs/T-036-test.md |
+| T-037 | v0.3.0 | Docs and release 0.3.0 | done | orch | T-035, T-036 | | 0 | docs/spec/t038-v030-script.md |
+| T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | ready | kyle | T-037 | needs-kyle | 0 | docs/spec/t038-v030-script.md |
 | T-039 | later | Routines: save a preset day plan and apply it to a chosen day | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
 | T-040 | later | Projects: priority 1-10 with colour scale, sort by priority and due date, saved view | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
