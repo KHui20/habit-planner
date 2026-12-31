@@ -17,6 +17,8 @@ data class Occurrence(
     /** Lines this move's placement pushed on the target day (kept on the MOVED line for Undo move). */
     val pushed: List<PushedLine> = emptyList(),
     val deleted: Boolean = false,
+    /** What this one day has instead of the series' name, notes, reminder and target (its time is the planned time). */
+    val values: SeriesValues = SeriesValues.NONE,
 ) {
     val id: String get() = OccurrenceId.of(itemId, date)
 

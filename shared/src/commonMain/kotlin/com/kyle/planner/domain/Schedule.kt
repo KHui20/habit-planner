@@ -9,6 +9,8 @@ data class Schedule(
     val startDate: LocalDate,
     val endDate: LocalDate? = null,
     val deleted: Boolean = false,
+    /** What the days of this period have instead of the item's values. */
+    val values: SeriesValues = SeriesValues.NONE,
 ) {
     val isActive: Boolean get() = endDate == null || endDate >= startDate
 

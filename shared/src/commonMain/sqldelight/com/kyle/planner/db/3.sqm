@@ -1,0 +1,11 @@
+-- v3 -> v4 (T-036, D70, additive only): what a period of a series, or one of its days, has instead of the item.
+ALTER TABLE schedule ADD COLUMN title TEXT;
+ALTER TABLE schedule ADD COLUMN notes TEXT;
+ALTER TABLE schedule ADD COLUMN default_start_time TEXT;
+ALTER TABLE schedule ADD COLUMN default_minutes INTEGER;
+ALTER TABLE schedule ADD COLUMN reminder_minutes_before INTEGER;
+ALTER TABLE schedule ADD COLUMN target_minutes INTEGER;
+ALTER TABLE occurrence ADD COLUMN title TEXT;
+ALTER TABLE occurrence ADD COLUMN notes TEXT;
+ALTER TABLE occurrence ADD COLUMN reminder_minutes_before INTEGER;
+ALTER TABLE occurrence ADD COLUMN target_minutes INTEGER;

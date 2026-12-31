@@ -14,6 +14,10 @@ object OccurrenceSpec : EntitySpec("occurrence", "occurrence") {
     val completedAt = integer("completedAt", true)
     val pushed = json("pushed") { PushedJson.decodeOrNull(it) != null }
     val deleted = boolean(DELETED_FIELD)
+    val title = text("title", true)
+    val notes = text("notes", true)
+    val reminderMinutesBefore = integer("reminderMinutesBefore", true)
+    val targetMinutes = integer("targetMinutes", true)
 
     override fun acceptsId(entityId: String): Boolean = OccurrenceId.parseOrNull(entityId) != null
 

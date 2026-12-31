@@ -3,6 +3,8 @@ package com.kyle.planner.data
 import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.OccurrenceStatus
+import com.kyle.planner.domain.Pinned
+import com.kyle.planner.domain.SeriesValues
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.json.JsonArray
@@ -93,6 +95,11 @@ internal data class CoveredLine(
             put("offset", line.startDayOffset)
             put("sortKey", line.sortKey)
             put("completedAt", line.completedAt?.toEpochMilliseconds())
+            // the one-day values, as the columns hold them
+            line.values.title?.let { put("title", it) }
+            line.values.notes?.let { put("notes", it) }
+            line.values.reminder?.let { put("reminder", it.value ?: NONE_NUMBER) }
+            line.values.target?.let { put("target", it.value ?: NONE_NUMBER) }
         }
 
     companion object {
@@ -117,6 +124,13 @@ internal data class CoveredLine(
                     startDayOffset = covered.value("offset")?.intOrNull ?: 0,
                     sortKey = covered.text("sortKey").orEmpty(),
                     completedAt = covered.value("completedAt")?.longOrNull?.let { Instant.fromEpochMilliseconds(it) },
+                    values =
+                        SeriesValues(
+                            covered.text("title"),
+                            covered.text("notes"),
+                            reminder = covered.number("reminder"),
+                            target = covered.number("target"),
+                        ),
                 )
             return CoveredLine(from, line)
         }
@@ -126,6 +140,8 @@ internal data class CoveredLine(
 private fun JsonObject.value(name: String): JsonPrimitive? = (this[name] as? JsonPrimitive)?.takeUnless { it == JsonNull }
 
 private fun JsonObject.text(name: String): String? = value(name)?.takeIf { it.isString }?.content
+
+private fun JsonObject.number(name: String): Pinned<Int>? = value(name)?.intOrNull?.let { number -> Pinned(number.takeIf { it >= 0 }) }
 
 private fun JsonObject.flag(name: String): Boolean? = value(name)?.booleanOrNull
 

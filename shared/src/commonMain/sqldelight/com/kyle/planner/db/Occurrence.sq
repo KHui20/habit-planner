@@ -1,6 +1,7 @@
 import kotlin.Boolean;
 
 -- One line on a day; id = "itemId:yyyy-MM-dd" (D9).
+-- v4 (3.sqm) appended what this one day has instead of the series' values (D70): NULL = as the series; -1 = none.
 CREATE TABLE occurrence (
     id TEXT NOT NULL PRIMARY KEY,
     item_id TEXT NOT NULL,
@@ -14,7 +15,11 @@ CREATE TABLE occurrence (
     completed_at INTEGER,
     -- JSON list of the lines a move's placement pushed (PushedJson), kept on the MOVED line for "Undo move".
     pushed TEXT NOT NULL DEFAULT '[]',
-    deleted INTEGER AS Boolean NOT NULL DEFAULT 0
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0,
+    title TEXT,
+    notes TEXT,
+    reminder_minutes_before INTEGER,
+    target_minutes INTEGER
 );
 
 CREATE INDEX occurrence_date ON occurrence(date);

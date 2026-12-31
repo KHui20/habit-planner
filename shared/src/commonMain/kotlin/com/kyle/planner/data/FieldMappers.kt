@@ -9,6 +9,9 @@ import com.kyle.planner.domain.TimeEntry
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
+/** A period's or a day's number that says "none", where NULL means "as the item". */
+internal const val NONE_NUMBER = -1
+
 /** Synced fields of one entity: column -> JSON value, in column order. */
 typealias Fields = Map<Column, JsonElement>
 
@@ -57,7 +60,15 @@ fun Schedule.toFields(): Fields =
         ScheduleSpec.startDate to JsonPrimitive(startDate.toString()),
         ScheduleSpec.endDate to JsonPrimitive(endDate?.toString()),
         ScheduleSpec.deleted to JsonPrimitive(deleted),
-    )
+    ) +
+        listOfNotNull(
+            values.title?.let { ScheduleSpec.title to JsonPrimitive(it) },
+            values.notes?.let { ScheduleSpec.notes to JsonPrimitive(it) },
+            values.start?.let { ScheduleSpec.defaultStartTime to JsonPrimitive(it.value?.toString().orEmpty()) },
+            values.minutes?.let { ScheduleSpec.defaultMinutes to JsonPrimitive(it.value ?: NONE_NUMBER) },
+            values.reminder?.let { ScheduleSpec.reminderMinutesBefore to JsonPrimitive(it.value ?: NONE_NUMBER) },
+            values.target?.let { ScheduleSpec.targetMinutes to JsonPrimitive(it.value ?: NONE_NUMBER) },
+        )
 
 fun Occurrence.toFields(): Fields =
     linkedMapOf(
@@ -70,7 +81,13 @@ fun Occurrence.toFields(): Fields =
         OccurrenceSpec.completedAt to JsonPrimitive(completedAt?.toEpochMilliseconds()),
         OccurrenceSpec.pushed to PushedJson.encode(pushed),
         OccurrenceSpec.deleted to JsonPrimitive(deleted),
-    )
+    ) +
+        listOfNotNull(
+            values.title?.let { OccurrenceSpec.title to JsonPrimitive(it) },
+            values.notes?.let { OccurrenceSpec.notes to JsonPrimitive(it) },
+            values.reminder?.let { OccurrenceSpec.reminderMinutesBefore to JsonPrimitive(it.value ?: NONE_NUMBER) },
+            values.target?.let { OccurrenceSpec.targetMinutes to JsonPrimitive(it.value ?: NONE_NUMBER) },
+        )
 
 fun TimeEntry.toFields(): Fields =
     linkedMapOf(

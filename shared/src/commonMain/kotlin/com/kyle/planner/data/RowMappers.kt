@@ -6,8 +6,10 @@ import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.OccurrenceStatus
+import com.kyle.planner.domain.Pinned
 import com.kyle.planner.domain.Project
 import com.kyle.planner.domain.Schedule
+import com.kyle.planner.domain.SeriesValues
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.domain.TimeEntry
 import kotlinx.datetime.LocalDate
@@ -55,6 +57,15 @@ fun ScheduleRow.toDomainOrNull(): Schedule? {
         startDate = LocalDate.parse(start_date),
         endDate = end_date?.let { LocalDate.parse(it) },
         deleted = deleted,
+        values =
+            SeriesValues(
+                title,
+                notes,
+                default_start_time?.let { text -> Pinned(text.takeIf { it.isNotEmpty() }?.let { LocalTime.parse(it) }) },
+                default_minutes?.let { pinned(it) },
+                reminder_minutes_before?.let { pinnedReminder(it) },
+                target_minutes?.let { pinned(it) },
+            ),
     )
 }
 
@@ -71,7 +82,19 @@ fun OccurrenceRow.toDomain(): Occurrence =
         completedAt = completed_at?.let { Instant.fromEpochMilliseconds(it) },
         pushed = PushedJson.decodeOrNull(pushed) ?: emptyList(),
         deleted = deleted,
+        values =
+            SeriesValues(
+                title,
+                notes,
+                reminder = reminder_minutes_before?.let { pinnedReminder(it) },
+                target = target_minutes?.let { pinned(it) },
+            ),
     )
+
+private fun pinned(stored: Long): Pinned<Int> = Pinned(stored.takeIf { it >= 0 }?.toInt())
+
+private fun pinnedReminder(stored: Long): Pinned<Int> =
+    Pinned(stored.takeIf { it >= 0 }?.coerceAtMost(Item.MAX_REMINDER_MINUTES.toLong())?.toInt())
 
 /** The default (unstored) occurrence for an occurrence id. */
 fun virtualOccurrence(id: String): Occurrence {
