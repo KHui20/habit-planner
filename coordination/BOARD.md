@@ -184,13 +184,15 @@ Backlog; not ready to build. Kyle's request (2026-12-31 UTC):
 - Sort projects by overall project priority or subtask priority, and by due date.
 - Save the current view (the sorting of projects and tasks after Kyle adjusts it) so it stays.
 - Show priority as a graded colour highlight, not a High/Low tag: 10 red, 1 green, orange to yellow between.
+- No number on the highlight. Kyle picks the colour scheme from several, including greyscale.
 - A button returns to the saved default view. Manual reordering of projects and tasks still works after sorting.
 
 To agree before building:
 - Today priority is None/Low/Medium/High (`item.priority` 0-3) and is used by the Plan list and import. How existing values and import words map to 1-10 (data change, Kyle's approval).
 - A project's rank: its own priority, its highest subtask priority, or a choice between them; how priority and due date combine.
 - One saved view or several named ones; whether it includes manual order.
-- Proposal: show the number on the highlight too, so 1-10 is readable without telling red from green.
+- Whether the number appears while setting a priority (never on the highlight).
+- Which of the previewed schemes to include (traffic light, colour-blind friendly, reds, blues, greyscale) and the default.
 
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
