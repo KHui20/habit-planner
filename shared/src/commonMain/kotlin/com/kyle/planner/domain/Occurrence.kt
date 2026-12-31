@@ -19,4 +19,10 @@ data class Occurrence(
     val deleted: Boolean = false,
 ) {
     val id: String get() = OccurrenceId.of(itemId, date)
+
+    /**
+     * The user deleted this one day of a repeating item (D69). The row stays, so that the rule puts no new line there,
+     * and says it in `moved_to`: its own date, which no move writes. Everything else is as it was, for Restore.
+     */
+    val removed: Boolean get() = movedTo == date && status != OccurrenceStatus.MOVED
 }

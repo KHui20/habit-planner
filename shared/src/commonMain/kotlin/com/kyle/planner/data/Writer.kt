@@ -228,6 +228,12 @@ class Writer(
             for ((column, value) in fields) change(FieldKey(spec.entity, entityId, column.field), value)
         }
 
+        /** The winning value of every field of one entity, marks included. */
+        internal fun stored(
+            spec: EntitySpec,
+            entityId: String,
+        ): Map<String, JsonElement> = applier.storedValues(spec.entity, entityId)
+
         /** Logs [field], which is no column, for a row: only its clock holds it (see [UNDONE_FIELD], [DELETED_SINCE_FIELD]). */
         internal fun mark(
             spec: EntitySpec,

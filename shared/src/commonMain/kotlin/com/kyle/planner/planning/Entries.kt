@@ -12,9 +12,10 @@ object Entries {
         date: LocalDate,
     ): List<PlanEntry> {
         val stored = data.storedOn(date)
+        val removed = data.removedOn(date)
         val scheduled =
             data.items
-                .filter { !it.archived }
+                .filter { !it.archived && it.id !in removed }
                 .mapNotNull { item -> scheduleOn(data, item.id, date)?.let { item to it } }
         val fromSchedules =
             scheduled.map { (item, schedule) ->

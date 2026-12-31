@@ -46,6 +46,7 @@ object DayPlanner {
             progress(data, entry.item, entry.date),
             timer(data, entry.occurrence, now),
             quota,
+            Series.repeatsOn(data.schedulesByItem[entry.item.id].orEmpty(), entry.date),
         )
     }
 

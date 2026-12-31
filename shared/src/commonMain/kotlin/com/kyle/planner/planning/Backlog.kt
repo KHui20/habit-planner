@@ -3,6 +3,7 @@ package com.kyle.planner.planning
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.domain.OccurrenceStatus
+import com.kyle.planner.domain.Schedule
 import kotlinx.datetime.LocalDate
 
 /** The master list of unscheduled tasks (Plan tab) and the item detail page. */
@@ -15,11 +16,13 @@ object Backlog {
         val open = data.openOccurrences.mapTo(LinkedHashSet()) { it.itemId }
         val candidates =
             data.items.filter {
-                it.kind == ItemKind.TASK &&
-                    !it.archived &&
-                    data.schedulesByItem[it.id].isNullOrEmpty() &&
-                    it.id !in data.doneItemIds &&
-                    it.id !in open
+                if (it.kind != ItemKind.TASK || it.archived) return@filter false
+                val schedules = data.schedulesByItem[it.id].orEmpty()
+                if (schedules.isEmpty()) {
+                    it.id !in data.doneItemIds && it.id !in open
+                } else {
+                    repeatOver(data, it, schedules)
+                }
             }
         val order =
             compareByDescending<Item> { it.priority }
@@ -33,6 +36,22 @@ object Backlog {
                 .sortedWith(compareBy({ it.sortKey }, { it.id }))
         return (listOf(null) + projects).mapNotNull { project ->
             byProject[project?.id]?.let { items -> BacklogGroup(project, items.map { entry(data, it, today) }) }
+        }
+    }
+
+    /**
+     * A task whose repeat has ended is in the Plan list again (D69): the days of the series, ticked or missed, do not
+     * keep it out, only what is on a day after its end.
+     */
+    private fun repeatOver(
+        data: PlanningData,
+        item: Item,
+        schedules: List<Schedule>,
+    ): Boolean {
+        if (schedules.any { it.endDate == null } || item.doneOverride == true) return false
+        val last = schedules.mapNotNull { it.endDate }.max()
+        return data.occurrences.none {
+            it.itemId == item.id && it.date > last && !it.removed && it.status != OccurrenceStatus.SKIPPED
         }
     }
 

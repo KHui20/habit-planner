@@ -97,7 +97,9 @@ class DayService(
                     val source = result.source.copy(pushed = Lines.pushedBy(data, placement))
                     write.writeOccurrence(source)
                     write.stopTimersOn(data, source.id, clock.now())
-                    MoveResult.Moved(source, placement.created.single())
+                    val target = placement.created.single()
+                    write.noteCovered(target.id, from, data.removedOn(to)[itemId])
+                    MoveResult.Moved(source, target)
                 }
                 is MoveResult.Undone -> {
                     write.applyUndo(data, result.undo, clock.now())

@@ -81,8 +81,11 @@ object DayEdits {
         date: LocalDate,
     ): UndoMove? {
         val source = Entries.of(data, itemId, date)?.takeIf { it.occurrence.status == OccurrenceStatus.MOVED }
-        val target = source?.occurrence?.movedTo?.let { Entries.of(data, itemId, it) }
-        val targetUntouched = target == null || target.occurrence.status == OccurrenceStatus.OPEN
+        val movedTo = source?.occurrence?.movedTo
+        val target = movedTo?.let { Entries.of(data, itemId, it) }
+        // one deleted on the new day is not brought back by the way
+        val deleted = movedTo != null && itemId in data.removedOn(movedTo)
+        val targetUntouched = !deleted && (target == null || target.occurrence.status == OccurrenceStatus.OPEN)
         if (source == null || !targetUntouched) return null
         val was = if (source.occurrence.completedAt == null) OccurrenceStatus.OPEN else OccurrenceStatus.DONE
         val reopened = source.occurrence.copy(status = was, movedTo = null, pushed = emptyList())
@@ -131,6 +134,8 @@ object DayEdits {
         only: String? = null,
     ): List<Occurrence> {
         val onTarget = Entries.on(data, to).filter { it.isPlanned }.mapTo(LinkedHashSet()) { it.item.id }
+        // Copy day and week leave a day alone that the item was deleted from; "Copy to…" of one item puts it back
+        if (only == null) onTarget += data.removedOn(to).keys
         return Entries
             .on(data, from)
             .filter { it.isPlanned && !it.item.archived && it.item.id !in onTarget && (only == null || it.item.id == only) }

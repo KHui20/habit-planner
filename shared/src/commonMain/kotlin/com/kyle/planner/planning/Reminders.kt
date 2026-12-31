@@ -168,7 +168,7 @@ object Reminders {
                 if (line != null) {
                     !line.deleted && line.status == OccurrenceStatus.OPEN
                 } else {
-                    Entries.scheduleOn(data, itemId, date) != null
+                    itemId !in data.removedOn(date) && Entries.scheduleOn(data, itemId, date) != null
                 }
             item == null || item.deleted || !open
         }

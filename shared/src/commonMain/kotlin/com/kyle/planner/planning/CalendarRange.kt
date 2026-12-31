@@ -9,13 +9,20 @@ import kotlinx.datetime.LocalTime
 /** Why a line is only shown when asked for ("Show moved", "Show deleted", D25). */
 enum class Ghost {
     MOVED,
+
+    /** The item is in the trash. */
     DELETED,
+
+    /** This day of a repeating item was deleted (D69). */
+    REMOVED,
 }
 
 /** The rows of the items in the trash, as [data] whose items are those, and the day each of them was deleted. */
 data class DeletedRows(
     val data: PlanningData,
     val deletedOn: Map<String, LocalDate>,
+    /** The days of live items that were deleted and can be restored. */
+    val removed: List<PlanEntry> = emptyList(),
 )
 
 /** One item on a calendar day. */
@@ -96,7 +103,9 @@ object CalendarPlanner {
                 .map { CalendarLine(it.item, it.occurrence) },
             completion,
             if (date < today) completionDot(completion) else loadDot(load),
-            ghosts(moved, Ghost.MOVED, dayStart) + ghosts(deletedOn(deleted, date), Ghost.DELETED, dayStart),
+            ghosts(moved, Ghost.MOVED, dayStart) +
+                ghosts(deletedOn(deleted, date), Ghost.DELETED, dayStart) +
+                ghosts(deleted?.removed.orEmpty().filter { it.date == date }, Ghost.REMOVED, dayStart),
         )
     }
 

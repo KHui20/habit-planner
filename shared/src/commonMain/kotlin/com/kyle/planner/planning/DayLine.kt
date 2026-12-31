@@ -15,6 +15,8 @@ data class DayLine(
     val progress: Progress?,
     val timer: TimerState,
     val quota: Quota?,
+    /** The item has a Repeat setting as seen from this day: deleting asks which days (D69). */
+    val repeats: Boolean = false,
 ) {
     val status: OccurrenceStatus get() = occurrence.status
     val start: LocalTime? get() = occurrence.plannedStart

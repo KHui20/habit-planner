@@ -77,6 +77,8 @@ class ImportService(
             .selectForItem(itemId)
             .executeAsList()
             .map { it.toDomain() }
+            // a deleted day is not ticked or unticked by a file
+            .filterNot { it.removed }
 
     private fun ImportPlan.writeTo(write: Tx) {
         restoredProjects.forEach { id -> write.projects.update(id) { it.copy(deleted = false) } }

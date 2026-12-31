@@ -134,7 +134,12 @@ class PlanningStore(
                     key.second to LogicalDay.of(Instant.fromEpochMilliseconds(wall), zone, settings.dayStart)
                 }.toMap()
         val data = PlanningData(items, emptyList(), schedules, occurrences, emptyList(), emptySet(), emptyList(), settings, emptyList())
-        return DeletedRows(data, deletedOn)
+        val live = planner.items.loadDisplayTree().associateBy { it.id }
+        val removed =
+            RemovedLines(db)
+                .restorable(from, to, planner.writer.now().toEpochMilliseconds())
+                .mapNotNull { line -> live[line.itemId]?.let { PlanEntry(it, line, true, null) } }
+        return DeletedRows(data, deletedOn, removed)
     }
 
     /** A fresh [loadRange] after every change to the items, schedules, occurrences or settings. */

@@ -87,9 +87,11 @@ object Stats {
         val current = today.isoWeekStart()
         var count = 0
         for (week in generateSequence(current) { it.minus(DAYS_PER_WEEK, DateTimeUnit.DAY) }.takeWhile { it >= earliest }) {
-            if (doneInWeek(data, item.id, week) >= n) {
+            // deleted days do not count against the week: it cannot ask for more days than are left (D69)
+            val target = minOf(n, DAYS_PER_WEEK - week.datesTo(week.isoWeekEnd()).count { item.id in data.removedOn(it) })
+            if (target > 0 && doneInWeek(data, item.id, week) >= target) {
                 count++
-            } else if (week < current) {
+            } else if (target > 0 && week < current) {
                 break
             }
         }

@@ -1,10 +1,13 @@
 package com.kyle.planner.planning
 
+import com.kyle.planner.data.COVERED_FIELD
+import com.kyle.planner.data.CoveredLine
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.Tx
 import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.importing.ImportService
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonNull
 import kotlin.time.Instant
 
 /** The planning services over one [Planner]; the UI talks to these, never to tables. */
@@ -13,6 +16,7 @@ class Planning(
 ) {
     private val store = PlanningStore(planner)
     val days = DayService(planner, store)
+    val series = SeriesService(planner, store)
     val timeline = TimelineService(planner, store)
     val backlog = BacklogService(planner, store)
     val copy = CopyService(planner, store)
@@ -50,9 +54,35 @@ fun Tx.applyUndo(
     writeOccurrence(undo.restored)
     undo.targetRemoval?.let {
         stopTimersOn(data, it.occurrence.id, now)
-        remove(it)
+        val covered = coveredLine(it.occurrence.id, undo.restored.date)
+        if (covered == null) remove(it) else writeOccurrence(covered)
     }
     undo.restores.forEach { writeOccurrence(it) }
+}
+
+/** The removed line the move from [from] wrote over at [id], if it did. */
+private fun Tx.coveredLine(
+    id: String,
+    from: LocalDate,
+): Occurrence? =
+    occurrences
+        .marked(id, COVERED_FIELD)
+        ?.let { CoveredLine.decodeOrNull(id, it) }
+        ?.takeIf { it.from == from }
+        ?.line
+
+/** Notes what the line moved from [from] to [id] wrote over ([under]), for "Undo move". */
+fun Tx.noteCovered(
+    id: String,
+    from: LocalDate,
+    under: Occurrence?,
+) {
+    if (under != null) {
+        occurrences.mark(id, COVERED_FIELD, CoveredLine(from, under).encode())
+    } else if (coveredLine(id, from) != null) {
+        // left from an earlier move: there is nothing under this one
+        occurrences.mark(id, COVERED_FIELD, JsonNull)
+    }
 }
 
 /** Stops every running timer on [occurrenceId] at [now]. */
