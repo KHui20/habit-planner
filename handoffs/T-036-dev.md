@@ -1,9 +1,7 @@
-# T-036 — Dev handoff (round 1)
+# T-036 — Dev handoff (round 2)
 
-Branch: `t-035-series-delete` · Gate: **red**, only because of 22 Tester tests that assume schema 3 (below).
-Run as the gate's board check plus `./gradlew check --rerun-tasks --continue`: 859 tests, 22 failed, 4 skipped; lint,
-detekt and compile tasks pass. Release build, dex check (0 missing), signer (`2029dbde…ae74`) and version
-(0.3.0 / 5) pass.
+Branch: `t-035-series-delete` · Gate: **green** (`bash scripts/gate.sh`: 895 desktop tests, 4 skipped, 187 Android host tests, 0 failed; lint and detekt pass).
+Release build, dex check (0 missing), signer (`2029dbde…ae74`) and version (0.3.0 / 5) pass.
 
 ## Schema v4 (`3.sqm`, additive only)
 Ten nullable columns, added by `ALTER TABLE ... ADD COLUMN` and appended at the end of the two `CREATE TABLE`s. No
@@ -70,17 +68,6 @@ Golden databases: `v3-data` (written by the v3 code before the migration existed
 - After a repeat has ended, or once the item is set to "Once", edits work as before; past days keep what was set on
   their periods.
 
-## Tester tests that need updating (not edited by me)
-They assume schema version 3 or the v3 column lists:
-`TesterSchemaMigrationTest` (6), `TesterV3MigrationTest` (5), `TesterRecoveryAttackTest` (9),
-`TesterMigrationSafetyTest` (1), `TesterProjectListTest` (1).
-To check that nothing else hides behind them, I ran copies (outside the repo) with the version set to 4 and the new
-columns listed: all passed except three assertions my mechanical edit itself broke (a v3 database built with v4
-columns; `SELECT *` rows now ending in NULLs; the unmigrated v3 fixture asked for v4 columns).
-
-Developer tests changed: `SchemaFromApkTest`, `QueriesFromApkTest` (also covers the two `WHERE` clauses T-035 added),
-`MigrationTest`, `GoldenV3MigrationTest`.
-
 ## How to run
 ```
 bash scripts/gate.sh
@@ -102,13 +89,25 @@ Install over the old app, do not uninstall. First check your items, ticks and re
 7. Set the reminder to 5 minutes before, "This one". Only today reminds.
 8. Change Repeat: only "This and following" and "All in series" are offered.
 9. An item without Repeat: change its time and name. No question appears.
+10. On a repeating item's page, type notes and turn the phone before leaving the field: the text is still there. Press
+    Back: the question appears. Turn the phone again: it is still there. Cancel.
+11. Type a new name, press Done, press Home, open other apps, come back: the question is still waiting.
+12. Type notes, then swipe the app away without answering: the old notes are there.
+13. Before installing, note some ticked days and the Stats totals; after installing, they are the same.
 
 ## Addressed from previous test report
-- none
+5. **Typed name or notes lost on rotation.** Two causes: the waiting question lived only in memory, and the field's
+   saved state was the same object the leaving screen still changed. The question is now saved with the screen's state
+   (ui/TypedText.kt `rememberUiActions`) and the field saves copies (ui/AskField.kt). Both go through Android's saved
+   instance state, so they also survive Android ending the app in the background. Nothing is written to the database
+   before the question is answered. Test: `SeriesChangeUiTest.aQuestionThatOutlivedTheScreen...` and the Tester's
+   rotation tests.
 
 ## Known limits / follow-ups
-- A typed name or notes on a repeating item is not saved until the question is answered. If Android ends the app, or
-  the screen is rotated while the question is open, the typed text is dropped; nothing stored changes.
+- A typed name or notes on a repeating item is not saved until the question is answered. Swiping the app away (or
+  restarting the phone) still discards it; nothing stored changes.
+- After a rotation the pop-up is back with "This one" selected again.
+- The other pop-ups (time, reminder, timer target, repeat) still close on rotation; nothing is changed by that.
 - A repeating item's page shows a cascaded start as that day's time.
 - `TesterCalendarUiTest.fromPlanListUsesTheDate...` failed once in one of my full runs ("dayFab opened no quick add"),
   then passed three times alone and in the final run. It looks timing-dependent.

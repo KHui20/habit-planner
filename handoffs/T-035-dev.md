@@ -1,12 +1,12 @@
-# T-035 — Dev handoff (round 1)
+# T-035 — Dev handoff (round 2)
 
-Branch: `t-035-series-delete` · Gate: run once at the end with T-036 (result in handoffs/T-036-dev.md)
+Branch: `t-035-series-delete` · Gate: green, run once for T-035 and T-036 (details in handoffs/T-036-dev.md)
 
 ## How a deleted day is stored (no schema change)
 A deleted day keeps its occurrence row with `moved_to` = its own date, a value no move writes. Status, ticks, times
 and sort key stay, so Undo, Redo and Restore give back exactly what was there. A `removed` entry in
 `field_clock`/`change_log` (not a column) records when it was deleted, whether there was a stored line before, and,
-for "This and following", the schedules it ended. 0.2.1 opening this database would show such a line again (no crash).
+for "This and following", the schedules it ended. Undo and Redo put that entry back with the rows. 0.2.1 opening this database would show such a line again (no crash).
 
 ## Acceptance criteria → implementation
 Paths are under `shared/src/commonMain/kotlin/com/kyle/planner/`. Tests: `S` = SeriesServiceTest, `R` =
@@ -70,14 +70,51 @@ Install over the old app, do not uninstall. Check that your items and ticks are 
 7. "Delete…" again on today, "All in series". It is gone from every day; Restore it from "Show deleted".
 8. Start the timer on a repeating item, then delete "This one": the timer stops and its notification clears.
 9. A task without a repeat still shows "Remove from day".
+10. New repeating task. Tick a day three days ahead. On today, "Delete…", "This and following"; Restore. "Delete…",
+    "This one"; press Undo twice. Restore on today: every later day is back, the tick included.
+11. Give a task a daily repeating subtask. Tick it yesterday and today, delete yesterday with "This one", then untick
+    the subtask's box on the parent's page. Today is unticked; yesterday stays deleted.
+12. "This and following" seven days ahead, then "This and following" three days ahead. Restore the later one first,
+    then the earlier: the repeat runs on every day.
 
 ## Addressed from previous test report
-- none
+Paths under `shared/src/commonMain/kotlin/com/kyle/planner/`. New developer tests: `planning/SeriesRestoreTest`.
+
+1. **Undo did not revert the `removed` mark.** Marks are no columns, so the undo history did not hold them. It now
+   records each mark a change writes (`removed`, and the move's `covered`, which had the same hole) and Undo and Redo
+   put it back (data/History.kt, data/RowStates.kt, data/Writer.kt, data/Replay.kt). A mark that is put back carries
+   the date of the original delete (`since`), so the 30 days do not restart.
+2. **Unticking a repeating subtask revived deleted days.** `setDoneLines` now leaves deleted days out, and
+   `DayEdits.status` refuses any tick or skip on a deleted day, so no other caller can write over one.
+3. **Two "following" deletes restored in the other order.** A delete cut again by a later one still counts as intact
+   (planning/SeriesCuts.kt). Restoring it brings back its own days in a second period, and the days between stay
+   deleted until their own Restore. Tested in all six orders of three deletes, with Undo and Redo. A repeat set since
+   still takes the old one's place.
+4. **Restored single day showed a later name.** With no period left over the day, Restore writes the values of the
+   period it was in onto the day (planning/SeriesService.kt, `RemovedLines.valuesAt`).
+
+### Every writer of day rows, checked for writing over or reviving a deleted day
+| Writer | Deleted day |
+|---|---|
+| Tick, untick, skip (`DayService.setStatus`: List, Calendar, row menu, subtask box) | **fixed**: refused; the subtask box shows "This was deleted from this day. Add it to the day again to tick it" |
+| Subtask untick across all done days (`setDoneLines`) | **fixed**: deleted days are not in the list |
+| Edit time, drag, resize, reorder, cascade (`TimelineService`, `Timeline`) | only lines that are shown |
+| Scoped changes (`SeriesEditService.change`, `SeriesEdits`) | deleted lines skipped; "This one" needs a shown line |
+| New Repeat (`setRule`: drops old-rule lines; `reopenCut`) | dropped lines exclude deleted ones; reopening days taken by "following" is the existing, intended rule |
+| Import (ticks, names, notes) | ticks skip deleted days; a new name or notes clears day values but leaves the day deleted |
+| Copy day / week, "Remove from day" | leave it alone |
+| "Add to day", "Copy to..." of that item, a move onto the day | bring the day back on purpose, as before; Undo move puts the delete back |
+| Undo move | refused if the line was deleted on the new day |
+| Undo / Redo, Restore, the deletes themselves | by design |
+| Timer, "Log time" | write time entries only, never the day row |
 
 ## Known limits / follow-ups
+- A subtask that was deleted from the day shown cannot be ticked from the parent's page for that day (message
+  above). After "This and following" that includes today; "Add to today" then tick.
 - A deleted day that is not restored stays in the database until the item itself is erased; only Restore expires.
 - "Delete…" on a day the item is not on (item page opened from Plan) with "This one" says there is nothing to delete.
 - Restore text on a calendar ghost mentions later days also when only that day will come back (after a new repeat).
 
 ## OPEN QUESTIONS
 - Is it fine that a task set back to "Once" now shows in Plan again?
+- Ticking a subtask on a day it was deleted from is refused with a message. Should the tick bring the day back instead?
