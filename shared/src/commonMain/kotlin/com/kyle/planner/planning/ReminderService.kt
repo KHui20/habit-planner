@@ -73,7 +73,7 @@ class ReminderService(
             plan.set.forEach(alarms::set)
             registry.save(plan.set + plan.keep)
             // with no reminder switched on there is nothing to wake up for
-            if (data.items.any { it.reminderMinutesBefore != null }) alarms.setTopUp(now + TOP_UP) else alarms.cancelTopUp()
+            if (data.items.any { data.reminds(it) }) alarms.setTopUp(now + TOP_UP) else alarms.cancelTopUp()
         }
     }
 

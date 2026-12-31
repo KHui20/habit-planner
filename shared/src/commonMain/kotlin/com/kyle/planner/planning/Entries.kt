@@ -20,17 +20,18 @@ object Entries {
         val fromSchedules =
             scheduled.map { (item, schedule) ->
                 val occurrence = stored[item.id]
+                val shown = data.itemOn(item, date, occurrence)
                 if (occurrence != null) {
-                    PlanEntry(item, occurrence, true, schedule)
+                    PlanEntry(shown, occurrence, true, schedule)
                 } else {
-                    PlanEntry(item, virtual(item, date), false, schedule)
+                    PlanEntry(shown, virtual(data, item, date), false, schedule)
                 }
             }
         val scheduledIds = scheduled.mapTo(LinkedHashSet()) { it.first.id }
         val unscheduled =
             stored.values
                 .filter { it.itemId !in scheduledIds }
-                .mapNotNull { occ -> data.itemsById[occ.itemId]?.let { PlanEntry(it, occ, true, null) } }
+                .mapNotNull { occ -> data.itemsById[occ.itemId]?.let { PlanEntry(data.itemOn(it, date, occ), occ, true, null) } }
         return fromSchedules + unscheduled
     }
 
@@ -46,15 +47,19 @@ object Entries {
         date: LocalDate,
     ): Schedule? = data.schedulesByItem[itemId]?.firstOrNull { Recurrences.occursOn(it, date) }
 
-    /** The not-yet-stored occurrence of a scheduled item: only its default time frame. */
+    /** The not-yet-stored occurrence of a scheduled item: only the default time frame it has on that day. */
     fun virtual(
+        data: PlanningData,
         item: Item,
         date: LocalDate,
-    ): Occurrence = Occurrence(item.id, date, plannedStart = item.defaultStartTime, plannedMinutes = item.defaultMinutes)
+    ): Occurrence {
+        val shown = data.itemOn(item, date, null)
+        return Occurrence(item.id, date, plannedStart = shown.defaultStartTime, plannedMinutes = shown.defaultMinutes)
+    }
 
     fun storedEntry(
         data: PlanningData,
         item: Item,
         occurrence: Occurrence,
-    ): PlanEntry = PlanEntry(item, occurrence, true, scheduleOn(data, item.id, occurrence.date))
+    ): PlanEntry = PlanEntry(data.itemOn(item, occurrence.date, occurrence), occurrence, true, scheduleOn(data, item.id, occurrence.date))
 }

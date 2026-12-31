@@ -65,13 +65,26 @@ object Backlog {
             (data.childrenByParent[itemId] ?: emptyList())
                 .sortedWith(compareBy({ it.sortKey }, { it.id }))
                 .map { ChildLine(it, isDone(data, it, date), DayPlanner.progress(data, it, date)) }
+        val schedules = (data.schedulesByItem[itemId] ?: emptyList()).sortedBy { it.startDate }
+        val line = Entries.of(data, itemId, date)?.takeIf { it.isPlanned }
+        var shown = item
+        if (Series.repeatsOn(schedules, date)) {
+            shown = data.itemOn(item, date, line?.occurrence)
+            // the time of the day looked at; a ticked day keeps its own, so there the series' time is shown
+            if (line != null && line.occurrence.status != OccurrenceStatus.DONE) {
+                val occurrence = line.occurrence
+                shown = shown.copy(defaultStartTime = occurrence.plannedStart, defaultMinutes = occurrence.plannedMinutes)
+            }
+        }
         return ItemDetail(
             item,
             DayPlanner.breadcrumb(data, item),
             DayPlanner.progress(data, item, date),
             children,
-            (data.schedulesByItem[itemId] ?: emptyList()).sortedBy { it.startDate },
+            schedules,
             isDone(data, item, date),
+            shown,
+            line != null,
         )
     }
 

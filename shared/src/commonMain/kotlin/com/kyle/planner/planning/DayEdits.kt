@@ -30,7 +30,7 @@ object DayEdits {
     ): Occurrence {
         require(status != OccurrenceStatus.MOVED) { "use moveToDate to move an occurrence" }
         checkNotMoved(data, item.id, date)
-        val base = Entries.of(data, item.id, date)?.occurrence ?: Entries.virtual(item, date)
+        val base = Entries.of(data, item.id, date)?.occurrence ?: Entries.virtual(data, item, date)
         return base.copy(
             status = status,
             movedTo = null,
@@ -62,7 +62,10 @@ object DayEdits {
                 MoveResult.Moved(
                     // completed_at stays on a ticked line: it is how Undo move knows to tick it again (D51)
                     source.occurrence.copy(status = OccurrenceStatus.MOVED, movedTo = to),
-                    Lines.copyTo(source.occurrence, to).let { if (frame == null) it else it.at(frame) },
+                    // it is the same line on another day, so what it had of its own goes along
+                    Lines.copyTo(source.occurrence, to).copy(values = source.occurrence.values).let {
+                        if (frame == null) it else it.at(frame)
+                    },
                 )
         }
     }
@@ -109,7 +112,8 @@ object DayEdits {
                 .filter { it.isPlanned && it.occurrence.plannedStart == null }
                 .maxOfOrNull { it.sortKey }
         val sortKey = SortKeys.between(lastKey, null) ?: item.sortKey
-        return Lines.create(item.id, date, frame ?: TimeFrame(item.defaultStartTime, item.defaultMinutes), sortKey)
+        val shown = data.itemOn(item, date)
+        return Lines.create(item.id, date, frame ?: TimeFrame(shown.defaultStartTime, shown.defaultMinutes), sortKey)
     }
 
     /** Removing a scheduled line skips it for that day; removing an ad-hoc line tombstones it. */

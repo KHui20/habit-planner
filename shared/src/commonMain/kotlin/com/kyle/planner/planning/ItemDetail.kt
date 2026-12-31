@@ -10,4 +10,8 @@ data class ItemDetail(
     val children: List<ChildLine>,
     val schedules: List<Schedule>,
     val done: Boolean,
+    /** [item] as it is on the day looked at: what a repeating item's page shows and edits. */
+    val shown: Item = item,
+    /** The item has a line on that day that "This one" could change. */
+    val onDay: Boolean = false,
 )

@@ -50,7 +50,7 @@ class BacklogService(
             val (from, to) = weekOf(date)
             val data = store.load(from, to)
             val item = requireNotNull(data.itemsById[itemId]) { "no live item $itemId" }
-            DayEdits.addition(data, item, date, frame(item, start, minutes, startDayOffset))?.let {
+            DayEdits.addition(data, item, date, frame(data.itemOn(item, date), start, minutes, startDayOffset))?.let {
                 write.createPlaced(data, date, listOf(it)).created.single()
             }
         }

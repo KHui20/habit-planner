@@ -32,5 +32,22 @@ object Series {
             .filter { !it.deleted && it.reaches(date) }
             .map { if (it.startDate >= date) it.copy(deleted = true) else it.copy(endDate = date.minus(1, DateTimeUnit.DAY)) }
 
+    /**
+     * [schedules] with the one running over [date] cut in two there. The later part keeps the id, so that what names
+     * the series' end (a "this and following" delete) still finds it; the earlier part is new.
+     */
+    fun splitAt(
+        schedules: List<Schedule>,
+        date: LocalDate,
+        newId: () -> String,
+    ): List<Schedule> =
+        schedules.filter { !it.deleted }.flatMap {
+            if (it.startDate < date && it.reaches(date)) {
+                listOf(it.copy(id = newId(), endDate = date.minus(1, DateTimeUnit.DAY)), it.copy(startDate = date))
+            } else {
+                listOf(it)
+            }
+        }
+
     private fun Schedule.reaches(date: LocalDate): Boolean = endDate.let { it == null || it >= date }
 }

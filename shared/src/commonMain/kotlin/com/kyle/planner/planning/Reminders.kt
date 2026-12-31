@@ -140,7 +140,7 @@ object Reminders {
         max: Int = MAX_ALARMS,
     ): List<Reminder> {
         // only items that remind are walked through the days
-        val reminding = data.copy(items = data.items.filter { it.reminderMinutesBefore != null })
+        val reminding = data.copy(items = data.items.filter { data.reminds(it) })
         if (reminding.items.isEmpty()) return emptyList()
         val (from, to) = window(data.settings, now, zone)
         return from

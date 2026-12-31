@@ -85,7 +85,7 @@ class SeriesService(
             // the day it was chosen on holds the record for Restore, whether or not there was a line on it
             val onDay = rows.firstOrNull { it.date == date }
             val virtual = onDay == null || (onDay.removed && removed.mark(onDay.id)?.virtual == true)
-            write.hide(onDay ?: Entries.virtual(item, date), RemovedMark(virtual, date, cut))
+            write.hide(onDay ?: Entries.virtual(data, item, date), RemovedMark(virtual, date, cut))
             lines.filter { it.date != date }.forEach { write.hide(it, RemovedMark(virtual = false, from = date)) }
             true
         }

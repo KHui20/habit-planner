@@ -4,8 +4,11 @@ import com.kyle.planner.data.Planner
 import com.kyle.planner.data.Tx
 import com.kyle.planner.data.gone
 import com.kyle.planner.data.toDomain
+import com.kyle.planner.data.toDomainOrNull
+import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.OccurrenceStatus
+import com.kyle.planner.domain.SeriesValues
 import com.kyle.planner.planning.DoneState
 import com.kyle.planner.planning.SortKeys
 import kotlinx.coroutines.withContext
@@ -85,7 +88,7 @@ class ImportService(
         restoredItems.forEach { id -> write.items.update(id) { it.copy(deleted = false) } }
         add(write)
         changedProjects.forEach { (id, change) -> write.projects.update(id, change) }
-        changedItems.forEach { (id, change) -> write.items.update(id, change) }
+        changedItems.forEach { (id, change) -> write.update(id, change) }
         flip(write, flippedLines)
     }
 
@@ -105,6 +108,37 @@ class ImportService(
                 .maxOfOrNull { it.sort_key }
         val itemKeys = keysAfter(lastItem, newItems.size)
         newItems.forEachIndexed { i, item -> write.items.create(item.copy(sortKey = itemKeys[i])) }
+    }
+
+    /** A name or notes from the file hold for every day: what periods and days had of their own goes (D40, D70). */
+    private fun Tx.update(
+        id: String,
+        change: (Item) -> Item,
+    ) {
+        var before: Item? = null
+        val after =
+            items.update(id) {
+                before = it
+                change(it)
+            }
+        val old = before ?: return
+        if (after == null) return
+        val changed =
+            SeriesValues(
+                title = after.title.takeIf { it != old.title },
+                notes = after.notes.takeIf { it != old.notes },
+            )
+        if (changed.isEmpty) return
+        db.scheduleQueries
+            .selectForItem(id)
+            .executeAsList()
+            .mapNotNull { it.toDomainOrNull() }
+            .forEach { period -> schedules.update(period.id) { it.copy(values = it.values.without(changed)) } }
+        db.occurrenceQueries
+            .selectForItem(id)
+            .executeAsList()
+            .map { it.toDomain() }
+            .forEach { line -> occurrences.update(id, line.date) { it.copy(values = it.values.without(changed)) } }
     }
 
     private fun flip(

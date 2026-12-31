@@ -30,6 +30,8 @@ data class CalendarLine(
     val item: Item,
     val occurrence: Occurrence,
     val ghost: Ghost? = null,
+    /** The item has a Repeat setting as seen from this day: a change to its time asks which days (D70). */
+    val repeats: Boolean = false,
 ) {
     val status: OccurrenceStatus get() = occurrence.status
 }
@@ -97,15 +99,15 @@ object CalendarPlanner {
             date,
             timed
                 .sortedWith(compareBy({ TimeMath.startMinute(it.occurrence, dayStart) }, { it.sortKey }, { it.item.id }))
-                .map { CalendarLine(it.item, it.occurrence) },
+                .map { calendarLine(data, it) },
             untimed
                 .sortedWith(compareBy({ it.sortKey }, { it.item.id }))
-                .map { CalendarLine(it.item, it.occurrence) },
+                .map { calendarLine(data, it) },
             completion,
             if (date < today) completionDot(completion) else loadDot(load),
             ghosts(moved, Ghost.MOVED, dayStart) +
                 ghosts(deletedOn(deleted, date), Ghost.DELETED, dayStart) +
-                ghosts(deleted?.removed.orEmpty().filter { it.date == date }, Ghost.REMOVED, dayStart),
+                ghosts(removedOn(data, deleted, date), Ghost.REMOVED, dayStart),
         )
     }
 
@@ -123,6 +125,25 @@ object CalendarPlanner {
             entry.isPlanned && (entry.stored || (last != null && date <= last))
         }
     }
+
+    private fun calendarLine(
+        data: PlanningData,
+        entry: PlanEntry,
+    ): CalendarLine {
+        val repeats = Series.repeatsOn(data.schedulesByItem[entry.item.id].orEmpty(), entry.date)
+        return CalendarLine(entry.item, entry.occurrence, repeats = repeats)
+    }
+
+    private fun removedOn(
+        data: PlanningData,
+        deleted: DeletedRows?,
+        date: LocalDate,
+    ): List<PlanEntry> =
+        deleted
+            ?.removed
+            .orEmpty()
+            .filter { it.date == date }
+            .map { it.copy(item = data.itemOn(it.item, date, it.occurrence)) }
 
     private fun ghosts(
         entries: List<PlanEntry>,

@@ -17,6 +17,7 @@ class Planning(
     private val store = PlanningStore(planner)
     val days = DayService(planner, store)
     val series = SeriesService(planner, store)
+    val seriesEdits = SeriesEditService(planner, store)
     val timeline = TimelineService(planner, store)
     val backlog = BacklogService(planner, store)
     val copy = CopyService(planner, store)
