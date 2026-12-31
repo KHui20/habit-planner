@@ -68,18 +68,23 @@ private typealias Tables = Map<String, List<Map<String, String?>>>
 class TesterGoldenDatabaseTest {
     private val current = PlannerDatabase.Schema.version
 
-    private fun fixtureBytes(version: Long): ByteArray =
+    /** A further fixture of an old version: v3 with something in every column v3 added (T-036). */
+    private val extras = mapOf("v3-data" to 3L)
+
+    private val fixtures get() = (1..current).associateBy { "v$it" } + extras
+
+    private fun fixtureBytes(name: String): ByteArray =
         assertNotNull(
-            javaClass.classLoader.getResource("golden/v$version/$DB"),
-            "no golden database for schema v$version; see golden/README.md",
+            javaClass.classLoader.getResource("golden/$name/$DB"),
+            "no golden database $name; see golden/README.md",
         ).readBytes()
 
-    private fun copyOfFixture(version: Long): Path =
+    private fun copyOfFixture(name: String): Path =
         Files
-            .createTempDirectory("golden-v$version")
+            .createTempDirectory("golden-$name")
             .also { it.toFile().deleteOnExit() }
             .resolve(DB)
-            .also { Files.write(it, fixtureBytes(version)) }
+            .also { Files.write(it, fixtureBytes(name)) }
 
     private fun tables(file: Path): Tables =
         JdbcSqliteDriver("jdbc:sqlite:$file").let { driver ->
@@ -120,9 +125,9 @@ class TesterGoldenDatabaseTest {
 
     @Test
     fun everyGoldenDatabaseOpensThroughTheRealFactoryWithEveryOldRowUnchangedAndABackupWhenMigrated() {
-        for (version in 1..current) {
-            val file = copyOfFixture(version)
-            assertEquals(version, userVersion(file), "golden/v$version has the wrong user_version")
+        for ((name, version) in fixtures) {
+            val file = copyOfFixture(name)
+            assertEquals(version, userVersion(file), "golden/$name has the wrong user_version")
             val before = tables(file)
             assertEquals(11, before.size, "v$version: $before")
             for (table in before.keys - "peer_cursor") assertTrue(before.getValue(table).isNotEmpty(), "v$version: $table is empty")
@@ -133,22 +138,28 @@ class TesterGoldenDatabaseTest {
             val after = tables(file)
             for ((table, rows) in before) {
                 val kept = after.getValue(table).map { row -> row.filterKeys { it in rows.firstOrNull().orEmpty() } }
-                assertEquals(rows, kept, "v$version -> v$current changed $table")
+                assertEquals(rows, kept, "$name -> v$current changed $table")
+                val added = after.getValue(table).map { row -> row.filterKeys { it !in rows.firstOrNull().orEmpty() } }
+                // v1 had no occurrence.pushed: 1.sqm gives it its default
+                assertTrue(
+                    added.all { row -> row.all { (column, value) -> value == null || (column == "pushed" && value == "[]") } },
+                    "$name: a new column of $table is not NULL",
+                )
             }
             if (version < current) {
                 assertEquals(listOf(DB, "$DB.bak-v$version"), files(file), "backup made, marker removed")
-                assertContentEquals(fixtureBytes(version), Files.readAllBytes(file.resolveSibling("$DB.bak-v$version")))
+                assertContentEquals(fixtureBytes(name), Files.readAllBytes(file.resolveSibling("$DB.bak-v$version")))
             } else {
                 assertEquals(listOf(DB), files(file), "an up-to-date database gets no backup")
-                assertContentEquals(fixtureBytes(version), Files.readAllBytes(file), "opening must not rewrite it")
+                assertContentEquals(fixtureBytes(name), Files.readAllBytes(file), "opening must not rewrite it")
             }
         }
     }
 
     @Test
     fun aFailedUpgradeOfAGoldenDatabaseIsPutBackByteForByte() {
-        for (version in 1 until current) {
-            val file = copyOfFixture(version)
+        for ((name, _) in fixtures.filterValues { it < current }) {
+            val file = copyOfFixture(name)
             val failing =
                 JvmDriverFactory(file) { driver, from, to ->
                     PlannerDatabase.Schema.migrate(driver, from, to)
@@ -157,7 +168,7 @@ class TesterGoldenDatabaseTest {
                 }
             val failure = assertFailsWith<MigrationFailedException> { failing.create() }
             assertEquals(MigrationOutcome.RESTORED, failure.outcome)
-            assertContentEquals(fixtureBytes(version), Files.readAllBytes(file))
+            assertContentEquals(fixtureBytes(name), Files.readAllBytes(file))
             assertFalse(Files.exists(file.resolveSibling("$DB.migrating")))
         }
     }
@@ -166,7 +177,7 @@ class TesterGoldenDatabaseTest {
     fun everyGoldenDatabaseReadsBackThroughTheApp() =
         runBlocking {
             for (version in 1..current) {
-                val driver = JvmDriverFactory(copyOfFixture(version)).create()
+                val driver = JvmDriverFactory(copyOfFixture("v$version")).create()
                 var ids = 0
                 val planner =
                     Planner(
@@ -419,6 +430,6 @@ class TesterGoldenDatabaseTest {
             return
         }
         // rows, not bytes: a newer SQLite library stamps its own version number into the file header
-        assertEquals(tables(copyOfFixture(current)), tables(first), "regenerate golden/v$current (golden/README.md)")
+        assertEquals(tables(copyOfFixture("v$current")), tables(first), "regenerate golden/v$current (golden/README.md)")
     }
 }

@@ -17,7 +17,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** Child process: the 2 -> 3 upgrade of the app, halted at one step (no exception, no `finally`). */
+/**
+ * Child process: the app's upgrade from [args] 2 (the schema version of the file) to the current one, halted at one
+ * step (no exception, no `finally`).
+ */
 object TesterV3CrashChild {
     const val EXIT = 139
 
@@ -30,10 +33,13 @@ object TesterV3CrashChild {
     fun main(args: Array<String>) {
         val step = args[0]
         val file = Path.of(args[1])
+        val start = args[2].toLong()
+        val current = PlannerDatabase.Schema.version
         if (step.startsWith("mid")) {
             JvmDriverFactory(file) { driver, from, to ->
                 if (step == "midFirstColumn") {
-                    driver.execute(null, "ALTER TABLE project ADD COLUMN external_id TEXT", 0)
+                    val first = if (start == 2L) "project ADD COLUMN external_id" else "schedule ADD COLUMN title"
+                    driver.execute(null, "ALTER TABLE $first TEXT", 0)
                 } else {
                     PlannerDatabase.Schema.migrate(driver, from, to)
                 }
@@ -55,21 +61,25 @@ object TesterV3CrashChild {
                     real.clearMarker()
                 }
             }
-        MigrationGuard(dying).open(2, 3) {
+        MigrationGuard(dying).open(start, current) {
             val driver = JdbcSqliteDriver("jdbc:sqlite:$file")
             object : TransacterImpl(driver) {}.transaction {
-                PlannerDatabase.Schema.migrate(driver, 2, 3)
-                driver.execute(null, "PRAGMA user_version = 3", 0)
+                PlannerDatabase.Schema.migrate(driver, start, current)
+                driver.execute(null, "PRAGMA user_version = $current", 0)
             }
             driver
         }
     }
 }
 
-/** Tester (T-017, D24): the upgrade of the released database killed at every step, and the schema it ends with. */
+/**
+ * Tester (T-017 and T-036, D24): the upgrade of the released databases (v2, and v3 with data in every v3 column)
+ * killed at every step, and the schema it ends with.
+ */
 class TesterV3MigrationTest {
-    private fun golden(version: Int): ByteArray =
-        assertNotNull(javaClass.classLoader.getResource("golden/v$version/planner.db")).readBytes()
+    private fun golden(version: Int): ByteArray = fixture("v$version")
+
+    private fun fixture(name: String): ByteArray = assertNotNull(javaClass.classLoader.getResource("golden/$name/planner.db")).readBytes()
 
     private fun inTempDir(block: (Path) -> Unit) {
         val dir = Files.createTempDirectory("tester-v3-")
@@ -116,45 +126,63 @@ class TesterV3MigrationTest {
             "item" to setOf("external_id", "done_override", "reminder_minutes_before"),
         )
 
-    private fun killedAt(step: String) =
-        inTempDir { dir ->
-            val file = dir.resolve("planner.db").also { Files.write(it, golden(2)) }
-            val before = tables(file)
+    private val addedInV4 =
+        mapOf(
+            "schedule" to
+                setOf("title", "notes", "default_start_time", "default_minutes", "reminder_minutes_before", "target_minutes"),
+            "occurrence" to setOf("title", "notes", "reminder_minutes_before", "target_minutes"),
+        )
+
+    private fun killedAt(
+        step: String,
+        name: String = "v2",
+        start: Int = 2,
+    ) = inTempDir { dir ->
+        val original = fixture(name)
+        val file = dir.resolve("planner.db").also { Files.write(it, original) }
+        val before = tables(file)
+        if (start == 2) {
             assertTrue(before.getValue("time_entry").any { it["ended_at"] == null && it["deleted"] == "0" }, "a running timer")
             assertTrue(before.getValue("change_log").any { it["applied"] == "0" }, "a pending change-log row")
-
-            val java = File(System.getProperty("java.home"), "bin/java").path
-            val log = dir.resolve("child.log").toFile()
-            val process =
-                ProcessBuilder(
-                    java,
-                    "-cp",
-                    System.getProperty("java.class.path"),
-                    TesterV3CrashChild::class.java.name,
-                    step,
-                    file.toString(),
-                ).redirectErrorStream(true)
-                    .redirectOutput(log)
-                    .start()
-            assertTrue(process.waitFor(90, TimeUnit.SECONDS), "child hung")
-            assertEquals(TesterV3CrashChild.EXIT, process.exitValue(), log.readText())
-            log.delete()
-
-            repeat(2) {
-                JvmDriverFactory(file).create().close()
-                val after = tables(file)
-                assertEquals("3", open(file) { it.strings("PRAGMA user_version", 1)[0][0] })
-                assertEquals(before.keys, after.keys)
-                for ((table, rows) in before) {
-                    val new = added[table].orEmpty()
-                    val now = after.getValue(table)
-                    assertEquals(rows, now.map { it - new }, "$step: $table changed")
-                    assertTrue(now.all { row -> new.all { it in row && row[it] == null } }, "$step: $table new columns")
-                }
-                assertContentEquals(golden(2), Files.readAllBytes(dir.resolve("planner.db.bak-v2")), "$step: the backup")
-                assertTrue(!Files.exists(dir.resolve("planner.db.migrating")), "$step: marker left")
-            }
+        } else {
+            assertTrue(before.getValue("item").any { it["reminder_minutes_before"] != null }, "a reminder")
+            assertTrue(before.getValue("item").any { it["done_override"] != null }, "a done override")
+            assertTrue(before.getValue("occurrence").any { it["moved_to"] == it["date"] }, "a deleted day")
         }
+
+        val java = File(System.getProperty("java.home"), "bin/java").path
+        val log = dir.resolve("child.log").toFile()
+        val process =
+            ProcessBuilder(
+                java,
+                "-cp",
+                System.getProperty("java.class.path"),
+                TesterV3CrashChild::class.java.name,
+                step,
+                file.toString(),
+                start.toString(),
+            ).redirectErrorStream(true)
+                .redirectOutput(log)
+                .start()
+        assertTrue(process.waitFor(90, TimeUnit.SECONDS), "child hung")
+        assertEquals(TesterV3CrashChild.EXIT, process.exitValue(), log.readText())
+        log.delete()
+
+        repeat(2) {
+            JvmDriverFactory(file).create().close()
+            val after = tables(file)
+            assertEquals("4", open(file) { it.strings("PRAGMA user_version", 1)[0][0] })
+            assertEquals(before.keys, after.keys)
+            for ((table, rows) in before) {
+                val new = addedInV4[table].orEmpty() + if (start == 2) added[table].orEmpty() else emptySet()
+                val now = after.getValue(table)
+                assertEquals(rows, now.map { it - new }, "$step: $table changed")
+                assertTrue(now.all { row -> new.all { it in row && row[it] == null } }, "$step: $table new columns")
+            }
+            assertContentEquals(original, Files.readAllBytes(dir.resolve("planner.db.bak-v$start")), "$step: the backup")
+            assertTrue(!Files.exists(dir.resolve("planner.db.migrating")), "$step: marker left")
+        }
+    }
 
     @Test
     fun killedAfterTheBackup() = killedAt("afterBackup")
@@ -172,6 +200,34 @@ class TesterV3MigrationTest {
     fun killedAfterTheCommit() = killedAt("afterCommit")
 
     @Test
+    fun v3DataKilledAfterTheBackup() = killedAt("afterBackup", "v3-data", 3)
+
+    @Test
+    fun v3DataKilledAfterTheMarker() = killedAt("afterMarker", "v3-data", 3)
+
+    @Test
+    fun v3DataKilledAfterTheFirstNewColumn() = killedAt("midFirstColumn", "v3-data", 3)
+
+    @Test
+    fun v3DataKilledAfterAllColumnsBeforeTheCommit() = killedAt("midAll", "v3-data", 3)
+
+    @Test
+    fun v3DataKilledAfterTheCommit() = killedAt("afterCommit", "v3-data", 3)
+
+    @Test
+    fun theGoldenV4FixtureHoldsTheRowsOfV3AndNothingInTheNewColumns() =
+        inTempDir { dir ->
+            val v3 = tables(dir.resolve("v3.db").also { Files.write(it, golden(3)) })
+            val v4 = tables(dir.resolve("v4.db").also { Files.write(it, golden(4)) })
+            assertEquals(v3.keys, v4.keys)
+            for ((table, rows) in v3) {
+                val new = addedInV4[table].orEmpty()
+                assertEquals(rows, v4.getValue(table).map { it - new }, table)
+                assertTrue(v4.getValue(table).all { row -> new.all { it in row && row[it] == null } }, table)
+            }
+        }
+
+    @Test
     fun theGoldenV3FixtureHoldsTheRowsOfV2AndNothingInTheNewColumns() =
         inTempDir { dir ->
             val v2 = tables(dir.resolve("v2.db").also { Files.write(it, golden(2)) })
@@ -185,7 +241,7 @@ class TesterV3MigrationTest {
         }
 
     /**
-     * v2 (what Kyle has) must match column for column, order included. A v1 file has `occurrence.pushed` last (1.sqm
+     * v2 and v3 (what Kyle may have) must match column for column, order included. A v1 file has `occurrence.pushed` last (1.sqm
      * appended it), so there the order is ignored; SQLDelight writes every column name out, and
      * TesterGoldenDatabaseTest reads the migrated v1 file back through the app.
      */
@@ -212,10 +268,10 @@ class TesterV3MigrationTest {
                 }
             val fresh = dir.resolve("fresh.db")
             JvmDriverFactory(fresh).create().close()
-            for (version in 1..2) {
-                val old = dir.resolve("v$version.db").also { Files.write(it, golden(version)) }
+            for (name in listOf("v1", "v2", "v3", "v3-data")) {
+                val old = dir.resolve("$name.db").also { Files.write(it, fixture(name)) }
                 JvmDriverFactory(old).create().close()
-                assertEquals(schema(fresh, version == 2), schema(old, version == 2), "from v$version")
+                assertEquals(schema(fresh, name != "v1"), schema(old, name != "v1"), "from $name")
             }
         }
 }

@@ -66,11 +66,12 @@ object TesterStepCrashChild {
                     real.clearMarker()
                 }
             }
-        MigrationGuard(dying).open(1, 2) {
+        val current = PlannerDatabase.Schema.version
+        MigrationGuard(dying).open(1, current) {
             val driver = JdbcSqliteDriver("jdbc:sqlite:$file")
             object : TransacterImpl(driver) {}.transaction {
-                PlannerDatabase.Schema.migrate(driver, 1, 2)
-                driver.execute(null, "PRAGMA user_version = 2", 0)
+                PlannerDatabase.Schema.migrate(driver, 1, current)
+                driver.execute(null, "PRAGMA user_version = $current", 0)
             }
             driver
         }
@@ -136,7 +137,7 @@ class TesterRecoveryAttackTest {
     /** The next launch is complete and correct, and later user data is never rolled back by a left-over marker. */
     private fun assertLaunchesCorrectlyAndKeepsLaterData(file: Path) {
         var driver = JvmDriverFactory(file).create()
-        assertEquals(3, userVersionOf(driver))
+        assertEquals(4, userVersionOf(driver))
         assertEquals(expected, titles(driver))
         assertFalse(Files.exists(file.resolveSibling("planner.db.migrating")), "marker left behind")
         driver.execute(null, "INSERT INTO item(id, kind, title) VALUES ('zz', 'TASK', 'added after the upgrade')", 0)
@@ -248,7 +249,7 @@ class TesterRecoveryAttackTest {
             val file = dir.resolve("a/b/planner.db")
             JvmDriverFactory(file).create().close()
             JvmDriverFactory(file).create().let {
-                assertEquals(3, userVersionOf(it))
+                assertEquals(4, userVersionOf(it))
                 it.close()
             }
             val left = requireNotNull(file.parent.toFile().list()).filterNot { it.endsWith("-journal") }

@@ -181,12 +181,14 @@ class TesterMigrationSafetyTest {
             val file = dir.resolve("planner.db")
             JvmDriverFactory(file).create().use {
                 insertRows(it)
-                it.execute(null, "PRAGMA user_version = 3", 0)
+                it.execute(null, "PRAGMA user_version = ${PlannerDatabase.Schema.version + 1}", 0)
             }
             val original = Files.readAllBytes(file)
             JvmDriverFactory(file) { _, _, _ -> error("must not migrate") }.create().close()
             assertContentEquals(original, Files.readAllBytes(file))
-            assertFalse(Files.exists(dir.resolve("planner.db.bak-v3")))
+            for (version in 1..PlannerDatabase.Schema.version + 1) {
+                assertFalse(Files.exists(dir.resolve("planner.db.bak-v$version")), "bak-v$version")
+            }
         }
 
     // ---------- defects ----------

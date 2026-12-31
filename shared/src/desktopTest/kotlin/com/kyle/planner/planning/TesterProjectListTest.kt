@@ -68,6 +68,13 @@ private val V3_COLUMNS =
         "item" to setOf("external_id", "done_override", "reminder_minutes_before"),
     )
 
+/** What schema v4 added (T-036): NULL on every row of an upgraded database. */
+private val V4_COLUMNS =
+    mapOf(
+        "schedule" to setOf("title", "notes", "default_start_time", "default_minutes", "reminder_minutes_before", "target_minutes"),
+        "occurrence" to setOf("title", "notes", "reminder_minutes_before", "target_minutes"),
+    )
+
 private fun TestPlanner.snapshot(tables: List<String> = ALL_TABLES): Map<String, List<List<String?>>> = tables.associateWith { rows(it) }
 
 /** What a second device would see: the data tables and the per-field winners (not the device's own meta/log order). */
@@ -117,7 +124,7 @@ class TesterProjectListTest {
     @Test
     fun aPopulated011DatabaseIsOpenedAndReadWithoutASingleByteChanging() =
         runBlocking {
-            // the 0.1.1 (v2) file is upgraded once; from then on opening and reading must not write (schema v3)
+            // the 0.1.1 (v2) file is upgraded once; from then on opening and reading must not write (schema v4)
             val file = goldenCopy()
             val released = Files.readAllBytes(file)
             val oldRows = rawRows(file)
@@ -127,7 +134,7 @@ class TesterProjectListTest {
             val upgraded = rawRows(file)
             assertEquals(oldRows.keys, upgraded.keys)
             for ((table, rows) in oldRows) {
-                val added = V3_COLUMNS[table].orEmpty()
+                val added = V3_COLUMNS[table].orEmpty() + V4_COLUMNS[table].orEmpty()
                 val now = upgraded.getValue(table)
                 assertEquals(rows, now.map { it - added }, "$table: an old row or value changed")
                 assertTrue(now.all { row -> added.all { it in row && row[it] == null } }, "$table: a new column is not NULL")
