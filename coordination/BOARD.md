@@ -153,6 +153,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - Logged time stays in Stats. A running timer on a removed line stops and its notification clears.
 - Items without a Repeat setting behave as before. The first two choices do not touch subtasks.
 - No schema change. If one is needed, stop and report.
+- (D72) Adding the item back to the chosen day does not end Restore. Restoring a "This and following" delete stays offered on that day for the 30 days and brings back all later days; the line added meanwhile is kept, without duplicates.
 
 ### T-036
 - (D70) Changing a repeating item's start time or length (row menu, drag or resize in List, Day and Week, default time on the item page), name, notes, reminder or timer target asks: This one, This and following, All in series. This one is preselected. Cancel changes nothing; a dragged line goes back.
