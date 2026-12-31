@@ -4,9 +4,12 @@
 package com.kyle.planner.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -64,6 +67,8 @@ internal class Phone(
     private val ids = AtomicInteger()
     private val drivers = mutableListOf<app.cash.sqldelight.db.SqlDriver>()
     private var session by mutableStateOf(0)
+    private var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+    private var alive by mutableStateOf(true)
 
     /** The test's own handle on the data, for arranging and checking; a second connection to the same file. */
     val env: AppEnv by lazy { open() }
@@ -83,15 +88,38 @@ internal class Phone(
     init {
         ui.setContent {
             key(session) {
-                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
-                    App(darkTheme = session % 2 == 1) { appEnv() }
+                if (alive) {
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(1f, fontScale),
+                        LocalSaveableStateRegistry provides registry,
+                    ) {
+                        App(darkTheme = session % 2 == 1) { appEnv() }
+                    }
                 }
             }
         }
     }
 
+    /**
+     * What Android does on rotation (the manifest declares no `configChanges`): the saved state is taken, the screen is
+     * destroyed and a new one is built from that state. The process, and so the data, lives on. On a rotation the state
+     * is not serialised, so the new screen is given the very objects that were saved, including what the old screen did
+     * to them while being destroyed. [copied] is the other case, a state that went through a Parcel: values as saved.
+     */
+    fun recreate(copied: Boolean = false) {
+        ui.waitForIdle()
+        val saved = registry.performSave().let { map -> if (copied) map.mapValues { (_, list) -> list.map(::copy) } else map }
+        alive = false
+        ui.waitForIdle()
+        registry = SaveableStateRegistry(saved) { true }
+        alive = true
+        ui.waitForIdle()
+    }
+
     /** Arrange or check through the services, off the test's own clock. */
     fun <T> data(block: suspend AppEnv.() -> T): T = runBlocking { appEnv().block() }
+
+    private fun copy(value: Any?): Any? = if (value is MutableState<*>) mutableStateOf(value.value) else value
 
     fun restart() {
         ui.waitForIdle()
@@ -247,8 +275,10 @@ internal class Phone(
 internal fun onPhone(
     fontScale: Float = 1f,
     keepPrefs: Boolean = false,
+    width: Int = 420,
+    height: Int = 900,
     body: Phone.() -> Unit,
-) = runDesktopComposeUiTest(width = 420, height = 900) {
+) = runDesktopComposeUiTest(width = width, height = height) {
     val phone = Phone(this, fontScale, keepPrefs)
     try {
         phone.body()
