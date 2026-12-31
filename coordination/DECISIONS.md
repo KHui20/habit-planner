@@ -80,3 +80,5 @@ Format: `D# | date | decision | consequences`.
 | D66 | 2026-12-30 | Undo or redo keeps an item's original deletion date; the 30 days do not restart | T-030 (0.2.1) |
 | D67 | 2026-12-30 | Sync will use the hidden app folder in Google Drive (`drive.appdata`) with Google OAuth sign-in; not MongoDB | T-003, T-012; confirms D2 |
 | D68 | 2026-12-30 | 0.2.1: a Missed task opens its day in List view; Calendar Day view is a one-column time grid with tick boxes | T-031, T-032 |
+| D69 | 2026-12-31 | Deleting a repeating item offers This one / This and following / All in series. This and following removes ticked days too; the first two are restorable for 30 days | T-035 (0.3.0) |
+| D70 | 2026-12-31 | Changes to a repeating item also ask which days they apply to (e.g. start time) | T-036; details pending |

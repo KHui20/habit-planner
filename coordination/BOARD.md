@@ -28,6 +28,10 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-033 | v0.2.1 | Docs and release 0.2.1 | done | orch | T-029, T-030, T-031, T-032 | | 0 | |
 | T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | done | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
+| T-035 | v0.3.0 | Delete on a repeating item: this one / this and following / all | in-dev | developer | T-034 | | 0 | |
+| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | awaiting-decision | orch | T-035 | needs-kyle (schema v4) | 0 | |
+| T-037 | v0.3.0 | Docs and release 0.3.0 | backlog | orch | T-035, T-036 | | 0 | |
+| T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | backlog | kyle | T-037 | needs-kyle | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
@@ -138,6 +142,25 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 
 ### T-034
 - Kyle installs 0.2.1 **over** 0.2.0 without uninstalling; all earlier data present; runs the 0.2.1 steps and any unfinished v0.2 steps.
+
+### T-035
+- (D69) For an item with a Repeat setting, "Delete…" in the List row menu (in place of "Remove from day") and on the item page asks: This one, This and following, All in series, or Cancel. It acts on the date shown, or the date the page was opened from.
+- This one: that day's line leaves List, Calendar, Missed and reminders. It is not shown as Skipped and does not count against streaks or completion. Other days are unchanged.
+- This and following: that day and every later one go, ticked days included; the confirmation says how many ticked days will go. Earlier days are unchanged; the item stays in Plan without a repeat.
+- All in series: as "Delete…" does now (trash, subtasks included).
+- Undo and Redo reverse each choice exactly. This one and This and following can also be restored for 30 days under "Show deleted" on that day; restoring the latter resumes the series with its days as they were.
+- Logged time stays in Stats. A running timer on a removed line stops and its notification clears.
+- Items without a Repeat setting behave as before. The first two choices do not touch subtasks.
+- No schema change. If one is needed, stop and report.
+
+### T-036
+- (D70) A change to a repeating item asks which days it applies to. Criteria follow Kyle's answer on fields, choices and the schema change.
+
+### T-037
+- versionName 0.3.0, versionCode 5; README and white paper match; release check in CLAUDE.md passes.
+
+### T-038
+- Kyle installs 0.3.0 **over** 0.2.1 without uninstalling; all earlier data present; runs the 0.3.0 steps.
 
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
