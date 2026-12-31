@@ -3,7 +3,7 @@
 States: `backlog` → `research` → `awaiting-decision` → `ready` → `in-dev` → `in-test` → `done` · `blocked`
 Owner: `orch` | `researcher` | `developer` | `tester` | `kyle`. Loops = Developer↔Tester round-trips (max 3).
 
-Kyle checkpoints (in order): ~~CP1 Android prototype~~ (passed) → ~~CP1-R recovered build~~ (passed) → **CP-v0.2 next update** → **CP2 Windows app (+ sync)** → **CP3 widget**.
+Kyle checkpoints (in order): ~~CP1 Android prototype~~ (passed) → ~~CP1-R recovered build~~ (passed) → ~~CP-v0.2 next update~~ (passed, 0.2.1) → **CP2 Windows app (+ sync)** → **CP3 widget**.
 
 Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/history/agent-reports/`.
 
@@ -21,13 +21,13 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-024 | v0.2 | Time-log CSV export | done | orch | T-023 | | 0 | handoffs/T-024-dev.md, handoffs/T-024-test.md |
 | T-025 | v0.2 | Undo and redo (mobile, session) | done | tester | T-024 | | 1 | handoffs/T-025-dev.md, handoffs/T-025-test.md |
 | T-026 | v0.2 | README and docs refresh; release 0.2.0 | done | orch | T-025 | | 0 | handoffs/T-026-dev.md, handoffs/T-026-test.md |
-| T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | ready | kyle | T-026 | needs-kyle | 0 | docs/spec/t027-v02-script.md |
+| T-027 | CP-v0.2 | **Kyle installs 0.2.0 over the recovered build and tests v0.2** | done | kyle | T-026 | needs-kyle | 0 | docs/spec/t027-v02-script.md |
 | T-029 | v0.2.1 | Hidden-list arrows point right (D65) | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-031 | v0.2.1 | Tap a Missed task to open its day in List view | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-033 | v0.2.1 | Docs and release 0.2.1 | done | orch | T-029, T-030, T-031, T-032 | | 0 | |
-| T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | ready | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
+| T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | done | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
@@ -186,3 +186,5 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - D64 as worded holds on Android 12+ only; on 8–11 Back on the first screen clears Undo history. Ask Kyle's Android version at T-027.
 - Older than T-026: dragging a "+1 day" block up exactly 24 hours does nothing (no data change).
 
+### Notes carried from T-034
+- Kyle reported all steps passed on 0.2.1 (2026-12-31 UTC). Android version not reported, so D64's Android 8-11 case is unchecked.

@@ -7,14 +7,14 @@ Built with Kotlin Multiplatform + Compose Multiplatform + SQLDelight. No server 
 Spec: `docs/white-paper.md` · Rules verified at CP1: `docs/spec/behaviour-rules.md` ·
 Decisions: `coordination/DECISIONS.md` · Board: `coordination/BOARD.md`.
 
-## Status (2026-12-30)
+## Status (2026-12-31)
 
 | Version | State | What it has |
 |---|---|---|
 | 0.1.0 | Passed CP1 on Kyle's phone | Today (time blocks, cascade, checklist, timer, snooze, move to date, Undo move, copy item/day/week), Plan (priority list, projects, nested subtasks, add to day), item detail with breadcrumb, Stats, Settings (day start) |
 | 0.1.1 | Passed on Kyle's phone (CP1-R) | 0.1.0 recovered into this repo after the source was lost; new permanent signing key; same database |
-| 0.2.0 | Phone test started (T-027); replaced by 0.2.1 | Calendar view, project import (JSON), project reorder / hide-show / edit / delete, trash with 30-day auto-erase, Show moved / Show deleted, reminders, time-log CSV export, undo/redo |
-| 0.2.1 | Awaiting Kyle's phone test (T-034) | Missed task opens its day, calendar Day view as a time grid with tick boxes, hidden-list arrows point right, undo/redo keeps the deletion date |
+| 0.2.0 | Replaced by 0.2.1 (T-027) | Calendar view, project import (JSON), project reorder / hide-show / edit / delete, trash with 30-day auto-erase, Show moved / Show deleted, reminders, time-log CSV export, undo/redo |
+| 0.2.1 | Passed on Kyle's phone (T-034); on `main` | Missed task opens its day, calendar Day view as a time grid with tick boxes, hidden-list arrows point right, undo/redo keeps the deletion date |
 | Later | Planned | Windows app (T-011), phone↔PC sync through the hidden Google Drive app folder with Google sign-in (T-003, T-012), Android widget (T-014) |
 
 ## Build
