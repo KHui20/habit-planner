@@ -22,6 +22,7 @@ class SeriesService(
     private val store: PlanningStore,
 ) {
     private val removed = RemovedLines(planner.db)
+    private val cuts = SeriesCuts(planner)
 
     /** "This one": takes the line of [date] away. False if the item has none there. */
     suspend fun removeOne(
@@ -102,12 +103,8 @@ class SeriesService(
             val rows = removed.rows(itemId)
             val line = rows.firstOrNull { it.date == date } ?: return@write false
             val mark = removed.restorable(line, planner.writer.now().toEpochMilliseconds()) ?: return@write false
-            val series = mark.from == date && removed.stillCut(line, mark)
-            if (series) {
-                mark.schedules.forEach { cut ->
-                    write.schedules.update(cut.id) { if (cut.deleted) it.copy(deleted = false) else it.copy(endDate = cut.end) }
-                }
-            }
+            val series = mark.from == date && cuts.stillCut(line, mark)
+            if (series) mark.schedules.forEach { cuts.resume(write, itemId, it, date) }
             val back = if (series) rows.filter { it.removed && removed.mark(it.id)?.from == date } else listOf(line)
             val (from, to) = windowOf(back.minOf { it.date }, back.maxOf { it.date })
             // read again: the rules are back
@@ -117,7 +114,10 @@ class SeriesService(
                 if (removed.mark(it.id)?.virtual == true && Entries.scheduleOn(data, itemId, it.date) != null) {
                     write.occurrences.delete(itemId, it.date)
                 } else {
-                    write.writeOccurrence(it.copy(movedTo = null))
+                    // no period covers it: it keeps what it was called and so on itself
+                    val covered = data.periodOn(itemId, it.date) != null
+                    val values = if (covered) it.values else it.values.orElse(removed.valuesAt(itemId, it.date))
+                    write.writeOccurrence(it.copy(movedTo = null, values = values))
                 }
             }
             true

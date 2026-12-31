@@ -36,12 +36,16 @@ internal class Replay(
             .groupBy({ it.first }, { it.second })
     }
 
-    fun run(step: Step): ReplayResult {
+    fun run(
+        step: Step,
+        marks: Marks,
+    ): ReplayResult {
         val writes = step.flatMap { (key, row) -> plan(key, row, step) ?: return ReplayResult.REFUSED }
         // Deleted together is read from the order of the clocks (see TrashIndex): keep the original order.
         val (toTrash, others) = writes.partition { it.trashed != null && it.target?.deleted() == true }
         others.forEach(::apply)
         toTrash.sortedBy { it.trashed?.clock }.forEach(::apply)
+        marks.forEach { (key, mark) -> scope.mark(key.row.spec, key.row.id, key.field, if (undo) mark.before else mark.after) }
         return ReplayResult.DONE
     }
 

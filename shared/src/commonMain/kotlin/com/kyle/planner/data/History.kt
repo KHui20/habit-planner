@@ -86,6 +86,20 @@ internal sealed interface RowStep {
 
 internal typealias Step = Map<RowKey, RowStep>
 
+/** A mark of a row (see [REMOVED_FIELD]): no column, so no [RowStep] holds it. */
+internal data class MarkKey(
+    val row: RowKey,
+    val field: String,
+)
+
+/** A mark before and after a step: Undo and Redo put it back with the rows. */
+internal data class MarkStep(
+    val before: JsonElement,
+    val after: JsonElement,
+)
+
+internal typealias Marks = Map<MarkKey, MarkStep>
+
 internal fun stampOf(
     spec: EntitySpec,
     fields: Fields,
@@ -145,6 +159,7 @@ internal val FALSE: JsonElement = JsonPrimitive(false)
 internal class HistoryEntry(
     val step: Step,
     val group: Any?,
+    val marks: Marks = emptyMap(),
 )
 
 internal data class Stacks(
@@ -175,14 +190,17 @@ class UndoHistory {
     internal fun record(
         diffs: List<RowDiff>,
         group: Any?,
+        marked: Marks = emptyMap(),
     ) {
         if (diffs.isEmpty()) return
         stacks.update { s ->
             val joined = s.undo.lastOrNull()?.takeIf { group != null && it.group == group }
             val step = LinkedHashMap(joined?.step.orEmpty())
             diffs.forEach { step.add(it) }
+            val marks = LinkedHashMap(joined?.marks.orEmpty())
+            marked.forEach { (key, mark) -> marks[key] = MarkStep(marks[key]?.before ?: mark.before, mark.after) }
             val below = if (joined == null) s.undo else s.undo.dropLast(1)
-            val undo = if (step.isEmpty()) below else (below + HistoryEntry(step, group)).takeLast(UNDO_LIMIT)
+            val undo = if (step.isEmpty()) below else (below + HistoryEntry(step, group, marks)).takeLast(UNDO_LIMIT)
             s.copy(undo = undo, redo = emptyList())
         }
     }
@@ -199,9 +217,9 @@ class UndoHistory {
         done: Boolean,
     ) = stacks.update { s ->
         val from = (if (undo) s.undo else s.redo)
-        val rest = if (done) from.filter { it !== entry }.map { HistoryEntry(it.step, null) } else emptyList()
-        val other = (if (undo) s.redo else s.undo).map { HistoryEntry(it.step, null) }
-        val to = if (done) other + HistoryEntry(entry.step, null) else other
+        val rest = if (done) from.filter { it !== entry }.map { HistoryEntry(it.step, null, it.marks) } else emptyList()
+        val other = (if (undo) s.redo else s.undo).map { HistoryEntry(it.step, null, it.marks) }
+        val to = if (done) other + HistoryEntry(entry.step, null, entry.marks) else other
         Stacks(if (undo) rest else to, if (undo) to else rest, s.replays + if (done) 1 else 0)
     }
 }

@@ -30,6 +30,8 @@ object DayEdits {
     ): Occurrence {
         require(status != OccurrenceStatus.MOVED) { "use moveToDate to move an occurrence" }
         checkNotMoved(data, item.id, date)
+        // a tick must not write over the record of a delete: only adding the item to the day brings it back
+        check(item.id !in data.removedOn(date)) { "This was deleted from this day. Add it to the day again to tick it" }
         val base = Entries.of(data, item.id, date)?.occurrence ?: Entries.virtual(data, item, date)
         return base.copy(
             status = status,

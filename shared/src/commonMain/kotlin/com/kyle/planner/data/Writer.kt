@@ -87,9 +87,13 @@ class Writer(
     suspend fun <R> write(block: (Tx) -> R): R {
         val group = currentCoroutineContext()[StepGroup]?.group
         var diffs = emptyList<RowDiff>()
-        return locked(committed = { history.record(diffs, group) }) { touched ->
+        var marks: Marks = emptyMap()
+        return locked(committed = { history.record(diffs, group, marks) }) { touched ->
             val recorder = Recorder(db, rows)
-            block(Tx(WriteScope(touched, recorder), db, ::now)).also { diffs = recorder.diffs() }
+            block(Tx(WriteScope(touched, recorder), db, ::now)).also {
+                diffs = recorder.diffs()
+                marks = recorder.marks()
+            }
         }
     }
 
@@ -113,7 +117,7 @@ class Writer(
         var result = ReplayResult.NOTHING
         return locked(committed = { entry?.let { history.replayed(it, undo, result == ReplayResult.DONE) } }) { touched ->
             entry = history.next(undo)
-            entry?.let { result = Replay(db, rows, WriteScope(touched), undo).run(it.step) }
+            entry?.let { result = Replay(db, rows, WriteScope(touched), undo).run(it.step, it.marks) }
             result
         }
     }
@@ -241,6 +245,7 @@ class Writer(
             field: String,
             value: JsonElement,
         ) {
+            recorder?.touchMark(MarkKey(RowKey(spec, entityId), field))
             change(FieldKey(spec.entity, entityId, field), value)
             // no column is written, but what is shown may change
             touched += spec.table

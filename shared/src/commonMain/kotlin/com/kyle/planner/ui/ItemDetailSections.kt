@@ -180,7 +180,8 @@ private suspend fun setDoneLines(
         env.planner.occurrences
             .observeForItem(item.id)
             .first()
-            .filter { it.status == OccurrenceStatus.DONE && (item.kind == ItemKind.TASK || it.date == date) }
+            // a deleted day keeps its tick: it is not on any day, and Restore gives it back as it was
+            .filter { !it.removed && it.status == OccurrenceStatus.DONE && (item.kind == ItemKind.TASK || it.date == date) }
             .map { it.date }
     doneDays.forEach { days.setStatus(item.id, it, OccurrenceStatus.OPEN) }
     // a task that is done only because an import said so has no done day to reopen

@@ -5,6 +5,7 @@ import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.domain.Pinned
 import com.kyle.planner.domain.SeriesValues
+import com.kyle.planner.sync.Hlc
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.json.JsonArray
@@ -23,7 +24,8 @@ import kotlin.time.Instant
 
 /**
  * The mark of a removed line: a `field_clock` entry (and change-log row) of this field on the occurrence, which is no
- * column. It is written when the user deletes and never by Undo, Redo or Restore, so its clock dates the delete.
+ * column. A delete writes it, and its clock dates it. Undo and Redo put it back as it was, and so does a Restore that
+ * has to point it at another schedule: then it carries the date of the delete itself ([RemovedMark.since]).
  */
 internal const val REMOVED_FIELD = "removed"
 
@@ -45,11 +47,13 @@ internal data class RemovedMark(
     val virtual: Boolean,
     val from: LocalDate? = null,
     val schedules: List<CutSchedule> = emptyList(),
+    val since: Long? = null,
 ) {
     fun encode(): JsonObject =
         buildJsonObject {
             put("virtual", virtual)
             put("from", from?.toString())
+            since?.let { put("since", it) }
             put(
                 "schedules",
                 buildJsonArray {
@@ -76,7 +80,16 @@ internal data class RemovedMark(
                     val deleted = cut?.flag("deleted")
                     if (id == null || deleted == null) null else CutSchedule(id, cut.date("end"), deleted)
                 }
-            return RemovedMark(virtual, mark.date("from"), schedules)
+            return RemovedMark(virtual, mark.date("from"), schedules, (mark["since"] as? JsonPrimitive)?.longOrNull)
+        }
+
+        /** [json] with the date of the delete written into it, from its [clock] unless it says already. */
+        fun dated(
+            json: JsonElement,
+            clock: String,
+        ): JsonElement {
+            val wall = runCatching { Hlc.decode(clock).wallMs }.getOrNull()
+            return if (json !is JsonObject || "since" in json || wall == null) json else JsonObject(json + ("since" to JsonPrimitive(wall)))
         }
     }
 }

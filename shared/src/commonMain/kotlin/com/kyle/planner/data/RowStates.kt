@@ -154,11 +154,28 @@ internal class Recorder(
     )
 
     private val touched = LinkedHashMap<RowKey, Before>()
+    private val marked = LinkedHashMap<MarkKey, JsonElement>()
 
     fun touch(key: RowKey) {
         if (key in touched) return
         val state = rows.visible(key)
         touched[key] = Before(state, rows.trashed(key, state), state == null && rows.raw(key) != null)
+    }
+
+    fun touchMark(key: MarkKey) {
+        if (key !in marked) marked[key] = mark(key)
+    }
+
+    fun marks(): Marks =
+        marked
+            .mapValues { (key, before) -> MarkStep(before, mark(key)) }
+            .filterValues { it.before != it.after }
+
+    /** The mark as it stands, a `removed` one carrying its date: putting it back must not restart the 30 days. */
+    private fun mark(key: MarkKey): JsonElement {
+        val stored = db.fieldClockQueries.select(key.row.spec.entity, key.row.id, key.field).executeAsOneOrNull()
+        val value = stored?.let { Json.parseToJsonElement(it.value_json) } ?: return JsonNull
+        return if (key.field == REMOVED_FIELD) RemovedMark.dated(value, stored.hlc) else value
     }
 
     fun diffs(): List<RowDiff> {
