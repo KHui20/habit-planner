@@ -54,7 +54,7 @@ class TesterSeriesAddBackUiTest {
     private fun Phone.everythingIsBack(item: Item) {
         ui.waitUntil(timeoutMillis = 5_000) { lines(item, 1).size == 1 }
         assertEquals(OccurrenceStatus.DONE, lines(item).single().status)
-        (1..10).forEach { assertEquals(listOf(OccurrenceStatus.OPEN), lines(item, it).map { line -> line.status }, "day $it") }
+        for (offset in 1..10) assertEquals(listOf(OccurrenceStatus.OPEN), lines(item, offset).map { it.status }, "day $offset")
     }
 
     private fun listRestore(start: String) =

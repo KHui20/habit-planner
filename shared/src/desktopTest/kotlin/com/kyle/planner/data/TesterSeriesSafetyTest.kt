@@ -155,4 +155,141 @@ class TesterSeriesSafetyTest {
             t.clock.nowMs += 2.days.inWholeMilliseconds
             assertEquals(emptyList(), offered(id), "a delete made 31 days ago is still offered")
         }
+
+    // ---------------- D72: the record of each "this and following" ----------------
+
+    /** The days of 0..12 where "Show deleted" offers Restore: of a deleted line or of a stopped repeat. */
+    private suspend fun anyOffer(id: String) =
+        (0..12).filter { offset ->
+            val rows =
+                com.kyle.planner.planning
+                    .PlanningStore(t.planner)
+                    .loadDeleted(day(offset), day(offset))
+            (rows.removed + rows.stopped).count { it.item.id == id } == 1
+        }
+
+    private suspend fun days(id: String) = (0..6).filter { shown(id, it) != null }
+
+    private fun later(ms: Long = 1_000) {
+        t.clock.nowMs += ms
+    }
+
+    @Test
+    fun aStoppedRepeatIsOfferedForThirtyDaysFromItsDeleteAndNotAfter() =
+        runBlocking {
+            val id = repeating()
+            later()
+            planning.series.removeFollowing(id, day(0))
+            later()
+            planning.backlog.addToDay(id, day(0))
+            later(20.days.inWholeMilliseconds)
+            // Undo and Redo of the delete itself must not give it a new date
+            t.planner.writer.undo()
+            t.planner.writer.undo()
+            t.planner.writer.redo()
+            t.planner.writer.redo()
+            later(9.days.inWholeMilliseconds)
+            assertEquals(listOf(0), anyOffer(id))
+
+            later(2.days.inWholeMilliseconds)
+            assertEquals(emptyList(), anyOffer(id), "offered 31 days after the delete")
+            assertTrue(!planning.series.restore(id, day(0)))
+            assertEquals(listOf(0), days(id))
+        }
+
+    @Test
+    fun thePurgeAndTheTrashLeaveNothingOfAStoppedRepeatBehind() =
+        runBlocking {
+            val id = repeating()
+            change(id, 3, SeriesScope.THIS_AND_FOLLOWING, SeriesValues(notes = "SECRET following"))
+            change(id, 4, SeriesScope.THIS_ONE, SeriesValues(notes = "SECRET covered day"))
+            val timer = planning.days.startTimer(id, day(0))
+            later(60_000)
+            planning.days.stopTimer(timer.id)
+            later()
+            planning.series.removeOne(id, day(4))
+            planning.days.moveToDate(id, day(1), day(4))
+            later()
+            planning.series.removeFollowing(id, day(2))
+            later()
+            planning.backlog.addToDay(id, day(2))
+            assertTrue(holding("following:").isNotEmpty())
+
+            // to the trash and back: Restore on the day is still there
+            later()
+            t.planner.items.delete(id)
+            assertEquals(emptyList(), anyOffer(id), "an item in the trash has no day to restore")
+            later()
+            t.planner.trash.restore(TrashRef(id))
+            // +2 for the repeat; +4 had a line of its own, offered by itself once +2 is no longer deleted
+            assertEquals(listOf(2, 4), anyOffer(id))
+
+            later()
+            t.planner.items.delete(id)
+            later(31.days.inWholeMilliseconds)
+            t.planner.trash.purge()
+            assertEquals(emptyList(), holding("following:"), "the record of the delete is left")
+            assertEquals(emptyList(), holding("SECRET"), "text of the erased item is left")
+        }
+
+    /**
+     * A "this one" day restored while the repeat is stopped keeps the text and tick that are its own. Text that only
+     * came from the series is not copied to it: moved after the repeat is back, it takes the target day's, exactly as
+     * a day that was never deleted does (model seeds 350 and 724).
+     */
+    private suspend fun restoredAndMoved(
+        deleted: Boolean,
+        ownNotes: String?,
+    ): Pair<List<String?>, OccurrenceStatus?> {
+        val id = repeating()
+        change(id, 3, SeriesScope.THIS_AND_FOLLOWING, SeriesValues(notes = "from day three"))
+        if (ownNotes != null) change(id, 5, SeriesScope.THIS_ONE, SeriesValues(notes = ownNotes))
+        later()
+        planning.days.setStatus(id, day(5), OccurrenceStatus.DONE)
+        if (deleted) {
+            later()
+            planning.series.removeOne(id, day(5))
+            later()
+            planning.series.removeFollowing(id, day(2))
+            later()
+            assertTrue(planning.series.restore(id, day(5)))
+        }
+        val whileStopped = shown(id, 5)!!.item.notes
+        if (deleted) {
+            later()
+            assertTrue(planning.series.restore(id, day(2)))
+        }
+        val whileRunning = shown(id, 5)!!.item.notes
+        later()
+        planning.series.removeOne(id, day(1))
+        later()
+        planning.days.moveToDate(id, day(5), day(1))
+        val moved = shown(id, 1)!!.item.notes
+        later()
+        assertTrue(planning.days.undoMove(id, day(5)))
+        return listOf(whileStopped, whileRunning, moved, shown(id, 5)!!.item.notes) to shown(id, 5)!!.status
+    }
+
+    @Test
+    fun aRestoredDayKeepsItsOwnNotesAndTickThroughALaterMove() =
+        runBlocking {
+            val (notes, status) = restoredAndMoved(deleted = true, ownNotes = "typed for this day")
+            assertEquals(List(4) { "typed for this day" }, notes)
+            assertEquals(OccurrenceStatus.DONE, status)
+        }
+
+    @Test
+    fun aRestoredDayWithoutNotesOfItsOwnBehavesAsOneNeverDeletedDoes() =
+        runBlocking {
+            val restored = restoredAndMoved(deleted = true, ownNotes = null)
+            t.planner.items.delete(
+                t.planner.db.itemQueries
+                    .selectLive()
+                    .executeAsList()
+                    .single()
+                    .id,
+            )
+            val untouched = TesterSeriesSafetyTest().restoredAndMoved(deleted = false, ownNotes = null)
+            assertEquals(untouched, restored)
+        }
 }
