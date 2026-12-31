@@ -84,3 +84,4 @@ Format: `D# | date | decision | consequences`.
 | D70 | 2026-12-31 | Changes to a repeating item ask which days they apply to; pop-up design approved, with an additive schema v4. Ticked days keep their time; no pop-up for one-day actions or whole-item settings | T-036 (0.3.0); criteria on the board |
 | D71 | 2026-12-31 | Routines (preset plan applied to a given day) noted as a later feature; scope to be agreed before building | T-039 |
 | D72 | 2026-12-31 | Restoring a "This and following" delete fully undoes it, all later days included, even after the item was added back to the chosen day | T-035 (0.3.0) |
+| D73 | 2026-12-31 | Projects priority 1-10 with red-to-green colour scale, priority/due-date sorting and a saved view go on the backlog | T-040 |

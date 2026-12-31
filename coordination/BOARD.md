@@ -33,6 +33,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-037 | v0.3.0 | Docs and release 0.3.0 | backlog | orch | T-035, T-036 | | 0 | |
 | T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | backlog | kyle | T-037 | needs-kyle | 0 | |
 | T-039 | later | Routines: save a preset day plan and apply it to a chosen day | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
+| T-040 | later | Projects: priority 1-10 with colour scale, sort by priority and due date, saved view | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
@@ -176,6 +177,19 @@ Not ready to build. Kyle asked (2026-12-31 UTC) for "a routine feature which can
 - Kyle can save a named routine (a set of tasks and habits with start times and lengths) and apply it to a chosen day.
 - Open: build a routine from scratch, from an existing day, or both; apply beside or in place of what the day already has; apply by hand only or also on a repeat (e.g. weekdays); whether editing a routine changes days it was already applied to.
 - Differs from Copy day / Copy week: the preset is named, kept and reusable. Likely needs new tables (additive schema, Kyle's approval).
+
+### T-040
+Backlog; not ready to build. Kyle's request (2026-12-31 UTC):
+- In Projects, give projects, tasks and subtasks a priority from 1 to 10.
+- Sort projects by overall project priority or subtask priority, and by due date.
+- Save the current view (the sorting of projects and tasks after Kyle adjusts it) so it stays.
+- Show priority as a graded colour highlight, not a High/Low tag: 10 red, 1 green, orange to yellow between.
+
+To agree before building:
+- Today priority is None/Low/Medium/High (`item.priority` 0-3) and is used by the Plan list and import. How existing values and import words map to 1-10 (data change, Kyle's approval).
+- A project's rank: its own priority, its highest subtask priority, or a choice between them; how priority and due date combine.
+- One saved view or several named ones; whether it includes manual order.
+- Proposal: show the number on the highlight too, so 1-10 is readable without telling red from green.
 
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
