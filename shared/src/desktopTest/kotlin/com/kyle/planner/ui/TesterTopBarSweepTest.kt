@@ -164,6 +164,8 @@ class TesterTopBarSweepTest {
             tap(RowTags.row(task))
             sweep("task page", 320..780 step 12, both, pair, listOf("Task"))
             tap(UiTags.crumb("p"))
+            // the page is empty until the project has been read: wait, or the first size is checked too early
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("New project")).fetchSemanticsNodes().isNotEmpty() }
             sweep("project page", 320..780 step 4, both, pair, listOf("Plan", "New project"))
             tap(UiTags.BACK)
             tap(UiTags.BACK)
