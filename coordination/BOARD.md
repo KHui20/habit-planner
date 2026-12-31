@@ -28,10 +28,11 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-033 | v0.2.1 | Docs and release 0.2.1 | done | orch | T-029, T-030, T-031, T-032 | | 0 | |
 | T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | done | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
-| T-035 | v0.3.0 | Delete on a repeating item: this one / this and following / all | in-test | tester | T-034 | | 0 | |
-| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | in-test | tester | T-035 | schema v4 approved (D70) | 0 | |
+| T-035 | v0.3.0 | Delete on a repeating item: this one / this and following / all | in-dev | developer | T-034 | | 1 | |
+| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | in-dev | developer | T-035 | schema v4 approved (D70) | 1 | |
 | T-037 | v0.3.0 | Docs and release 0.3.0 | backlog | orch | T-035, T-036 | | 0 | |
 | T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | backlog | kyle | T-037 | needs-kyle | 0 | |
+| T-039 | later | Routines: save a preset day plan and apply it to a chosen day | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
@@ -169,6 +170,12 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 ### T-038
 - Kyle installs 0.3.0 **over** 0.2.1 without uninstalling; all earlier data present; runs the 0.3.0 steps.
 
+### T-039
+Not ready to build. Kyle asked (2026-12-31 UTC) for "a routine feature which can effectively employ a preset plan for a given day". Draft, to be agreed with Kyle first:
+- Kyle can save a named routine (a set of tasks and habits with start times and lengths) and apply it to a chosen day.
+- Open: build a routine from scratch, from an existing day, or both; apply beside or in place of what the day already has; apply by hand only or also on a repeat (e.g. weekdays); whether editing a routine changes days it was already applied to.
+- Differs from Copy day / Copy week: the preset is named, kept and reusable. Likely needs new tables (additive schema, Kyle's approval).
+
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
 
@@ -189,6 +196,9 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 
 ### T-015
 - Kyle completes the widget checkpoint script.
+
+### Notes carried from T-035/T-036 testing (not failures)
+- Present since 0.2.1: "Edit time…" cuts off Save at 320 dp with 2x text.
 
 ### Notes carried from T-016 testing (not failures)
 - T-012 (sync): merging two devices can leave an OPEN line that still has `completed_at`; Move then Undo move would tick it. Keep `completed_at` in `DayEdits.move` only when status is DONE.

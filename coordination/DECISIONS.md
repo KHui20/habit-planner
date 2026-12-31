@@ -82,3 +82,4 @@ Format: `D# | date | decision | consequences`.
 | D68 | 2026-12-30 | 0.2.1: a Missed task opens its day in List view; Calendar Day view is a one-column time grid with tick boxes | T-031, T-032 |
 | D69 | 2026-12-31 | Deleting a repeating item offers This one / This and following / All in series. This and following removes ticked days too; the first two are restorable for 30 days | T-035 (0.3.0) |
 | D70 | 2026-12-31 | Changes to a repeating item ask which days they apply to; pop-up design approved, with an additive schema v4. Ticked days keep their time; no pop-up for one-day actions or whole-item settings | T-036 (0.3.0); criteria on the board |
+| D71 | 2026-12-31 | Routines (preset plan applied to a given day) noted as a later feature; scope to be agreed before building | T-039 |
