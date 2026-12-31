@@ -1,3 +1,58 @@
+# T-035 — Test report (round 2)
+
+Verdict: FAIL · Gate: red (911 desktop tests, 3 failed, 4 skipped; 187 Android host tests, 0 failed) · Criteria passed: 8/9
+Tested at `b4920ee`. The 3 failures are new Tester tests for the defects below. Lint, detekt, release dex check
+(0 missing), signer `2029dbde…ae74` and version 0.3.0 / 5 pass.
+
+## Round-1 defects
+All four are fixed; their tests pass. The random model (300 seeds x 70 steps each) now also passes with days deleted
+again and restored in any order, and with moves onto deleted days, Undo move, add again and refused ticks, apart from
+the three cases below, which the model leaves out.
+
+## Failures (all against "Restore ... resumes the series with its days as they were"; today is Thu Dec 24)
+R1. **Medium. A later delete stops being able to bring the repeat back.** Steps: daily item; "Delete…", "This and
+    following" on Sun 27; the same on Thu 24; add the item to 24 again (Plan, "Today"); "Show deleted", Restore on
+    27. Expected: the repeat runs from 27. Actual: only the 27 line returns. It happens because adding to 24 takes
+    away 24's delete record, so `SeriesCuts.standing` reads the schedule as changed by the user. Test
+    `aLaterDeleteStillRestoresTheRepeat…`.
+R2. **Low. "Undo move" marks a day Skipped.** Steps: daily item; "This and following" from 25; move the 24 line to 27;
+    Restore on 25; "Undo move" on 24. Expected: 27 shows the repeat's open line. Actual: 27 is "Skipped". Test
+    `undoMoveOfALineMovedPastTheEnd…`.
+R3. **Low (five unusual steps). A day deleted on its own comes back with another delete.** Steps: "This one" 27; move
+    22 to 27; "This and following" from 25; add the item to 27; "Undo move" on 22; Restore on 25. Actual: 27 returns
+    too. Test `aDayDeletedOnItsOwnStaysDeleted…`.
+
+## The refused tick on a deleted day: usable, not a dead end
+Only a subtask's box can reach it. Checked on the real screens (`TesterSeriesPopupUiTest`):
+- "This one" today: on the parent's page tap the subtask's name, "Add to today", Back, tick. Or Settings "Show
+  deleted", then Restore on that day, which keeps the line as it was. Plan does not list a repeating subtask.
+- "This and following" from today: the same page route, or Plan, the row "<subtask> · in <parent>", "Today", then tick.
+- Top-level item after "This and following": Plan, "Today", tick on the Today tab.
+- If another day of the subtask is ticked, the box starts ticked: the first tap unticks (as 0.2.1), the next says
+  the message.
+
+## Other round-2 checks that passed
+- Undo and Redo keep the date of a delete: after 29 days plus Undo, Redo and Restore, it still expires at 30.
+- Full gate, including the round-1 data-safety, migration and history tests.
+
+## Phone steps still to add
+1. "This and following" three days ahead, then on today; Plan, "Today"; Restore on the day three ahead: the repeat
+   should return from there (fails, R1).
+2. "This and following" from tomorrow; move today's line three days ahead; Restore on tomorrow; "Undo move": that day
+   must not be "Skipped" (fails, R2).
+3. Repeating subtask: delete "This one" today, tick its box on the parent's page, read the message, tap its name, "Add
+   to today", Back, tick.
+
+## OPEN QUESTIONS
+- After "This and following" on a day, adding the item to that same day again removes the series' Restore for good
+  (the later days can only be had back by setting Repeat again). The subtask message leads there. Is that acceptable,
+  or should Restore stay offered?
+- A task set to "Once" shows in Plan again after the update. OK?
+- After a move and an "All in series" time change, "Undo move" gives the old time. A skipped line that is moved comes
+  back open (as 0.2.1). Fine?
+
+---
+
 # T-035 — Test report (round 1)
 
 Verdict: FAIL · Gate: red (888 desktop tests, 10 failed, 4 skipped; 187 Android host tests, 0 failed) · Criteria passed: 5/9

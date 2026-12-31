@@ -1,3 +1,31 @@
+# T-036 — Test report (round 2)
+
+Verdict: PASS · Gate: red only through T-035's 3 tests (911 desktop tests, 3 failed, 4 skipped; 187 Android host
+tests, 0 failed) · Criteria passed: 8/8
+Tested at `b4920ee`. The branch cannot ship until the gate is green (see T-035-test.md).
+
+## Round-1 defect 5 (typed text lost on rotation): fixed
+Its three tests pass. Also passed (`TesterSeriesRotationUiTest`): rotate twice then Apply, with Undo and Redo after;
+rotate then Cancel (old text back, nothing stored, asking still works); text typed on one date changes that date only
+and shows on no other; text typed for a parent or another item never lands elsewhere; item deleted while its question
+waits, then Apply: nothing written; state copied as through a Parcel. "This one" is reselected after rotation
+(accepted). Checked headless with a simulated screen rebuild, not on a device.
+
+## Observations (not counted)
+- Pressing Back in the instant after a rotation, before the page's fields have loaded, leaves the page without a
+  question. The text is kept and shows again when the page is reopened. Hardly reachable by hand.
+- "Edit time…" still cuts off Save at 320 dp with 2x text (as 0.2.1; noted on the board).
+
+## Phone steps
+1. Repeating item: type in Notes, turn the phone twice (text stays), press Back, turn again (question stays), Apply.
+2. Type a new name, press Done, turn the phone, Cancel: the old name is back.
+
+## OPEN QUESTIONS
+- A typed name or notes is discarded if the app is swiped away before the question is answered. Acceptable?
+- A ticked day keeps its old time when "Following" or "All" is chosen on that day. Right?
+
+---
+
 # T-036 — Test report (round 1)
 
 Verdict: FAIL · Gate: red (888 desktop tests, 10 failed, 4 skipped; 187 Android host tests, 0 failed) · Criteria passed: 7/8
