@@ -17,21 +17,20 @@ import com.kyle.planner.planning.ProjectTree
 import com.kyle.planner.ui.model.Format
 import com.kyle.planner.ui.model.PlanRow
 import com.kyle.planner.ui.model.planRows
-import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 /** The list without [id] if it has it, else with it (which subtasks are unfolded). */
 internal fun List<String>.toggled(id: String): List<String> = if (id in this) this - id else this + id
 
-/** Builds the rows of some of the projects (or of the habits) as the Plan list shows them on [today]. */
+/** Builds the rows of some of the projects (or of the habits) as the Plan list shows them. */
 internal fun rowBuilder(
     items: List<Item>,
     schedules: List<Schedule>,
-    today: LocalDate,
     expanded: Set<String>,
     hidden: Set<String>,
 ): (List<ProjectTree>, List<Item>) -> List<PlanRow> {
-    val rules = schedules.filter { it.endDate == null || it.endDate >= today }.associate { it.itemId to it.rule }
+    // a series with an end has been stopped (D69): the item shows no repeat
+    val rules = schedules.filter { it.endDate == null }.associate { it.itemId to it.rule }
     val titles = items.associate { it.id to it.title }
     return { trees, habits -> planRows(trees, habits, expanded, { Format.repeat(rules[it.id]) }, { titles[it] }, hidden) }
 }

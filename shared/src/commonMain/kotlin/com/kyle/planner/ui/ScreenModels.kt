@@ -44,6 +44,13 @@ sealed interface TodayDialog {
         val line: DayLine,
     ) : TodayDialog
 
+    /** "Delete…" on a repeating item's line of [date]: asks which days. */
+    data class DeleteRepeating(
+        val itemId: String,
+        val title: String,
+        val date: LocalDate,
+    ) : TodayDialog
+
     /** A greyed moved or deleted line of the week: Undo move or Restore. */
     data class Hidden(
         val line: CalendarLine,
@@ -155,6 +162,9 @@ sealed interface DetailDialog {
     data class Delete(
         val descendants: Int,
     ) : DetailDialog
+
+    /** "Delete…" on a repeating item: asks which days. */
+    data object DeleteRepeating : DetailDialog
 }
 
 /** The two free-text fields of the item detail page: [tag] is the test tag, [single] a one-line field. */

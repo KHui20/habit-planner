@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.kyle.planner.data.TrashGroup
 import com.kyle.planner.data.TrashRef
+import com.kyle.planner.data.repo.RestoreResult
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.planning.CalendarLine
 import com.kyle.planner.planning.Ghost
@@ -47,7 +48,7 @@ internal fun rememberDeletedLines(
                     range.days
                         .single()
                         .ghosts
-                        .filter { it.ghost == Ghost.DELETED }
+                        .filter { it.ghost != Ghost.MOVED }
                 }
         } else {
             flowOf(emptyList())
@@ -61,6 +62,17 @@ internal fun restore(
     ref: TrashRef,
 ) = actions.run { actions.say(TrashMessages.restored(env.planner.trash.restore(ref))) }
 
+/** Restore of the line deleted from its day (and of the later ones deleted with it), and word of what happened. */
+private fun restoreRemoved(
+    host: DayHost,
+    line: CalendarLine,
+) = host.actions.run {
+    val back =
+        host.env.planning.series
+            .restore(line.item.id, line.occurrence.date)
+    host.actions.say(if (back) "Restored “${line.item.title}”" else TrashMessages.restored(RestoreResult.Gone))
+}
+
 /** The day's deleted lines, greyed, below everything else. */
 @Composable
 internal fun DeletedSection(
@@ -72,7 +84,9 @@ internal fun DeletedSection(
     lines.forEach { line ->
         val id = line.item.id
         val time = Format.timeRange(line.occurrence.plannedStart, line.occurrence.plannedMinutes, line.occurrence.startDayOffset)
-        TrashRow(line.item.title, time, id, { restore(host.env, host.actions, TrashRef(id)) })
+        TrashRow(line.item.title, time, id, {
+            if (line.ghost == Ghost.REMOVED) restoreRemoved(host, line) else restore(host.env, host.actions, TrashRef(id))
+        })
     }
 }
 
@@ -117,6 +131,9 @@ internal fun HiddenLineDialog(
         ConfirmDialog("“$title” is deleted", "Restore brings it back, with everything deleted with it.", "Restore", {
             restore(host.env, host.actions, TrashRef(id))
         }, onDismiss)
+    } else if (line.ghost == Ghost.REMOVED) {
+        val body = "Restore brings it back, with any later days deleted along with it."
+        ConfirmDialog("“$title” was deleted from this day", body, "Restore", { restoreRemoved(host, line) }, onDismiss)
     } else {
         val to = line.occurrence.movedTo?.let { Dates.shortDate(it) } ?: "another day"
         ConfirmDialog("“$title” was moved", "It was moved to $to.", "Undo move", {

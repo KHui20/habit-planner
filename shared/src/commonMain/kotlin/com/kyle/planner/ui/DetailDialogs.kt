@@ -46,6 +46,7 @@ fun DetailDialogs(
             TextPromptDialog(PromptSpec.subtask(item.title), { title ->
                 actions.run { Commands.addSubtask(env, item, title) }
             }, onDismiss)
+        DetailDialog.DeleteRepeating -> SeriesDeleteDialog(env, item.id, item.title, date, onDismiss)
         is DetailDialog.Delete ->
             ConfirmDialog("Delete “${item.title}”?", TrashMessages.deleteItem(dialog.descendants), "Delete", {
                 actions.run { env.planner.items.delete(item.id) }

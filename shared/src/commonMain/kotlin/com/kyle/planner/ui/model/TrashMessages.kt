@@ -2,6 +2,8 @@ package com.kyle.planner.ui.model
 
 import com.kyle.planner.data.TRASH_DAYS
 import com.kyle.planner.data.repo.RestoreResult
+import com.kyle.planner.domain.Recurrence
+import kotlinx.datetime.LocalDate
 
 /** Texts of delete and Restore. */
 object TrashMessages {
@@ -16,6 +18,43 @@ object TrashMessages {
         val what = if (subtasks == 0) "It goes" else "They go"
         return "$also$what to the trash. You can restore for $TRASH_DAYS days (Settings, Show deleted). " +
             "Logged time stays in stats."
+    }
+
+    const val NOTHING_THERE = "There is nothing on that day to delete"
+
+    /** The line under the title of the delete dialog of a repeating item. */
+    fun repeats(rule: Recurrence?): String =
+        when {
+            rule == Recurrence.Daily || (rule is Recurrence.EveryNDays && rule.n == 1) -> "Repeats daily"
+            rule is Recurrence.EveryNDays -> "Repeats every ${rule.n} days"
+            rule == null -> "Repeats"
+            else -> "Repeats " + Format.repeat(rule)
+        }
+
+    fun onlyThisOne(date: LocalDate): String = "Only ${Dates.shortDate(date)}"
+
+    /** "This and following" from [date]; [ticked] ticked days go with it. */
+    fun thisAndFollowing(
+        date: LocalDate,
+        ticked: Int,
+    ): String {
+        val days =
+            when (ticked) {
+                0 -> ""
+                1 -> ", including 1 ticked day"
+                else -> ", including $ticked ticked days"
+            }
+        return "${Dates.shortDate(date)} onwards$days"
+    }
+
+    fun wholeSeries(subtasks: Int): String {
+        val also =
+            when (subtasks) {
+                0 -> ""
+                1 -> ", with its 1 subtask"
+                else -> ", with its $subtasks subtasks"
+            }
+        return "The whole item goes to the trash$also"
     }
 
     fun restored(result: RestoreResult): String =

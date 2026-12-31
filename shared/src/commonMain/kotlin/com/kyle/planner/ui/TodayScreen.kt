@@ -144,6 +144,7 @@ private fun ShownDialog(
         is TodayDialog.MoveTo, is TodayDialog.EditTime, is TodayDialog.CopyTo, is TodayDialog.LogTime ->
             LineDialogs(host, dialog, onDismiss)
         is TodayDialog.Hidden -> HiddenLineDialog(host, dialog.line, onDismiss)
+        is TodayDialog.DeleteRepeating -> SeriesDeleteDialog(host.env, dialog.itemId, dialog.title, dialog.date, onDismiss)
         else -> DayDialogs(host, date, dialog, onShow, onDismiss)
     }
 }

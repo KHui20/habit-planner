@@ -44,6 +44,7 @@ import com.kyle.planner.data.Writer
 import com.kyle.planner.domain.ItemKind
 import com.kyle.planner.planning.Crumb
 import com.kyle.planner.planning.ItemDetail
+import com.kyle.planner.planning.Series
 import com.kyle.planner.ui.model.AppEnv
 import com.kyle.planner.ui.model.Dates
 import com.kyle.planner.ui.model.Messages
@@ -100,7 +101,8 @@ fun ItemDetailScreen(
                 },
                 actions = {
                     UndoRedoButtons()
-                    DetailMenu(env, ref.itemId) { dialog = it }
+                    val repeats = detail?.let { Series.repeatsOn(it.schedules, ref.date) } == true
+                    DetailMenu(env, ref.itemId, repeats) { dialog = it }
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0),
             )
@@ -131,6 +133,7 @@ fun ItemDetailScreen(
 private fun DetailMenu(
     env: AppEnv,
     itemId: String,
+    repeats: Boolean,
     onDialog: (DetailDialog) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -144,7 +147,11 @@ private fun DetailMenu(
                 text = { Text("Delete…") },
                 onClick = {
                     open = false
-                    actions.run { onDialog(DetailDialog.Delete(env.planner.items.descendantCount(itemId))) }
+                    if (repeats) {
+                        onDialog(DetailDialog.DeleteRepeating)
+                    } else {
+                        actions.run { onDialog(DetailDialog.Delete(env.planner.items.descendantCount(itemId))) }
+                    }
                 },
                 modifier = Modifier.testTag(UiTags.option("Delete…")),
             )

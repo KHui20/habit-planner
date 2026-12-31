@@ -129,7 +129,7 @@ fun PlanScreen(
             )
         },
     ) { padding ->
-        val rowsOf = rowBuilder(items, schedules, day, expanded.toSet(), folds.hidden)
+        val rowsOf = rowBuilder(items, schedules, expanded.toSet(), folds.hidden)
         trees?.let { loaded ->
             PlanList(host, loaded, habits, rowsOf, focus, trash, Modifier.padding(padding))
         }

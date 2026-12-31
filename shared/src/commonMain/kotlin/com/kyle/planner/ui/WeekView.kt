@@ -392,14 +392,14 @@ private fun GhostChip(
     short: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    val kind = if (line.ghost == Ghost.DELETED) "Deleted" else "Moved"
+    val kind = if (line.ghost == Ghost.MOVED) "Moved" else "Deleted"
     val label = listOfNotNull(line.occurrence.plannedStart?.let { Format.time(it) }, line.item.title, "($kind)").joinToString(" ")
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = TAP.dp)
             .alpha(GREYED)
-            .clickable(onClickLabel = if (line.ghost == Ghost.DELETED) "Restore" else "Undo move") { actions.ghost(line) }
+            .clickable(onClickLabel = if (line.ghost == Ghost.MOVED) "Undo move" else "Restore") { actions.ghost(line) }
             .testTag(CalendarTags.ghostChip(line.item.id, line.occurrence.date))
             .padding(1.dp)
             .background(colors.surfaceVariant, RoundedCornerShape(4.dp))

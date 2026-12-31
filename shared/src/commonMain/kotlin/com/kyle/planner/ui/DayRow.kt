@@ -251,9 +251,13 @@ private fun RowMenu(
                 val status = if (skipped) OccurrenceStatus.OPEN else OccurrenceStatus.SKIPPED
                 host.actions.run { p.days.setStatus(line.item.id, date, status) }
             }
-            item("Remove from day") {
-                host.actions.run {
-                    if (!p.backlog.removeFromDay(line.item.id, date)) host.actions.say("Nothing to remove")
+            if (line.repeats) {
+                item("Delete…") { host.dialog(TodayDialog.DeleteRepeating(line.item.id, line.item.title, date)) }
+            } else {
+                item("Remove from day") {
+                    host.actions.run {
+                        if (!p.backlog.removeFromDay(line.item.id, date)) host.actions.say("Nothing to remove")
+                    }
                 }
             }
         }
