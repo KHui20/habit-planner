@@ -6,6 +6,7 @@
     "LargeClass",
     "TooManyFunctions",
     "NestedBlockDepth",
+    "ReturnCount",
 )
 
 package com.kyle.planner.planning
