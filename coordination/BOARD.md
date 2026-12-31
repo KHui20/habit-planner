@@ -184,6 +184,7 @@ Backlog; not ready to build. Kyle's request (2026-12-31 UTC):
 - Sort projects by overall project priority or subtask priority, and by due date.
 - Save the current view (the sorting of projects and tasks after Kyle adjusts it) so it stays.
 - Show priority as a graded colour highlight, not a High/Low tag: 10 red, 1 green, orange to yellow between.
+- A button returns to the saved default view. Manual reordering of projects and tasks still works after sorting.
 
 To agree before building:
 - Today priority is None/Low/Medium/High (`item.priority` 0-3) and is used by the Plan list and import. How existing values and import words map to 1-10 (data change, Kyle's approval).
