@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val THU = LocalDate(2026, 12, 24)
 
@@ -157,5 +158,68 @@ class TesterSeriesDefectsTest {
             restore(5)
 
             assertEquals("Series", line(5)?.item?.title, "day +5 never had the name of the days from +6")
+        }
+
+    // ---------------- round 2 ----------------
+
+    private suspend fun add(offset: Int) {
+        t.clock.nowMs += 1_000
+        assertNotNull(planning.backlog.addToDay(id, day(offset)))
+    }
+
+    private suspend fun move(
+        from: Int,
+        to: Int,
+    ) {
+        t.clock.nowMs += 1_000
+        val result = planning.days.moveToDate(id, day(from), day(to))
+        assertTrue(result is MoveResult.Moved, result.toString())
+    }
+
+    private suspend fun undoMove(from: Int) {
+        t.clock.nowMs += 1_000
+        assertTrue(planning.days.undoMove(id, day(from)))
+    }
+
+    @Test
+    fun aLaterDeleteStillRestoresTheRepeatAfterTheEarlierOnesDayWasAddedAgain() =
+        runBlocking {
+            daily()
+            removeFollowing(3)
+            removeFollowing(0)
+            add(0) // what the app says to do to tick a subtask deleted from today
+
+            restore(3)
+
+            assertEquals(listOf(0, 3, 4, 5, 6), days(0..6), "the repeat deleted from +3 must resume from +3")
+        }
+
+    @Test
+    fun undoMoveOfALineMovedPastTheEndDoesNotSkipTheDayOfTheRestoredRepeat() =
+        runBlocking {
+            daily()
+            removeFollowing(1)
+            move(0, 3)
+            restore(1)
+
+            undoMove(0)
+
+            assertEquals(OccurrenceStatus.OPEN, line(3)?.status, "nobody skipped day +3")
+        }
+
+    @Test
+    fun aDayDeletedOnItsOwnStaysDeletedAfterAMoveOntoItWasUndone() =
+        runBlocking {
+            daily()
+            removeOne(3)
+            move(-2, 3)
+            removeFollowing(1)
+            add(3)
+            undoMove(-2)
+            assertNull(line(3))
+
+            restore(1)
+
+            assertNull(line(3), "day +3 was deleted on its own, before")
         }
 }
