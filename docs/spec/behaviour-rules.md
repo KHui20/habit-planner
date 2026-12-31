@@ -107,3 +107,8 @@ If recovered code disagrees with a rule here, do not guess: report it to the Orc
 ## 11. Rules added in 0.2.0
 This file records what was verified at CP1. The rules for the 0.2.0 features are decisions D38–D68 in
 `coordination/DECISIONS.md` and the criteria on the board. Where one differs from a section above, the decision wins.
+
+## 12. Rules added in 0.3.0
+Repeating items: delete asks This one / This and following / All in series (D69, D72); changes ask which days they
+apply to (D70). The criteria are under T-035 and T-036 on the board. Where one differs from a section above, the
+decision wins. Schema v4 (`3.sqm`) adds nullable per-period columns on `schedule` and per-day columns on `occurrence`.

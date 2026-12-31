@@ -2,7 +2,7 @@
 
 Oct 17, 2026 · @Kyle
 
-Repository copy, updated 2026-12-30 for version 0.2.1 (the live copy has not been changed).
+Repository copy, updated 2026-12-31 for version 0.3.0 (the live copy has not been changed).
 
 ## Executive summary
 
@@ -14,6 +14,7 @@ We will build a local-first habit and daily-planning app for Android and Windows
 - **How it gets built:** three Claude Code subagents — Researcher, Developer, Tester — coordinate through a shared task board and written handoffs, with Kyle as the decision-maker at defined checkpoints.
 - **Version 0.2.0:** a calendar view for adding and rescheduling items on any date (F10), a file import that fills the Plan list with projects and subtasks (F11), editable and reorderable projects with collapsible task lists (F12, F13), reminders (F7), time-log CSV export (F8), undo and redo (F14) and a 30-day trash (F15). The source code was first recovered from the installed 0.1.0 APK (T-019).
 - **Version 0.2.1:** a Missed task opens its day, the calendar Day view is a time grid with tick boxes, hidden-list arrows point right, and undo or redo keeps the original deletion date (D65, D66, D68).
+- **Version 0.3.0:** deleting or changing a repeating item asks which days it applies to (D69, D70, D72).
 
 ## Problem and goals
 
@@ -161,6 +162,16 @@ Five more features complete v0.2. The upgrade rewrites no existing row; only rem
 4. T-024: an export over a range with timed, manual and +1-day entries matches the time log row for row, including titles with commas, quotes and line breaks.
 5. T-025: every listed change undoes and redoes exactly, including a cascade move and an import, and a new change after an undo clears the redo stack.
 
+## Repeating items (0.3.0)
+
+| Action | Choices | Rules |
+| --- | --- | --- |
+| Delete… | This one · This and following · All in series | “This and following” removes ticked days too and leaves the item in Plan without a repeat. “All” moves the item to the trash. The first two are restorable for 30 days under “Show deleted” on that day; restoring “This and following” brings back every later day, even after the item was added back to the chosen day (D72). Logged time stays in Stats |
+| Change start time, length, name, notes, reminder or timer target | This one (preselected) · This and following · All in series | Ticked days keep their time and length. Plan, Stats and export show the newest name of the series; “This one” never changes it. One Undo reverses one change |
+| Change Repeat | This and following · All in series | |
+
+No question for ticking, skipping, the timer, logging time, moving to another date, reordering, priority, project or due date. Schema v4 (`3.sqm`) adds nullable columns only, on `schedule` (a period of a series) and `occurrence` (one day); no existing row is rewritten and the database is backed up first. A value resolves from the day, then the period, then the item.
+
 ## Technology stack decision
 
 Recommendation: Kotlin Multiplatform + Compose Multiplatform + SQLDelight, syncing through Google Drive `appDataFolder`. It is the only option compared that is free with no inactivity shutdown and has production-grade clients on both Android and Windows.
@@ -187,8 +198,8 @@ Every write lands in local SQLite and in an append-only change log; sync just ex
 | Entity | Key fields | Notes |
 | --- | --- | --- |
 | `Item` | id (UUIDv7), kind (task \| habit), title, notes, targetMinutes, sortKey, archived, externalId, doneOverride, reminderMinutesBefore | A template; never tied to one date |
-| `Schedule` | itemId, rule (RRULE subset), startDate, endDate | Drives recurrence (F4) |
-| `Occurrence` | id, itemId, date, status (open \| done \| skipped), sortKey | One per item per day; created on demand or by duplication (F3) |
+| `Schedule` | itemId, rule (RRULE subset), startDate, endDate; optional title, notes, start time, length, reminder, target | Drives recurrence (F4); the optional fields apply to that period of the series (v4) |
+| `Occurrence` | id, itemId, date, status (open \| done \| skipped), sortKey; optional title, notes, reminder, target | One per item per day; created on demand or by duplication (F3); the optional fields apply to that day (v4) |
 | `Project` | id, name, color, sortKey, externalId, notes | Groups tasks on the Plan list |
 | `TimeEntry` | id, occurrenceId, startedAt, endedAt, manual | Timer sessions (F2); minutes are summed, never stored |
 | `Change` | id, deviceId, hlc, entity, entityId, field, value | The sync log; one row per field edit |
@@ -237,6 +248,8 @@ Five milestones run in order, each closed by a gate; calendar dates get set once
 Sync comes after the local app works, so the data model is proven before it is replicated.
 
 **v0.2 plan.** The workspace holding the source code was lost after CP1, so v0.2 starts by rebuilding the Kotlin source from the installed debug APK, which is unminified and carries the exact schema v2 (T-019), and rewriting the test suite from the specs (T-020). The code then lives in a private GitHub repository with a permanent signing key, and work moves to Claude Code on Kyle’s PC. Features follow in this order: project list and editing (T-018), trash and hidden rows (T-022), project import (T-017), calendar view (T-016), reminders (T-023), CSV export (T-024) and undo and redo (T-025). Reminders and import share one additive schema v3 migration. The Windows app (T-011) and sync (T-012) come after v0.2.
+
+**Backlog, scope to be agreed before building:** routines, a saved preset plan applied to a chosen day (T-039); project priority 1–10 with selectable colour scales, sorting and a saved view (T-040).
 
 ## Open questions and decisions needed from Kyle
 
