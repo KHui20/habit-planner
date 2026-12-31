@@ -34,6 +34,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | ready | kyle | T-037 | needs-kyle | 0 | docs/spec/t038-v030-script.md |
 | T-039 | later | Routines: save a preset day plan and apply it to a chosen day | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
 | T-040 | later | Projects: priority 1-10 with colour scale, sort by priority and due date, saved view | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
+| T-041 | later | Projects: custom categories, chosen from a drop-down in the header | backlog | orch | T-038 | requested by Kyle; criteria not agreed | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
@@ -193,6 +194,18 @@ To agree before building:
 - One saved view or several named ones; whether it includes manual order.
 - Whether the number appears while setting a priority (never on the highlight).
 - Which of the previewed schemes to include (traffic light, colour-blind friendly, reds, blues, greyscale) and the default.
+
+### T-041
+Backlog; not ready to build. Kyle's request (2026-12-31 UTC):
+- Kyle creates custom categories to group projects.
+- A drop-down menu in the Projects header switches category.
+- "All projects" stays as an option and is essentially the existing Projects view.
+
+To agree before building:
+- One category per project or several; what happens to projects with none.
+- Renaming, reordering and deleting categories (deleting a category should not delete its projects).
+- How it combines with T-040's sorting and saved view (one view per category or one for all). Plan together with T-040.
+- Likely needs a schema addition (additive, Kyle's approval).
 
 ### T-003
 - Spike creates, lists, reads, deletes a file in `appDataFolder` from JVM desktop and Android; records OAuth flow and latency. Needs Kyle to create a free Google Cloud OAuth client.
