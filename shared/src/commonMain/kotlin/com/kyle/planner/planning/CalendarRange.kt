@@ -23,6 +23,8 @@ data class DeletedRows(
     val deletedOn: Map<String, LocalDate>,
     /** The days of live items that were deleted and can be restored. */
     val removed: List<PlanEntry> = emptyList(),
+    /** Days that have the item again (or nothing of it) but still offer Restore of its stopped repeat (D72). */
+    val stopped: List<PlanEntry> = emptyList(),
 )
 
 /** One item on a calendar day. */
@@ -140,7 +142,7 @@ object CalendarPlanner {
         date: LocalDate,
     ): List<PlanEntry> =
         deleted
-            ?.removed
+            ?.let { it.removed + it.stopped }
             .orEmpty()
             .filter { it.date == date }
             .map { it.copy(item = data.itemOn(it.item, date, it.occurrence)) }

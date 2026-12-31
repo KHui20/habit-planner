@@ -70,6 +70,8 @@ class SeriesEditService(
         val changed = SeriesEdits.setRule(rows, rule, from, planner.ids::newId)
         val gone = SeriesEdits.dropped(rows.lines, rows.schedules, changed, from)
         write.apply(rows, SeriesRows(item, changed, emptyList()))
+        // "Once" takes the place of the deletes made after the day it is set from
+        if (rule == null && changed.isNotEmpty()) SeriesCuts(planner).end(write, itemId) { from == null || it > from }
         val ids = gone.mapTo(mutableSetOf()) { it.id }
         write.timeEntries.stopRunning(planner.writer.now()) { it.occurrenceId in ids }
         gone.forEach { write.occurrences.delete(itemId, it.date) }

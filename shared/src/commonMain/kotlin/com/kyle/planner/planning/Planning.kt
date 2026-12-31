@@ -3,6 +3,8 @@ package com.kyle.planner.planning
 import com.kyle.planner.data.COVERED_FIELD
 import com.kyle.planner.data.CoveredLine
 import com.kyle.planner.data.Planner
+import com.kyle.planner.data.REMOVED_FIELD
+import com.kyle.planner.data.RemovedMark
 import com.kyle.planner.data.Tx
 import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.importing.ImportService
@@ -54,9 +56,16 @@ fun Tx.applyUndo(
 ) {
     writeOccurrence(undo.restored)
     undo.targetRemoval?.let {
-        stopTimersOn(data, it.occurrence.id, now)
-        val covered = coveredLine(it.occurrence.id, undo.restored.date)
-        if (covered == null) remove(it) else writeOccurrence(covered)
+        val moved = it.occurrence
+        stopTimersOn(data, moved.id, now)
+        // the new day is as it was before the move: what was under it, or nothing (then the repeat's open line, if any)
+        val covered = coveredLine(moved.id, undo.restored.date)
+        if (covered == null) {
+            occurrences.delete(moved.itemId, moved.date)
+        } else {
+            writeOccurrence(covered.line)
+            covered.mark?.let { mark -> occurrences.mark(moved.id, REMOVED_FIELD, mark.encode()) }
+        }
     }
     undo.restores.forEach { writeOccurrence(it) }
 }
@@ -65,21 +74,21 @@ fun Tx.applyUndo(
 private fun Tx.coveredLine(
     id: String,
     from: LocalDate,
-): Occurrence? =
+): CoveredLine? =
     occurrences
         .marked(id, COVERED_FIELD)
         ?.let { CoveredLine.decodeOrNull(id, it) }
         ?.takeIf { it.from == from }
-        ?.line
 
-/** Notes what the line moved from [from] to [id] wrote over ([under]), for "Undo move". */
+/** Notes what the line moved from [from] to [id] (or added there) wrote over ([under]), for "Undo move". */
 fun Tx.noteCovered(
     id: String,
     from: LocalDate,
     under: Occurrence?,
 ) {
     if (under != null) {
-        occurrences.mark(id, COVERED_FIELD, CoveredLine(from, under).encode())
+        val mark = occurrences.marked(id, REMOVED_FIELD)?.let { RemovedMark.decodeOrNull(it) }
+        occurrences.mark(id, COVERED_FIELD, CoveredLine(from, under, mark).encode())
     } else if (coveredLine(id, from) != null) {
         // left from an earlier move: there is nothing under this one
         occurrences.mark(id, COVERED_FIELD, JsonNull)

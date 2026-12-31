@@ -5,7 +5,6 @@ import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.domain.Pinned
 import com.kyle.planner.domain.SeriesValues
-import com.kyle.planner.sync.Hlc
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.json.JsonArray
@@ -24,13 +23,20 @@ import kotlin.time.Instant
 
 /**
  * The mark of a removed line: a `field_clock` entry (and change-log row) of this field on the occurrence, which is no
- * column. A delete writes it, and its clock dates it. Undo and Redo put it back as it was, and so does a Restore that
- * has to point it at another schedule: then it carries the date of the delete itself ([RemovedMark.since]).
+ * column. It says which delete has taken the line. Whatever puts it back later (Undo, Redo, "Undo move") keeps the
+ * date of the delete.
  */
 internal const val REMOVED_FIELD = "removed"
 
 /** The mark of a line that a move put where one had been removed: what was there, for "Undo move". */
 internal const val COVERED_FIELD = "covered"
+
+/**
+ * The record of one "this and following": a `field_clock` entry (and change-log row) on the item, under this prefix
+ * and an id of its own. It stands until Restore (or Undo) reverses the delete, whatever happens to the days it took:
+ * the item added to the chosen day again, that line moved or deleted (D72).
+ */
+internal const val FOLLOWING_PREFIX = "following:"
 
 /** A schedule as "this and following" found it: [end] it had, and whether the delete [deleted] it whole. */
 internal data class CutSchedule(
@@ -40,20 +46,49 @@ internal data class CutSchedule(
 )
 
 /**
- * What a removal took. [virtual]: there was no stored line. [from]: the day "this and following" was chosen on; the
- * line of that day also holds the [schedules] it ended.
+ * What a removal took from one day, at [since]. [virtual]: there was no stored line. [from]: the day the
+ * "this and following" that took it was chosen on, if one did.
  */
 internal data class RemovedMark(
     val virtual: Boolean,
+    val since: Long,
     val from: LocalDate? = null,
-    val schedules: List<CutSchedule> = emptyList(),
-    val since: Long? = null,
 ) {
     fun encode(): JsonObject =
         buildJsonObject {
             put("virtual", virtual)
+            put("since", since)
             put("from", from?.toString())
-            since?.let { put("since", it) }
+        }
+
+    companion object {
+        /** Null if [json] is not a mark. */
+        fun decodeOrNull(json: JsonElement): RemovedMark? {
+            val mark = json as? JsonObject ?: return null
+            val virtual = mark.flag("virtual")
+            val since = mark.value("since")?.longOrNull
+            if (virtual == null || since == null) return null
+            return RemovedMark(virtual, since, mark.date("from"))
+        }
+    }
+}
+
+/**
+ * One "this and following", chosen on [from] at [since]: the [schedules] it ended. [ended]: the repeat was set to
+ * "Once" since, so Restore no longer brings it back.
+ */
+internal data class FollowingDelete(
+    val id: String,
+    val from: LocalDate,
+    val since: Long,
+    val schedules: List<CutSchedule>,
+    val ended: Boolean = false,
+) {
+    fun encode(): JsonObject =
+        buildJsonObject {
+            put("from", from.toString())
+            put("since", since)
+            if (ended) put("ended", true)
             put(
                 "schedules",
                 buildJsonArray {
@@ -69,35 +104,32 @@ internal data class RemovedMark(
         }
 
     companion object {
-        /** Null if [json] is not a mark. */
-        fun decodeOrNull(json: JsonElement): RemovedMark? {
-            val mark = json as? JsonObject ?: return null
-            val virtual = mark.flag("virtual") ?: return null
+        /** The record stored under [field], or null if it has been reversed. */
+        fun decodeOrNull(
+            field: String,
+            json: JsonElement,
+        ): FollowingDelete? {
+            val record = json as? JsonObject ?: return null
+            val from = record.date("from")
+            val since = record.value("since")?.longOrNull
+            if (from == null || since == null) return null
             val schedules =
-                (mark["schedules"] as? JsonArray).orEmpty().mapNotNull { element ->
+                (record["schedules"] as? JsonArray).orEmpty().mapNotNull { element ->
                     val cut = element as? JsonObject
                     val id = cut?.text("id")
                     val deleted = cut?.flag("deleted")
                     if (id == null || deleted == null) null else CutSchedule(id, cut.date("end"), deleted)
                 }
-            return RemovedMark(virtual, mark.date("from"), schedules, (mark["since"] as? JsonPrimitive)?.longOrNull)
-        }
-
-        /** [json] with the date of the delete written into it, from its [clock] unless it says already. */
-        fun dated(
-            json: JsonElement,
-            clock: String,
-        ): JsonElement {
-            val wall = runCatching { Hlc.decode(clock).wallMs }.getOrNull()
-            return if (json !is JsonObject || "since" in json || wall == null) json else JsonObject(json + ("since" to JsonPrimitive(wall)))
+            return FollowingDelete(field.removePrefix(FOLLOWING_PREFIX), from, since, schedules, record.flag("ended") == true)
         }
     }
 }
 
-/** A removed line that the move from [from] wrote over. */
+/** A removed line that the move from [from] wrote over, with the [mark] of its delete: "Undo move" puts both back. */
 internal data class CoveredLine(
     val from: LocalDate,
     val line: Occurrence,
+    val mark: RemovedMark? = null,
 ) {
     fun encode(): JsonObject =
         buildJsonObject {
@@ -113,6 +145,7 @@ internal data class CoveredLine(
             line.values.notes?.let { put("notes", it) }
             line.values.reminder?.let { put("reminder", it.value ?: NONE_NUMBER) }
             line.values.target?.let { put("target", it.value ?: NONE_NUMBER) }
+            mark?.let { put("mark", it.encode()) }
         }
 
     companion object {
@@ -145,7 +178,7 @@ internal data class CoveredLine(
                             target = covered.number("target"),
                         ),
                 )
-            return CoveredLine(from, line)
+            return CoveredLine(from, line, covered["mark"]?.let { RemovedMark.decodeOrNull(it) })
         }
     }
 }

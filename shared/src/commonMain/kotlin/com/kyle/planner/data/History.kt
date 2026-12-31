@@ -192,7 +192,7 @@ class UndoHistory {
         group: Any?,
         marked: Marks = emptyMap(),
     ) {
-        if (diffs.isEmpty()) return
+        if (diffs.isEmpty() && marked.isEmpty()) return
         stacks.update { s ->
             val joined = s.undo.lastOrNull()?.takeIf { group != null && it.group == group }
             val step = LinkedHashMap(joined?.step.orEmpty())
@@ -200,7 +200,7 @@ class UndoHistory {
             val marks = LinkedHashMap(joined?.marks.orEmpty())
             marked.forEach { (key, mark) -> marks[key] = MarkStep(marks[key]?.before ?: mark.before, mark.after) }
             val below = if (joined == null) s.undo else s.undo.dropLast(1)
-            val undo = if (step.isEmpty()) below else (below + HistoryEntry(step, group, marks)).takeLast(UNDO_LIMIT)
+            val undo = if (step.isEmpty() && marks.isEmpty()) below else (below + HistoryEntry(step, group, marks)).takeLast(UNDO_LIMIT)
             s.copy(undo = undo, redo = emptyList())
         }
     }

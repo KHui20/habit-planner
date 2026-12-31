@@ -1,6 +1,8 @@
 package com.kyle.planner.planning
 
 import com.kyle.planner.data.CutSchedule
+import com.kyle.planner.data.FOLLOWING_PREFIX
+import com.kyle.planner.data.FollowingDelete
 import com.kyle.planner.data.Planner
 import com.kyle.planner.data.REMOVED_FIELD
 import com.kyle.planner.data.RemovedMark
@@ -10,6 +12,7 @@ import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.OccurrenceId
 import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.domain.Recurrence
+import com.kyle.planner.domain.SeriesValues
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
@@ -35,7 +38,7 @@ class SeriesService(
             DayEdits.checkNotMoved(data, itemId, date)
             val entry = Entries.of(data, itemId, date) ?: return@write false
             write.stopTimers(itemId) { it == date }
-            write.hide(entry.occurrence, RemovedMark(virtual = !entry.stored))
+            write.hide(entry.occurrence, RemovedMark(virtual = !entry.stored, since = now()))
             true
         }
 
@@ -83,17 +86,25 @@ class SeriesService(
                     write.schedules.update(next.id) { next }
                     CutSchedule(next.id, schedules.first { it.id == next.id }.endDate, next.deleted)
                 }
-            // the day it was chosen on holds the record for Restore, whether or not there was a line on it
+            // the day it was chosen on is hidden whether or not there was a line on it, so that Restore is offered there
             val onDay = rows.firstOrNull { it.date == date }
             val virtual = onDay == null || (onDay.removed && removed.mark(onDay.id)?.virtual == true)
-            write.hide(onDay ?: Entries.virtual(data, item, date), RemovedMark(virtual, date, cut))
-            lines.filter { it.date != date }.forEach { write.hide(it, RemovedMark(virtual = false, from = date)) }
+            val record = FollowingDelete(planner.ids.newId(), date, now(), cut)
+            // one that stops no repeat adds nothing to a record the day already has: Restore then brings that one back
+            if (cut.isNotEmpty() || cuts.standing(itemId, date, record.since) == null) {
+                write.items.mark(itemId, FOLLOWING_PREFIX + record.id, record.encode())
+            }
+            write.hide(onDay ?: Entries.virtual(data, item, date), RemovedMark(virtual, record.since, date))
+            val later = RemovedMark(virtual = false, since = record.since, from = date)
+            lines.filter { it.date != date }.forEach { write.hide(it, later) }
             true
         }
 
     /**
-     * Restore of the line deleted from [date]; after "this and following" from that day, the series with all the days
-     * that went with it, unless another repeat has been set since. False if there is nothing to restore (any more).
+     * Restore on [date]: of the line deleted from it or, after "this and following" from that day, of the repeat with
+     * all the days that went with it. That is still offered when the item has been added to the day again, and what is
+     * there stays (D72); a line deleted from it on its own comes back first, one Restore per delete. A repeat set since
+     * takes the old one's place. False if there is nothing to restore (any more).
      */
     suspend fun restore(
         itemId: String,
@@ -101,27 +112,52 @@ class SeriesService(
     ): Boolean =
         planner.writer.write { write ->
             val rows = removed.rows(itemId)
-            val line = rows.firstOrNull { it.date == date } ?: return@write false
-            val mark = removed.restorable(line, planner.writer.now().toEpochMilliseconds()) ?: return@write false
-            val series = mark.from == date && cuts.stillCut(line, mark)
-            if (series) mark.schedules.forEach { cuts.resume(write, itemId, it, date) }
-            val back = if (series) rows.filter { it.removed && removed.mark(it.id)?.from == date } else listOf(line)
-            val (from, to) = windowOf(back.minOf { it.date }, back.maxOf { it.date })
-            // read again: the rules are back
-            val data = store.load(from, to)
-            back.forEach {
-                // a day that had no stored line has none again, so that it follows the item as before
-                if (removed.mark(it.id)?.virtual == true && Entries.scheduleOn(data, itemId, it.date) != null) {
-                    write.occurrences.delete(itemId, it.date)
-                } else {
-                    // no period covers it: it keeps what it was called and so on itself
-                    val covered = data.periodOn(itemId, it.date) != null
-                    val values = if (covered) it.values else it.values.orElse(removed.valuesAt(itemId, it.date))
-                    write.writeOccurrence(it.copy(movedTo = null, values = values))
+            val line = rows.firstOrNull { it.date == date }
+            val mark = line?.let { removed.restorable(it, now()) }
+            val record =
+                when (mark?.from) {
+                    date -> cuts.latest(itemId, date)
+                    else -> if (mark == null) cuts.standing(itemId, date, now()) else null
                 }
-            }
+            // read before the delete's record goes
+            val kept = rows.filter { it.removed }.associate { it.id to cuts.valuesAt(itemId, it.date) }
+            val back =
+                if (record != null && cuts.canResume(itemId, record)) {
+                    cuts.reverse(write, itemId, record)
+                    rows.filter { it.removed && removed.mark(it.id)?.from == date }
+                } else if (mark != null) {
+                    listOf(line)
+                } else {
+                    return@write false
+                }
+            putBack(write, itemId, back, kept)
             true
         }
+
+    private fun putBack(
+        write: Tx,
+        itemId: String,
+        back: List<Occurrence>,
+        kept: Map<String, SeriesValues>,
+    ) {
+        if (back.isEmpty()) return
+        val (from, to) = windowOf(back.minOf { it.date }, back.maxOf { it.date })
+        // read again: the rules are back
+        val data = store.load(from, to)
+        back.forEach {
+            // a day that had no stored line has none again, so that it follows the item as before
+            if (removed.mark(it.id)?.virtual == true && Entries.scheduleOn(data, itemId, it.date) != null) {
+                write.occurrences.delete(itemId, it.date)
+            } else {
+                // no period covers it: it keeps what it was called and so on itself
+                val covered = data.periodOn(itemId, it.date) != null
+                val values = if (covered) it.values else it.values.orElse(kept.getValue(it.id))
+                write.writeOccurrence(it.copy(movedTo = null, values = values))
+            }
+        }
+    }
+
+    private fun now(): Long = planner.writer.now().toEpochMilliseconds()
 
     private fun Tx.hide(
         line: Occurrence,
@@ -152,6 +188,7 @@ internal fun Tx.reopenCut(
     from: LocalDate,
 ) {
     val removed = RemovedLines(planner.db)
+    SeriesCuts(planner).end(this, itemId) { it >= from }
     removed.rows(itemId).filter { it.date >= from && it.removed }.forEach { line ->
         val mark = removed.mark(line.id)
         when {

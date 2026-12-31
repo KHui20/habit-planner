@@ -3,6 +3,7 @@ package com.kyle.planner.data
 import com.kyle.planner.db.ItemQueries
 import com.kyle.planner.domain.Item
 import com.kyle.planner.domain.OccurrenceId
+import kotlinx.serialization.json.JsonElement
 import kotlin.time.Instant
 
 class ItemWrites(
@@ -18,6 +19,15 @@ class ItemWrites(
         Item::validationError,
         { queries.selectById(it).executeAsOneOrNull()?.toDomain() },
     ) {
+    private val marks = scope
+
+    /** Logs [value] under [field], which is no column (see [FOLLOWING_PREFIX]). */
+    internal fun mark(
+        id: String,
+        field: String,
+        value: JsonElement,
+    ) = marks.mark(ItemSpec, id, field, value)
+
     override fun create(entity: Item) {
         requireNoCycle(entity.id, entity.parentId)
         requireFreeExternalId(entity.id, entity.externalId)

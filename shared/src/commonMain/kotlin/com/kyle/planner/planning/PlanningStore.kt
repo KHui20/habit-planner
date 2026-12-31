@@ -10,6 +10,7 @@ import com.kyle.planner.data.toDomain
 import com.kyle.planner.data.toDomainOrNull
 import com.kyle.planner.data.unsetDays
 import com.kyle.planner.domain.DaySetting
+import com.kyle.planner.domain.Occurrence
 import com.kyle.planner.domain.Settings
 import com.kyle.planner.domain.time.LogicalDay
 import com.kyle.planner.sync.Hlc
@@ -135,11 +136,13 @@ class PlanningStore(
                 }.toMap()
         val data = PlanningData(items, emptyList(), schedules, occurrences, emptyList(), emptySet(), emptyList(), settings, emptyList())
         val live = planner.items.loadDisplayTree().associateBy { it.id }
-        val removed =
-            RemovedLines(db)
-                .restorable(from, to, planner.writer.now().toEpochMilliseconds())
-                .mapNotNull { line -> live[line.itemId]?.let { PlanEntry(it, line, true, null) } }
-        return DeletedRows(data, deletedOn, removed)
+        val now = planner.writer.now().toEpochMilliseconds()
+
+        fun entry(line: Occurrence) = live[line.itemId]?.let { PlanEntry(it, line, true, null) }
+        val removed = RemovedLines(db).restorable(from, to, now).mapNotNull(::entry)
+        val cuts = SeriesCuts(planner)
+        val stopped = live.keys.flatMap { cuts.stopped(it, from, to, now) }.mapNotNull(::entry)
+        return DeletedRows(data, deletedOn, removed, stopped)
     }
 
     /** A fresh [loadRange] after every change to the items, schedules, occurrences or settings. */
