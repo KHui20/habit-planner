@@ -79,14 +79,18 @@ private data class Line(
     val target: Pinned<Int>? = null,
 )
 
+/** One "this and following" that is not restored: the day it was chosen on and the days of the repeat it took. */
+private data class Stop(
+    val date: LocalDate,
+    val days: Set<LocalDate>,
+)
+
 /** A move that "Undo move" can still take back: what the new day was before. */
 private data class Move(
     val to: LocalDate,
     val was: OccurrenceStatus,
     val gone: Gone?,
     val line: Line?,
-    /** The new day was deleted again since the move. */
-    val deletedSince: Boolean = false,
 )
 
 private val TRACKED = (FIRST - 30..LAST + 30).map(::day)
@@ -97,7 +101,8 @@ private val MOVED_SHOWN = Shown("", "", null, null, null, null, OccurrenceStatus
 /**
  * The rules of T-035 and T-036 written again from the criteria, for one daily item: what every day shows. [series] is
  * what a day of the repeat shows without anything of its own, [item] the newest values, [covered] the days the repeat
- * reaches, [taken] the days of the repeat that each "this and following" took.
+ * reaches, [records] one
+ * entry per "this and following" still to be restored.
  */
 private data class Model(
     val item: Values,
@@ -105,7 +110,7 @@ private data class Model(
     val lines: Map<LocalDate, Line> = emptyMap(),
     val gone: Map<LocalDate, Gone> = emptyMap(),
     val covered: Set<LocalDate> = TRACKED.filter { it >= day(FIRST) }.toSet(),
-    val taken: Map<LocalDate, Set<LocalDate>> = emptyMap(),
+    val records: List<Stop> = emptyList(),
     val moves: Map<LocalDate, Move> = emptyMap(),
 ) {
     val whole get() = TRACKED.all { it < day(FIRST) || it in covered }
@@ -207,19 +212,7 @@ private data class Model(
         copy(
             lines = lines + (date to lineFor(date)),
             gone = gone + (date to Gone(date !in lines, null)),
-            moves = touched(setOf(date)),
         )
-
-    private fun touched(days: Set<LocalDate>) =
-        moves.mapValues { (_, move) ->
-            if (move.to in
-                days
-            ) {
-                move.copy(deletedSince = true)
-            } else {
-                move
-            }
-        }
 
     /** The stored lines "this and following" from [date] takes, besides the day itself. */
     fun laterLines(date: LocalDate) =
@@ -235,29 +228,42 @@ private data class Model(
             lines = lines + (date to lineFor(date)),
             gone = nextGone,
             covered = covered - cut,
-            taken = taken + (date to cut),
-            moves = touched(laterLines(date) + date),
+            // one that takes no day of the repeat adds nothing to what the day can already restore
+            records = if (cut.isEmpty() && standing(date) != null) records else records + Stop(date, cut),
         )
     }
 
+    /** The day's own delete can be restored. */
     fun offered(date: LocalDate): Boolean {
         val mark = gone[date] ?: return false
         return mark.from == null || mark.from == date || mark.from !in gone
     }
 
+    /** A stopped repeat can come back: nothing else repeats on the days it took. */
+    private fun canResume(stop: Stop) = if (stop.days.isEmpty()) covered.none { it >= stop.date } else stop.days.none { it in covered }
+
+    /** The newest "this and following" from [date] that Restore can still bring something back of. */
+    private fun standing(date: LocalDate) =
+        records.lastOrNull { stop ->
+            stop.date == date && canResume(stop) && (stop.days.isNotEmpty() || gone.values.any { it.from == date })
+        }
+
+    /** D72: no line of its own to restore there, but Restore of a repeat stopped on that day is still offered. */
+    fun stopped(date: LocalDate): Boolean = !offered(date) && standing(date) != null
+
+    fun restorable(date: LocalDate) = offered(date) || stopped(date)
+
     fun restore(date: LocalDate): Model {
-        val mark = gone.getValue(date)
-        val days = taken[date].orEmpty()
-        // the repeat comes back with the record day of its delete, as long as nothing else repeats on those days
-        // REPORTED (TesterSeriesDefectsTest): once the record day of an earlier "this and following" is no longer its
-        // record (added to again, or deleted on its own), the repeat of a later one no longer comes back
-        val before = date.minus(1, DateTimeUnit.DAY)
-        val blocked =
-            before !in covered && taken.any { (day, cut) -> day < date && gone[day]?.from != day && before in cut }
-        val resumes =
-            !blocked && mark.from == date && if (days.isEmpty()) covered.none { it >= date } else days.none { it in covered }
-        val back = if (resumes) gone.filterValues { it.from == date }.keys else setOf(date)
-        val nextCovered = if (resumes) covered + days else covered
+        val mark = gone[date]?.takeIf { offered(date) }
+        // a line deleted on its own comes back first; otherwise the newest delete from this day is reversed
+        val stop =
+            when {
+                mark == null -> standing(date)
+                mark.from == date -> records.lastOrNull { it.date == date }
+                else -> null
+            }?.takeIf { canResume(it) }
+        val back = if (stop != null) gone.filterValues { it.from == date }.keys else setOf(date)
+        val nextCovered = covered + stop?.days.orEmpty()
         var nextLines = lines
         back.forEach {
             val line = nextLines.getValue(it)
@@ -266,21 +272,23 @@ private data class Model(
                     // a day that had no line has none again, if the repeat covers it
                     gone.getValue(it).virtual && it in nextCovered -> nextLines - it
                     it in nextCovered -> nextLines
-                    // no repeat left over it: it keeps what it was called and so on itself
+                    // no repeat left over it: it keeps itself what differs from the newest values of the series. What
+                    // does not differ keeps following the item, as for any day without text of its own (seeds 350 and 724)
                     else -> {
                         val was = series.getValue(it)
                         val kept =
                             line.copy(
-                                title = line.title ?: was.title,
-                                notes = line.notes ?: was.notes,
-                                reminder = line.reminder ?: Pinned(was.reminder),
-                                target = line.target ?: Pinned(was.target),
+                                title = line.title ?: was.title.takeIf { t -> t != item.title },
+                                notes = line.notes ?: was.notes.takeIf { n -> n != item.notes },
+                                reminder = line.reminder ?: was.reminder.takeIf { r -> r != item.reminder }?.let { r -> Pinned(r) },
+                                target = line.target ?: was.target.takeIf { g -> g != item.target }?.let { g -> Pinned(g) },
                             )
                         nextLines + (it to kept)
                     }
                 }
         }
-        return copy(lines = nextLines, gone = gone - back, covered = nextCovered, taken = if (resumes) taken - date else taken)
+        val left = if (stop == null) records else records.filterIndexed { i, _ -> i != records.lastIndexOf(stop) }
+        return copy(lines = nextLines, gone = gone - back, covered = nextCovered, records = left)
     }
 
     /** "Add to day" of the item on a day it is not on. */
@@ -306,10 +314,6 @@ private data class Model(
     fun canUndoMove(from: LocalDate): Boolean {
         val move = moves[from] ?: return false
         if (lines[from]?.status != OccurrenceStatus.MOVED || from in gone || move.to in gone) return false
-        // deleted again in between, the old delete's record is not put back (reported, not tried here)
-        if (move.gone != null && move.deletedSince) return false
-        // moved past the end of a repeat that has since been restored: the new day turns "Skipped" (reported, not tried here)
-        if (move.gone == null && move.line == null && move.to in covered) return false
         return shown(move.to).let { it == null || it.status == OccurrenceStatus.OPEN }
     }
 
@@ -405,13 +409,10 @@ class TesterSeriesModelTest {
             Values(item.title, item.notes, item.defaultStartTime, item.defaultMinutes, item.reminderMinutesBefore, item.targetMinutes),
             "the newest values of the series after:\n${log.takeLast(8).joinToString("\n")}",
         )
-        val offered =
-            store
-                .loadDeleted(WINDOW.first(), WINDOW.last())
-                .removed
-                .map { it.date }
-                .toSet()
-        assertEquals(WINDOW.filter(model::offered).toSet(), offered, "Restore offered after:\n${log.takeLast(14).joinToString("\n")}")
+        val deleted = store.loadDeleted(WINDOW.first(), WINDOW.last())
+        val history = log.takeLast(14).joinToString("\n")
+        assertEquals(WINDOW.filter(model::offered), deleted.removed.map { it.date }.sorted(), "Restore offered after:\n$history")
+        assertEquals(WINDOW.filter(model::stopped), deleted.stopped.map { it.date }.sorted(), "stopped repeats after:\n$history")
     }
 
     private fun Random.value(n: Int): SeriesValues =
@@ -432,10 +433,17 @@ class TesterSeriesModelTest {
         log: MutableList<String>,
         mode: Mode,
     ): Model? {
-        val date = day(random.nextInt(-8, 11))
+        // ADD_BACK: few days, so that deletes, add-backs, moves and Restores land on each other (D72)
+        val date = day(if (mode == Mode.ADD_BACK) random.nextInt(-1, 5) else random.nextInt(-8, 11))
         val shown = model.shown(date)
         val markOnce = mode == Mode.MARK_ONCE
-        return when (random.nextInt(if (mode == Mode.MOVES) 15 else 10)) {
+        val pick =
+            when (mode) {
+                Mode.MARK_ONCE, Mode.ANY_ORDER -> random.nextInt(10)
+                Mode.MOVES -> random.nextInt(15)
+                Mode.ADD_BACK -> listOf(0, 2, 6, 7, 7, 7, 8, 9, 9, 10, 12, 14, 14, 14).random(random)
+            }
+        return when (pick) {
             0, 1 -> {
                 if (date in model.gone) {
                     // a tick on a deleted day is refused and changes nothing
@@ -480,9 +488,9 @@ class TesterSeriesModelTest {
                 model.removeFollowing(date)
             }
             8, 9 -> {
-                val target = WINDOW.filter(model::offered).randomOrNull(random) ?: return null
+                val target = WINDOW.filter(model::restorable).randomOrNull(random) ?: return null
                 // a "this one" day brought back after the repeat was cut off before it: tested on its own
-                if (markOnce && !model.inSeries(target) && model.gone.getValue(target).from != target) return null
+                if (markOnce && !model.inSeries(target) && model.gone[target]?.let { it.from != target } == true) return null
                 log += "restore $target"
                 assertTrue(planning.series.restore(id, target), log.last())
                 model.restore(target)
@@ -496,7 +504,8 @@ class TesterSeriesModelTest {
                         .filterKeys { model.lines[it]?.status == OccurrenceStatus.MOVED }
                         .values
                         .map { it.to }
-                val free = (-8..10).map(::day).filter { model.shown(it) == null && it !in used }
+                val range = if (mode == Mode.ADD_BACK) -1..5 else -8..10
+                val free = range.map(::day).filter { model.shown(it) == null && it !in used }
                 val to = free.randomOrNull(random) ?: return null
                 log += "move $date to $to (gone ${model.gone[to]})"
                 val result = planning.days.moveToDate(id, date, to)
@@ -530,6 +539,9 @@ class TesterSeriesModelTest {
 
         /** Also moves onto deleted days, "Undo move" and "Add to day". */
         MOVES,
+
+        /** Mostly "this and following", add-back and Restore on the same few days (D72). */
+        ADD_BACK,
     }
 
     private suspend fun walk(
@@ -597,8 +609,11 @@ class TesterSeriesModelTest {
     @Test
     fun theSameWithMovesOntoDeletedDaysUndoMoveAndAddToDay() = walks(Mode.MOVES)
 
+    @Test
+    fun severalFollowingDeletesAndAddBacksOnTheSameDaysRestoreEveryLaterDay() = walks(Mode.ADD_BACK)
+
     private companion object {
-        const val SEEDS = 300
+        const val SEEDS = 600
         const val STEPS = 70
         const val HISTORY = 50
     }
