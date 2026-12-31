@@ -117,4 +117,42 @@ class TesterSeriesSafetyTest {
             t.planner.writer.undo()
             assertEquals(before, names())
         }
+
+    private suspend fun offered(id: String) = (-3..12).filter { planning.trash(day(it), id) }
+
+    private suspend fun Planning.trash(
+        date: LocalDate,
+        id: String,
+    ) = com.kyle.planner.planning
+        .PlanningStore(t.planner)
+        .loadDeleted(date, date)
+        .removed
+        .any { it.item.id == id }
+
+    @Test
+    fun undoRedoAndRestoreDoNotRestartTheThirtyDaysOfADelete() =
+        runBlocking {
+            val id = repeating()
+
+            t.clock.nowMs += 1_000
+            planning.series.removeOne(id, day(0))
+            t.clock.nowMs += 1_000
+            planning.series.removeFollowing(id, day(7))
+            t.clock.nowMs += 1_000
+            planning.series.removeFollowing(id, day(3))
+            assertEquals(listOf(0, 3, 7), offered(id))
+
+            t.clock.nowMs += 29.days.inWholeMilliseconds
+            // rewrites the mark of +0 (undo of a restore) and re-points marks (restore of the later delete)
+            assertTrue(planning.series.restore(id, day(0)))
+            t.planner.writer.undo()
+            assertTrue(planning.series.restore(id, day(7)))
+            t.planner.writer.undo()
+            t.planner.writer.redo()
+            t.planner.writer.undo()
+            assertEquals(listOf(0, 3, 7), offered(id))
+
+            t.clock.nowMs += 2.days.inWholeMilliseconds
+            assertEquals(emptyList(), offered(id), "a delete made 31 days ago is still offered")
+        }
 }

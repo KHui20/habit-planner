@@ -342,6 +342,86 @@ class TesterSeriesPopupUiTest {
             assertEquals(before, ui.onNodeWithTag(tag).fetchSemanticsNode().size)
         }
 
+    // ---------------- ticking again on a day the item was deleted from ----------------
+
+    private val refused = "This was deleted from this day. Add it to the day again to tick it"
+
+    /** A parent with a daily subtask, deleted from today with [scope]; then the parent's page and the subtask's box. */
+    private fun Phone.refusedSubtask(scope: String): Pair<Item, Item> {
+        val parent = add("Parent")
+        val child = data { Commands.addSubtask(this, parent, "Child") }
+        data {
+            Commands.setRepeat(this, child.id, RepeatDraft(RepeatKind.DAILY), THU)
+            if (scope == "one") planning.series.removeOne(child.id, THU) else planning.series.removeFollowing(child.id, THU)
+        }
+        tap(RowTags.row(parent.id))
+        tap(RowTags.check(child.id))
+        awaitText(refused)
+        assertEquals(null, line(child))
+        return parent to child
+    }
+
+    private fun Phone.ticksFromTheParentPage(child: Item) {
+        tap(RowTags.check(child.id))
+        ui.waitUntil(timeoutMillis = 5_000) { line(child)?.status == OccurrenceStatus.DONE }
+    }
+
+    private fun aRefusedSubtaskCanBeAddedOnItsPage(scope: String) =
+        onPhone {
+            val (_, child) = refusedSubtask(scope)
+            tapText("Child")
+            tap(UiTags.addToday(child.id))
+            ui.waitUntil(timeoutMillis = 5_000) { line(child) != null }
+            tap(UiTags.BACK)
+            ticksFromTheParentPage(child)
+        }
+
+    @Test
+    fun aSubtaskDeletedThisOneIsAddedAgainOnItsPage() = aRefusedSubtaskCanBeAddedOnItsPage("one")
+
+    @Test
+    fun aSubtaskDeletedFromTodayOnIsAddedAgainOnItsPage() = aRefusedSubtaskCanBeAddedOnItsPage("following")
+
+    /** Without a repeat of its own any more, the subtask is listed in Plan by itself, "in Parent". */
+    @Test
+    fun aSubtaskDeletedFromTodayOnIsAddedAgainInPlan() =
+        onPhone {
+            val (_, child) = refusedSubtask("following")
+            tap(UiTags.BACK)
+            tap(UiTags.NAV_PLAN)
+            tap(UiTags.addToday(child.id))
+            ui.waitUntil(timeoutMillis = 5_000) { line(child) != null }
+            tap(UiTags.NAV_TODAY)
+            tap(RowTags.check(child.id))
+            ui.waitUntil(timeoutMillis = 5_000) { line(child)?.status == OccurrenceStatus.DONE }
+        }
+
+    @Test
+    fun aSubtaskDeletedThisOneIsBroughtBackByRestore() =
+        onPhone {
+            val (parent, child) = refusedSubtask("one")
+            tap(UiTags.BACK)
+            toggle(UiTags.SHOW_DELETED)
+            tapText("Restore")
+            ui.waitUntil(timeoutMillis = 5_000) { line(child) != null }
+            tap(RowTags.row(parent.id))
+            ticksFromTheParentPage(child)
+        }
+
+    @Test
+    fun aTopLevelItemDeletedFromTodayOnIsAddedAgainInPlanAndTicked() =
+        onPhone {
+            val item = add("Read")
+            data { planning.series.removeFollowing(item.id, THU) }
+            tap(UiTags.NAV_PLAN)
+            tap(UiTags.addToday(item.id))
+            ui.waitUntil(timeoutMillis = 5_000) { line(item) != null }
+            tap(UiTags.NAV_TODAY)
+            tap(RowTags.check(item.id))
+            ui.waitUntil(timeoutMillis = 5_000) { line(item)?.status == OccurrenceStatus.DONE }
+            assertEquals(null, line(item, 1))
+        }
+
     // ---------------- cascade: the page shows the pushed start ----------------
 
     @Test
