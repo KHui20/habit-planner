@@ -82,6 +82,32 @@ class SeriesChangeUiTest {
         }
 
     @Test
+    fun aQuestionThatOutlivedTheScreenIsStillCancelledOrApplied() =
+        onPhone {
+            val item = add("Read")
+            tap(RowTags.row(item.id))
+            type(UiTags.TITLE_FIELD, "Study")
+            ui.onNodeWithTag(UiTags.TITLE_FIELD).performImeAction()
+            awaitText("Read → Study")
+
+            recreate()
+            recreate(copied = true)
+            awaitText("Read → Study")
+            tapText("Cancel")
+            awaitGone(hasTestTag(ONE))
+            ui.onNodeWithTag(UiTags.TITLE_FIELD).assertTextContains("Read")
+
+            type(UiTags.TITLE_FIELD, "Study")
+            tap(UiTags.BACK)
+            awaitText("Read → Study")
+            recreate()
+            tap(ALL)
+            tapText("Apply")
+            ui.waitUntil(timeoutMillis = 5_000) { stored(item).title == "Study" }
+            awaitGone(hasTestTag(ALL))
+        }
+
+    @Test
     fun anUnchangedTimeAndAnItemWithoutRepeatNeverAsk() =
         onPhone {
             val item = add("Read")

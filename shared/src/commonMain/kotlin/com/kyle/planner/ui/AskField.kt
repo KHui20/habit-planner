@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.autoSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,7 +22,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
-import com.kyle.planner.domain.SeriesValues
 import com.kyle.planner.ui.model.AppEnv
 
 /** What is typed in a field, and the text it last agreed on: what differs from that has not been asked about. */
@@ -59,13 +60,17 @@ internal fun AskField(
 ) {
     val focus = LocalFocusManager.current
     val key = target.itemId + "_" + field.name + "_" + target.date
-    val text = rememberSaveable(key) { mutableStateOf(stored) }
-    val agreed = rememberSaveable(key + "_agreed") { mutableStateOf(stored) }
+    // saved as copies: what the screen that is being left does to these must not reach the saved state
+    val text = rememberSaveable(key, stateSaver = autoSaver()) { mutableStateOf(stored) }
+    val agreed = rememberSaveable(key + "_agreed", stateSaver = autoSaver()) { mutableStateOf(stored) }
     val typed = remember(key) { Typed(text, agreed) }
     var focused by remember(key) { mutableStateOf(false) }
     val ask = rememberQuestion(env, target, field, typed, stored)
+    val waiting = LocalActions.current.questions.firstOrNull { it.typed?.isAbout(target, field) == true }
+    // a question that came back with the screen has lost the field it was asked from
+    SideEffect { waiting?.cancel = { typed.reset(stored) } }
     LaunchedEffect(key, stored) {
-        if (text.value == agreed.value) typed.reset(stored)
+        if (text.value == agreed.value && waiting == null) typed.reset(stored)
     }
     OutlinedTextField(
         value = text.value,
@@ -103,8 +108,7 @@ private fun rememberQuestion(
             {
                 val value = typed.unasked(field, current)
                 if (value != null) {
-                    val change = if (field == ItemText.TITLE) SeriesValues(title = value) else SeriesValues(notes = value)
-                    askText(env, actions, about, change) { typed.reset(current) }
+                    askText(env, actions, TypedText(about, field, value)) { typed.reset(current) }
                 }
                 value != null
             }

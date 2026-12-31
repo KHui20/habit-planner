@@ -39,16 +39,16 @@ internal fun askChange(
     place: Placing? = null,
     applied: () -> Unit = {},
     cancel: () -> Unit = {},
+    typed: TypedText? = null,
 ) {
-    actions.ask(
-        SeriesQuestion(prompt, { scope ->
-            if (env.planning.seriesEdits.change(target.itemId, target.date, scope, change, place)) {
-                applied()
-            } else {
-                actions.say(NOTHING_TO_CHANGE)
-            }
-        }, cancel),
-    )
+    val apply: suspend (SeriesScope) -> Unit = { scope ->
+        if (env.planning.seriesEdits.change(target.itemId, target.date, scope, change, place)) {
+            applied()
+        } else {
+            actions.say(NOTHING_TO_CHANGE)
+        }
+    }
+    actions.ask(SeriesQuestion(prompt, apply, cancel, typed))
 }
 
 /** A new time frame for a line, from "Edit time", a drag or the item page; asks only if something differs. */
@@ -81,23 +81,6 @@ private fun lengthText(frame: Pair<LocalTime?, Int?>): String = frame.second?.le
 
 private fun frameText(frame: Pair<LocalTime?, Int?>): String =
     Format.timeRange(frame.first, frame.second) ?: frame.second?.let { "$it min" } ?: "no time"
-
-/** A new name or new notes; [cancel] runs when the question is dropped. */
-internal fun askText(
-    env: AppEnv,
-    actions: UiActions,
-    target: SeriesTarget,
-    change: SeriesValues,
-    cancel: () -> Unit,
-) {
-    val prompt =
-        if (change.title != null) {
-            changePrompt(target, "Change name", "${target.title} → ${change.title}")
-        } else {
-            changePrompt(target, "Change notes", target.title)
-        }
-    askChange(env, actions, target, change, prompt, cancel = cancel)
-}
 
 internal fun askReminder(
     env: AppEnv,
@@ -144,7 +127,7 @@ internal fun askRule(
     actions.ask(SeriesQuestion(prompt, { env.planning.seriesEdits.setRule(target.itemId, target.date, it, new) }))
 }
 
-private fun changePrompt(
+internal fun changePrompt(
     target: SeriesTarget,
     title: String,
     subtitle: String,

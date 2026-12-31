@@ -109,11 +109,15 @@ private fun ChoiceRow(
     }
 }
 
-/** A change to a repeating item that waits for its days: [apply] does it, [cancel] puts back what was typed. */
+/**
+ * A change to a repeating item that waits for its days: [apply] does it, [cancel] puts back what was typed. [typed]
+ * is set for a typed name or notes, the questions that outlive the screen (see [rememberUiActions]).
+ */
 internal class SeriesQuestion(
     val prompt: WhichDaysPrompt,
     val apply: suspend (SeriesScope) -> Unit,
-    val cancel: () -> Unit = {},
+    var cancel: () -> Unit = {},
+    val typed: TypedText? = null,
 )
 
 /** The question first in line, over whatever screen is showing. */

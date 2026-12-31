@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -134,8 +133,7 @@ private fun Shell(env: AppEnv) {
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var stack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(emptyList<Page>()) }
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val actions = remember { UiActions(scope, snackbar) }
+    val actions = rememberUiActions(env, snackbar)
     val options = remember(env) { ViewOptions(env.devicePrefs) }
     val pending = remember { PendingEdits() }
     val undo = remember(env) { UndoControls(env.planner.writer, actions, pending) }
