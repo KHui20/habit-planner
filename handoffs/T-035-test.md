@@ -1,3 +1,77 @@
+# T-035 — Test report (round 3)
+
+Verdict: PASS · Gate: green (929 desktop tests, 0 failed, 4 skipped; 187 Android host tests, 0 failed) · Criteria passed: 9/9
+Release APK: dex check 0 missing, signer `2029dbde…ae74`, version 0.3.0 / versionCode 5. Checked headless, not on a phone.
+
+## Criteria
+| Criterion | Test(s) | Result |
+|---|---|---|
+| D69 which-days question on List row and item page | dev `SeriesUiTest`, `TesterSeriesPopupUiTest` | pass |
+| This one | `TesterSeriesModelTest`, dev `SeriesServiceTest` | pass |
+| This and following | same | pass |
+| All in series | dev `SeriesUiTest`, `TesterSeriesSafetyTest` | pass |
+| Undo/Redo exact; Restore for 30 days | model, `TesterSeriesHistoryTest`, `TesterSeriesSafetyTest` | pass (note 1) |
+| Logged time stays; timer stops | dev `SeriesServiceTest`, safety purge test | pass |
+| Items without Repeat unchanged; subtasks untouched | dev `SeriesUiTest` | pass |
+| No schema change | migration and golden tests | pass |
+| D72: add-back does not end Restore; all later days return; no duplicate | model mode ADD_BACK, `TesterSeriesAddBackUiTest`, `TesterSeriesDefectsTest` | pass |
+
+## The red Tester test (developer: stale)
+Agreed. The model's "REPORTED" line kept the round-2 defect R1 in the expectation and contradicted the R1 test. Removed.
+R1, R2 and R3 are fixed; their tests pass unchanged.
+
+## Model
+Now one record per "This and following" (several per day), stopped repeats offered on added-back days, no exclusions
+for R1-R3, and a fourth mode that packs deletes, add-backs, moves and Restores into a few days. 4 modes x 1,000 seeds
+x 70 steps passed once; 600 seeds are committed.
+One expectation loosened: a day restored while its repeat is stopped no longer expects a private copy of a name or
+notes that equal the series' newest ones (seeds 350, 724).
+
+## Seed 350 (dev's known limit): confirmed, not a defect
+Notes or a name typed for that day, and its tick, stay through Restore, a later move and "Undo move". Only text that
+came from the series changes, to the target day's, exactly as for a day that was never deleted
+(`aRestoredDayWithoutNotesOfItsOwnBehavesAsOneNeverDeletedDoes`). Nothing typed is lost.
+
+## Also attacked
+30 days from the delete (not restarted by Undo/Redo); item to the trash and back; purge leaves no delete record and no
+text; Restore beside the added line in the List (timed, untimed) and from the Week chip after visiting Month and Day.
+
+## Notes (not failures)
+1. Delete "This and following", add the item back on day 20, delete "This and following" again on that day on day 25:
+   on day 31 Restore still brings the whole repeat back (the first delete's 30 days are over). It gives back more,
+   loses nothing.
+2. If an earlier delete was restored in between, two "This and following" on one day can need two presses of Restore.
+   The button stays until then.
+3. The calendar's greyed line says "was deleted from this day" also after the item was added back (dev's note).
+4. One earlier gate run was red in `TesterTopBarSweepTest` (my test checked the project page before it had loaded).
+   Fixed in the test; 3 repeat runs and the full gate pass.
+
+## Phone steps (0.3.0 over 0.2.1)
+Before installing, note a few past ticked days and the Stats totals. Install over the old app, do not uninstall, and
+compare.
+1. Daily task "Test". Tick the day three days ahead. Today, ⋮, "Delete…", "This and following": today and later are
+   empty, earlier days unchanged.
+2. Plan, "Test", "Today"; tick it on Today. Settings, "Show deleted". Today shows the line and "Test" under "Deleted".
+   Press Restore: one line, still ticked; every later day is back, three days ahead ticked.
+3. Undo: only today's line. Redo: all back.
+4. New daily task. "This and following" three days ahead, then on today; Plan, "Today". Restore on the day three
+   ahead: the repeat runs from there. Restore on today: it runs every day.
+5. New daily task. "This and following" from tomorrow; move today's line three days ahead; Restore on tomorrow; on
+   today "Undo move": the day three ahead is an ordinary open line, not "Skipped".
+6. Calendar, Week, with "Show deleted": repeat 1-2, then tap the greyed "(Deleted)" line and Restore.
+7. "Delete…", "This one" while its timer runs: the timer stops and the notification clears. Restore: the line is back.
+8. Repeating item: type in Notes, turn the phone twice, Back, turn, Apply. New name, Done, turn, Cancel: old name back.
+9. Daily subtask: "This one" today; tick its box on the parent's page, read the message; tap its name, "Add to today",
+   Back, tick.
+
+## OPEN QUESTIONS
+- Note 1: should a second delete keep the older one restorable past its 30 days?
+- A task set to "Once" shows in Plan again after the update. OK?
+- After a move and an "All in series" time change, "Undo move" gives the old time; a moved skipped line comes back
+  open (as 0.2.1). Fine?
+
+---
+
 # T-035 — Test report (round 2)
 
 Verdict: FAIL · Gate: red (911 desktop tests, 3 failed, 4 skipped; 187 Android host tests, 0 failed) · Criteria passed: 8/9

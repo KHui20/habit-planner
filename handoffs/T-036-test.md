@@ -1,3 +1,11 @@
+# T-036 — Test report (round 3 re-run)
+
+Verdict: PASS · Gate: green (929 desktop tests, 0 failed, 4 skipped; 187 Android host tests, 0 failed) · Criteria passed: 8/8
+The restore code changed, so everything was run again: `SeriesChangeUiTest`, `TesterSeriesPopupUiTest` (16),
+`TesterSeriesRotationUiTest` (6), the series model, and the migration and golden tests. All pass.
+
+---
+
 # T-036 — Test report (round 2)
 
 Verdict: PASS · Gate: red only through T-035's 3 tests (911 desktop tests, 3 failed, 4 skipped; 187 Android host
