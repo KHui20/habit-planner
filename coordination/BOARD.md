@@ -29,7 +29,7 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-033 | v0.2.1 | Docs and release 0.2.1 | done | orch | T-029, T-030, T-031, T-032 | | 0 | |
 | T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | done | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
 | T-035 | v0.3.0 | Delete on a repeating item: this one / this and following / all | in-dev | developer | T-034 | | 0 | |
-| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | awaiting-decision | orch | T-035 | needs-kyle (schema v4) | 0 | |
+| T-036 | v0.3.0 | Changes to a repeating item ask which days they apply to | ready | developer | T-035 | schema v4 approved (D70) | 0 | |
 | T-037 | v0.3.0 | Docs and release 0.3.0 | backlog | orch | T-035, T-036 | | 0 | |
 | T-038 | CP-v0.3.0 | **Kyle installs 0.3.0 over 0.2.1 and tests it** | backlog | kyle | T-037 | needs-kyle | 0 | |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
@@ -154,7 +154,14 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 - No schema change. If one is needed, stop and report.
 
 ### T-036
-- (D70) A change to a repeating item asks which days it applies to. Criteria follow Kyle's answer on fields, choices and the schema change.
+- (D70) Changing a repeating item's start time or length (row menu, drag or resize in List, Day and Week, default time on the item page), name, notes, reminder or timer target asks: This one, This and following, All in series. This one is preselected. Cancel changes nothing; a dragged line goes back.
+- Changing the Repeat setting asks This and following or All in series.
+- No pop-up for tick, skip, timer, log time, move to another date, list reorder, priority, project or due date. Lines pushed by cascade change that day only.
+- This one changes that date only; This and following that date and later; All every day, including unticked days changed individually. Ticked days keep their time and length.
+- Plan list, Stats and export show the newest series name; This one never changes it. An import applies to the whole series (D40).
+- Name and notes ask once, when the field or page is left. One Undo reverses one scoped change.
+- Items without a Repeat setting never ask and behave as before.
+- Schema v4 adds only; no existing row is rewritten; the database is backed up before migrating; golden-database tests pass from every earlier version.
 
 ### T-037
 - versionName 0.3.0, versionCode 5; README and white paper match; release check in CLAUDE.md passes.
