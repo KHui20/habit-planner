@@ -10,6 +10,7 @@ import com.kyle.planner.domain.OccurrenceStatus
 import com.kyle.planner.domain.Recurrence
 import com.kyle.planner.domain.Schedule
 import com.kyle.planner.domain.SeriesValues
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -102,6 +103,14 @@ class SeriesAddBackTest {
             step { planning.days.setStatus(id, day(0), OccurrenceStatus.DONE) }
             step { planning.timeLog.logTime(id, day(0), 25) }
             assertTrue(offered(0))
+            // what the day, week and month screens draw with "Show deleted" on
+            val shown =
+                planning.calendar
+                    .observe(day(0), day(0), withDeleted = true)
+                    .first()
+                    .days
+                    .single()
+            assertEquals(listOf(Ghost.REMOVED), shown.ghosts.filter { it.item.id == id }.map { it.ghost })
 
             restore(0)
             assertEquals(whole, days())
