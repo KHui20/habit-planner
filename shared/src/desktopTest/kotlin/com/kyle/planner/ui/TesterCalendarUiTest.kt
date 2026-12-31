@@ -539,6 +539,8 @@ class TesterCalendarUiTest {
             "dayFab" -> {
                 calendar(CalendarView.MONTH)
                 tap(CalendarTags.monthCell(date))
+                // the day's hours load off the main thread; a click sent while they arrive is sometimes not delivered
+                awaitTag(CalendarTags.WEEK_GRID)
                 tap(UiTags.FAB)
             }
             "weekAllDay" -> {
