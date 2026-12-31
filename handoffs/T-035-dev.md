@@ -1,6 +1,6 @@
 # T-035 — Dev handoff (round 1)
 
-Branch: `t-035-series-delete` · Gate: run once at the end with T-036 (see handoffs/T-036-dev.md)
+Branch: `t-035-series-delete` · Gate: run once at the end with T-036 (result in handoffs/T-036-dev.md)
 
 ## How a deleted day is stored (no schema change)
 A deleted day keeps its occurrence row with `moved_to` = its own date, a value no move writes. Status, ticks, times
@@ -47,6 +47,8 @@ SeriesImportReminderTest, `U` = SeriesUiTest.
 - `planning/{Backlog,CalendarRange,DayEdits,DayLine,DayPlanner,DayService,Planning,PlanningStore,Reminders,Stats}.kt`
 - `ui/SeriesDialogs.kt` (reusable which-days dialog) and the entry points, "Show deleted" rows, Plan rows
 - `importing/ImportService.kt`; version 0.3.0 / versionCode 5
+- T-035 also changed two queries that `QueriesFromApkTest` compares with the 0.1.0 APK; the test was updated in the
+  T-036 commits
 
 ## How to run
 ```
