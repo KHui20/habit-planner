@@ -26,8 +26,8 @@ Tasks T-001…T-010 were done in the lost workspace; their history is in `docs/h
 | T-030 | v0.2.1 | Undo/redo keeps the original deletion date (D66) | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-031 | v0.2.1 | Tap a Missed task to open its day in List view | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
 | T-032 | v0.2.1 | Calendar Day view as a one-column time grid with tick boxes | done | tester | T-026 | | 0 | handoffs/T-029-test.md |
-| T-033 | v0.2.1 | Docs and release 0.2.1 | in-progress | orch | T-029, T-030, T-031, T-032 | | 0 | |
-| T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | backlog | kyle | T-033 | needs-kyle | 0 | |
+| T-033 | v0.2.1 | Docs and release 0.2.1 | done | orch | T-029, T-030, T-031, T-032 | | 0 | |
+| T-034 | CP-v0.2.1 | **Kyle installs 0.2.1 over 0.2.0 and tests it** | ready | kyle | T-033 | needs-kyle | 0 | docs/spec/t034-v021-script.md |
 | T-003 | M3 | Spike: Drive `appDataFolder` from JVM desktop and Android | backlog | researcher | T-027 | needs-research, needs-kyle (OAuth client) | 0 | |
 | T-011 | M2 | Windows desktop UI + Windows-runnable build | backlog | developer | T-027 | | 0 | |
 | T-012 | M3 | Drive sync: transport, merge, background sync | backlog | developer | T-003, T-011 | | 0 | |
