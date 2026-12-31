@@ -8,6 +8,7 @@ import com.kyle.planner.domain.Schedule
 import com.kyle.planner.domain.TimeEntry
 import com.kyle.planner.planning.DayLine
 import com.kyle.planner.planning.SortKeys
+import com.kyle.planner.planning.reopenCut
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -165,7 +166,10 @@ object Commands {
                     write.schedules.update(s.id) { it.copy(endDate = from.minus(1, DateTimeUnit.DAY)) }
                 }
             }
-            if (rule != null) write.schedules.create(Schedule(p.ids.newId(), itemId, rule, from))
+            if (rule != null) {
+                write.schedules.create(Schedule(p.ids.newId(), itemId, rule, from))
+                write.reopenCut(p, itemId, from)
+            }
         }
     }
 

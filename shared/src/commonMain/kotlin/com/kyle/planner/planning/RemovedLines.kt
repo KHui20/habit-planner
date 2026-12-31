@@ -59,13 +59,8 @@ internal class RemovedLines(
     ): RemovedMark? {
         if (!line.removed || line.deleted || expired(line.id, nowMs)) return null
         val mark = mark(line.id) ?: return null
-        val offered =
-            when (mark.from) {
-                null -> true
-                line.date -> stillCut(line, mark)
-                // a day deleted with an earlier one comes back with that one, while that one is deleted
-                else -> row(line.itemId, mark.from)?.removed != true
-            }
+        // a day deleted with an earlier one comes back with that one, while that one is deleted
+        val offered = mark.from == null || mark.from == line.date || row(line.itemId, mark.from)?.removed != true
         return mark.takeIf { offered }
     }
 
@@ -93,7 +88,7 @@ internal class RemovedLines(
     }
 
     /** Whether the series is still as "this and following" left it: a rule set since takes its place. */
-    private fun stillCut(
+    fun stillCut(
         line: Occurrence,
         mark: RemovedMark,
     ): Boolean {

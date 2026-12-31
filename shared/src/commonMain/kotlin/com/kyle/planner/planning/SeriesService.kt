@@ -92,7 +92,7 @@ class SeriesService(
 
     /**
      * Restore of the line deleted from [date]; after "this and following" from that day, the series with all the days
-     * that went with it. False if there is nothing to restore (any more).
+     * that went with it, unless another repeat has been set since. False if there is nothing to restore (any more).
      */
     suspend fun restore(
         itemId: String,
@@ -102,7 +102,7 @@ class SeriesService(
             val rows = removed.rows(itemId)
             val line = rows.firstOrNull { it.date == date } ?: return@write false
             val mark = removed.restorable(line, planner.writer.now().toEpochMilliseconds()) ?: return@write false
-            val series = mark.from == date
+            val series = mark.from == date && removed.stillCut(line, mark)
             if (series) {
                 mark.schedules.forEach { cut ->
                     write.schedules.update(cut.id) { if (cut.deleted) it.copy(deleted = false) else it.copy(endDate = cut.end) }
@@ -138,6 +138,26 @@ class SeriesService(
         timeEntries.stopRunning(planner.writer.now()) { entry ->
             val line = OccurrenceId.parseOrNull(entry.occurrenceId)
             line != null && line.first == itemId && on(line.second)
+        }
+    }
+}
+
+/**
+ * A repeat set from [from] on. The days "this and following" took without a line of their own are free again for the
+ * new rule; an open line comes back as it was; a ticked or skipped one stays deleted.
+ */
+internal fun Tx.reopenCut(
+    planner: Planner,
+    itemId: String,
+    from: LocalDate,
+) {
+    val removed = RemovedLines(planner.db)
+    removed.rows(itemId).filter { it.date >= from && it.removed }.forEach { line ->
+        val mark = removed.mark(line.id)
+        when {
+            mark?.from == null -> Unit
+            mark.virtual -> occurrences.delete(itemId, line.date)
+            line.status == OccurrenceStatus.OPEN -> writeOccurrence(line.copy(movedTo = null))
         }
     }
 }
